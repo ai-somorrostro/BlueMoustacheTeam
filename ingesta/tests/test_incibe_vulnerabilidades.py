@@ -1,28 +1,30 @@
 """Pruebas del scraper de vulnerabilidades con HTML guardado (sin internet)."""
 import logging
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
 
-# El feed de INCIBE es un RSS no estándar con HTML en crudo dentro: se parsea
-# a propósito con el parser de HTML, así que se silencia el aviso de bs4.
-pytestmark = pytest.mark.filterwarnings("ignore::bs4.XMLParsedAsHTMLWarning")
-
 from ingesta.scrapers import base
 from ingesta.scrapers.incibe_vulnerabilidades import (
     IncibeVulnerabilidades,
+    construir_url,
+    estimar,
     parsear_detalle,
     parsear_listado,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "incibe"
 BASE = "https://www.incibe.es/incibe-cert/alerta-temprana/vulnerabilidades"
+HOY = date(2026, 11, 30)  # fecha fija para los tests de --dias
 CFG = {
     "url_base": BASE,
     "pausa_segundos": 0,
     "timeout_segundos": 1,
     "max_paginas_por_defecto": 2,
+    "max_paginas_ventana": 100,
+    "max_dias_ventana": 3,
     "user_agent": "pruebas",
 }
 
@@ -35,6 +37,23 @@ def fuente(monkeypatch, **extra):
     """Instancia la fuente sin crear ficheros de log ni usar la red."""
     monkeypatch.setattr(base, "configurar_log", lambda: logging.getLogger("pruebas"))
     return IncibeVulnerabilidades({**CFG, **extra})
+
+
+# --------------------------------------------------------------------- URL y estimación
+def test_construir_url_sin_ventana():
+    assert construir_url(BASE, 2) == f"{BASE}?field_vul_product=&page=2"
+
+
+def test_construir_url_con_ventana():
+    url = construir_url(BASE, 0, "2026-11-23", "2026-11-30")
+    assert "field_vul_publication_date%5Bmin%5D=2026-11-23" in url
+    assert "field_vul_publication_date%5Bmax%5D=2026-11-30" in url
+    assert "field_vul_product=&page=0" in url
+
+
+def test_estimar_cota_superior():
+    e = estimar(267, 2.5)
+    assert e == {"paginas": 267, "cves": 3204, "peticiones": 3472, "segundos": 8680}
 
 
 # --------------------------------------------------------------------- listado
@@ -137,13 +156,133 @@ def test_detalle_incluye_idioma_del_listado(monkeypatch):
     assert f.parsear(leer("vulnerabilidades_detalle.html"), url)["idioma"] == "Inglés"
 
 
-# ------------------------------------------------------------------------ feed
-def test_feed_replica_los_diez_primeros_del_listado():
-    """El feed no es RSS estándar: no trae <item>, sino 10 <article> en crudo.
+# --------------------------------------------------------------------- ventana de fechas (fixtures del filtro)
+def test_ultima_pagina_desde_la_primera_con_filtro():
+    urls, ultima, _ = parsear_listado(
+        leer("vulnerabilidades_filtro_fecha.html"), BASE, pagina=0)
+    assert len(urls) == 12
+    assert ultima == 266
 
-    Este test fija el formato del fixture. El parser del feed no se implementa
-    en el scraper hasta que se apruebe la estrategia de actualización.
-    """
+
+def test_ultima_pagina_trae_nueve_y_sus_fechas():
+    urls, ultima, _ = parsear_listado(
+        leer("vulnerabilidades_filtro_fecha_ultima.html"), BASE, pagina=266)
+    assert len(urls) == 9
+    assert ultima == 266
+    s = BeautifulSoup(leer("vulnerabilidades_filtro_fecha_ultima.html"), "lxml")
+    def _tx(n):
+        return " ".join(n.get_text(" ", strip=True).split()) if n else None
+    for tarjeta in s.select(".node-vulnerabilities-teaser"):
+        pub = _tx(tarjeta.select_one(".field-publication-date .date"))
+        assert pub == "23/11/2026"
+    mod_28 = [t.select_one(".node-title").get_text(strip=True)
+              for t in s.select(".node-vulnerabilities-teaser")
+              if _tx(t.select_one(".field-last-mod .date")) == "28/11/2026"]
+    assert set(mod_28) == {"CVE-2026-134782", "CVE-2026-134735", "CVE-2026-134731"}
+
+
+def test_ultima_pagina_no_necesita_la_267():
+    """En la última página no hay 'Última página' ni 'Siguiente', así que
+    parsear_listado con pagina=266 debe devolver ultima=266."""
+    _, ultima, _ = parsear_listado(
+        leer("vulnerabilidades_filtro_fecha_ultima.html"), BASE, pagina=266)
+    assert ultima == 266
+
+
+def test_configurar_ventana_dias(monkeypatch):
+    f = fuente(monkeypatch)
+    assert f.configurar_ventana(dias=1, hoy=HOY) == ("2026-11-30", "2026-11-30")
+    assert f.configurar_ventana(dias=2, hoy=HOY) == ("2026-11-29", "2026-11-30")
+    assert f.configurar_ventana(dias=3, hoy=HOY) == ("2026-11-28", "2026-11-30")
+
+
+def test_configurar_ventana_desde_hasta(monkeypatch):
+    f = fuente(monkeypatch)
+    # ventana de 3 días (respeta max_dias_ventana=3)
+    assert f.configurar_ventana(desde="2026-11-28", hasta="2026-11-30") == \
+           ("2026-11-28", "2026-11-30")
+    # con --forzar se permite cualquier ventana
+    f.forzar = True
+    assert f.configurar_ventana(desde="2026-11-23", hasta="2026-11-30", forzar=True) == \
+           ("2026-11-23", "2026-11-30")
+
+
+def test_configurar_ventana_errores(monkeypatch):
+    f = fuente(monkeypatch)
+    with pytest.raises(ValueError, match="usa --dias o --desde"):
+        f.configurar_ventana(dias=2, desde="2026-11-23")
+    with pytest.raises(ValueError, match="--dias debe ser al menos 1"):
+        f.configurar_ventana(dias=0)
+    with pytest.raises(ValueError, match="las fechas deben ser AAAA-MM-DD"):
+        f.configurar_ventana(desde="23/11/2026", hasta="2026-11-30")
+    with pytest.raises(ValueError, match="--desde no puede ser posterior"):
+        f.configurar_ventana(desde="2026-11-30", hasta="2026-11-23")
+
+
+def test_aborta_si_supera_max_paginas_ventana(monkeypatch):
+    """Con max_paginas_ventana=10, una ventana de 267 páginas debe abortar
+    tras la página 0, sin descargar ningún detalle. Usamos max_dias_ventana
+    alto para que no falle el chequeo de días."""
+    cfg = {**CFG, "max_paginas_ventana": 10, "max_dias_ventana": 100}
+    f = fuente(monkeypatch, **cfg)
+    f.configurar_ventana(desde="2026-11-23", hasta="2026-11-30")
+    f.descargar = lambda url, cache=False: leer("vulnerabilidades_filtro_fecha.html")
+
+    with pytest.raises(RuntimeError, match="superan max_paginas_ventana=10"):
+        list(f.listar())
+
+
+def test_aborta_si_supera_max_dias_ventana(monkeypatch):
+    cfg = {**CFG, "max_dias_ventana": 3}
+    f = fuente(monkeypatch, **cfg)
+    with pytest.raises(ValueError, match="supera max_dias_ventana=3"):
+        f.configurar_ventana(desde="2026-11-20", hasta="2026-11-30")
+
+
+def test_forzar_ignora_los_limites(monkeypatch):
+    cfg = {**CFG, "max_paginas_ventana": 10}
+    f = fuente(monkeypatch, **cfg)
+    f.configurar_ventana(desde="2026-11-23", hasta="2026-11-30", forzar=True)
+    f.descargar = lambda url, cache=False: leer("vulnerabilidades_filtro_fecha.html")
+    # no debe lanzar
+    paginas = list(f.listar())
+    assert len(paginas) >= 1
+
+
+def test_ventana_no_corta_en_pagina_conocida(monkeypatch):
+    """En modo ventana, si la página 0 ya está toda en 'vistos' pero la 1 no,
+    el scraper debe seguir a la página 1 y descargar los CVE nuevos.
+    Usamos --forzar para saltar el límite de días."""
+    f = fuente(monkeypatch)
+    f.configurar_ventana(desde="2026-11-23", hasta="2026-11-30", forzar=True)
+    # simulamos que la página 0 ya está guardada (hashes conocidos)
+    urls_p0, _, _ = parsear_listado(leer("vulnerabilidades_filtro_fecha.html"),
+                                    BASE, pagina=0)
+    f._cargar_vistos = lambda: {u: "hash-conocido" for u in urls_p0}
+    # página 0 -> HTML del fixture, página 1 -> la última (con 9 CVE distintos)
+    htmls = {
+        0: leer("vulnerabilidades_filtro_fecha.html"),
+        1: leer("vulnerabilidades_filtro_fecha_ultima.html"),
+    }
+    llamadas = []
+
+    def descargar_falso(url, cache=False):
+        llamadas.append(url)
+        pagina = int(url.split("page=")[1].split("&")[0])
+        return htmls[pagina]
+
+    f.descargar = descargar_falso
+    # listar() devuelve generadores; consumimos los dos
+    gen = f.listar()
+    list(next(gen))   # página 0 (todas conocidas, no escribe nada)
+    list(next(gen))   # página 1 (desconocidas, sí deben descargarse)
+    # debe haber pedido la página 1 del listado
+    assert any("page=1" in u for u in llamadas)
+
+
+# ------------------------------------------------------------------------ feed (formato del fixture, no se implementa en el scraper)
+def test_feed_replica_los_diez_primeros_del_listado():
+    """El feed no es RSS estándar: no trae <item>, sino 10 <article> en crudo."""
     feed = BeautifulSoup(leer("vulnerabilidades_feed.xml"), "lxml")
     assert feed.select("item") == []
     articulos = feed.select("article.node--type-vulnerabilidad")
@@ -159,3 +298,14 @@ def test_feed_replica_los_diez_primeros_del_listado():
     assert primero.select_one(".field--name-field-vulnerability-type .field__item").get_text(strip=True) == "CWE-77"
     assert primero.select_one(".field--name-field-vul-severity-40 .field__item").get_text(strip=True) == "8.60"
     assert len(primero.select(".field--name-field-vul-referencias a[href]")) == 6
+
+
+# --------------------------------------------------------------------- CLI (ejecutar.py) - integración ligera
+def test_ejecutar_help_muestra_las_nuevas_opciones():
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "-m", "ingesta.ejecutar", "--help"],
+                       capture_output=True, text=True, cwd="/home/sendoa/BlueMoustacheTeam")
+    assert "--dias" in r.stdout
+    assert "--desde" in r.stdout
+    assert "--hasta" in r.stdout
+    assert "--forzar" in r.stdout

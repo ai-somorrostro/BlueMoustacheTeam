@@ -29,17 +29,33 @@ def main():
     ap.add_argument("--max-paginas", type=int, help="limita las páginas del listado (pruebas)")
     ap.add_argument("--completa", action="store_true", help="no parar al encontrar páginas ya conocidas")
     ap.add_argument("--refrescar", action="store_true", help="volver a descargar también lo ya guardado")
+    ap.add_argument("--dias", type=int, metavar="N",
+                    help="ventana de los últimos N días contando hoy: desde = hoy-(N-1), hasta = hoy")
+    ap.add_argument("--desde", metavar="AAAA-MM-DD", help="inicio de la ventana de publicación")
+    ap.add_argument("--hasta", metavar="AAAA-MM-DD", help="fin de la ventana de publicación")
+    ap.add_argument("--forzar", action="store_true", help="ignora los límites de volumen de la ventana")
     args = ap.parse_args()
 
     config = yaml.safe_load((RAIZ / "ingesta" / "config" / "fuentes.yml").read_text(encoding="utf-8"))
     nombres = [n for n, c in config.items() if c.get("activa")] if args.todas else [args.fuente]
     if not nombres or nombres == [None]:
         ap.error("indica una fuente o usa --todas")
+    if args.todas and (args.dias or args.desde or args.hasta):
+        ap.error("--dias/--desde/--hasta se usan con una sola fuente")
     for nombre in nombres:
         if nombre not in REGISTRO or nombre not in config:
             ap.error(f"fuente desconocida: {nombre}")
-        REGISTRO[nombre](config[nombre]).ejecutar(
-            max_paginas=args.max_paginas, completa=args.completa, refrescar=args.refrescar)
+        fuente = REGISTRO[nombre](config[nombre])
+        if hasattr(fuente, "configurar_ventana"):
+            try:
+                fuente.configurar_ventana(args.desde, args.hasta, args.dias,
+                                          forzar=args.forzar)
+            except ValueError as e:
+                ap.error(str(e))
+        elif args.dias or args.desde or args.hasta:
+            ap.error(f"{nombre} no admite ventana de fechas")
+        fuente.ejecutar(max_paginas=args.max_paginas, completa=args.completa,
+                        refrescar=args.refrescar)
 
 
 if __name__ == "__main__":

@@ -105,15 +105,57 @@ Reglas comunes a todos los registros:
 
 ---
 
-## Notas para el mapping
+## Alcance y limitaciones del scraper de vulnerabilidades
 
-- `cves`, `referencias`, `etiquetas` y el objeto `cvss` son estructuras
-  anidadas: en Logstash conviene `json`/`split` o dejarlas como objeto y
-  aplanarlas después en PostgreSQL con `jsonb`.
-- `descripcion`, `detalle`, `solucion` y `recursos_afectados` llevan saltos de
-  línea: usar `grok` con `(?m)` o `kv`, o tratarlos como texto.
-- El campo que une avisos y vulnerabilidades es el CVE: `cves[].id` en avisos
-  frente a `id` en vulnerabilidades.
-- El scraper de vulnerabilidades es incremental y acotado: por defecto solo
-  recorre 3 páginas del listado. La cobertura masiva de CVE llega por las
-  descargas de cvelistV5 y NVD, no por este scraper.
+- El filtro es por **fecha de publicación** (`field_vul_publication_date`). Un CVE
+  publicado fuera de la ventana **no se captura**, aunque se modifique después.
+- Los cambios solo se detectan releyendo con `--refrescar` dentro de la ventana;
+  fuera de ella no hay detección.
+- El JSONL es **append-only**: un mismo `url` puede tener varias líneas (una por
+  versión con hash distinto). El consumidor debe quedarse con la última por
+  `scraped_at`.
+- `fecha_modificacion > fecha` indica que la ficha cambió; no implica que el
+  CVE sea nuevo.
+- La cobertura de los ~300.000 CVE históricos viene de cvelistV5 y NVD, no de
+  este scraper.
+
+### Modo ventana (--dias / --desde --hasta)
+
+```
+python -m ingesta.ejecutar incibe_vulnerabilidades --dias 2
+python -m ingesta.ejecutar incibe_vulnerabilidades --desde 2026-11-23 --hasta 2026-11-30
+```
+
+- `--dias N`: ventana de los últimos **N días contando hoy**.
+  - `desde = hoy - (N - 1) días`, `hasta = hoy`.
+  - `--dias 1` = solo hoy; `--dias 2` = ayer y hoy; etc.
+- `--desde AAAA-MM-DD --hasta AAAA-MM-DD`: ventana explícita (ambas obligatorias).
+- En modo ventana se recorren **todas** las páginas del rango (no se corta al
+  encontrar páginas ya conocidas, para recuperar ejecuciones interrumpidas).
+- Límites de seguridad (configurables en `fuentes.yml`):
+  - `max_paginas_ventana: 100` — aborta si la ventana estimada tiene más páginas.
+  - `max_dias_ventana: 3` — aborta si la ventana supera 3 días.
+  - `--forzar` ignora ambos límites.
+- Antes de descargar ningún detalle se escribe en el log la estimación:
+  `paginas_estimadas`, `cves_estimados`, `peticiones_estimadas`, `segundos_estimados`.
+
+### Control de calidad en el scraping
+
+El scraper sigue estas reglas deterministas (sin LLM):
+
+1. **Dato crudo**: el HTML de cada URL se guarda en `data/raw/<fuente>/<sha1>.html`
+   antes de procesarlo, con la URL y la fecha de descarga. Si falla el parsing,
+   se puede reprocesar sin volver a descargar.
+2. **Validación básica en la extracción**:
+   - ID con formato `^CVE-\d{4}-\d{4,}$` (mayúsculas forzadas).
+   - CVSS `puntuacion` entre 0 y 10 (si existe).
+   - Fechas parseadas a ISO 8601 (`YYYY-MM-DD`) y no futuras.
+   - Textos en UTF-8 sin restos de HTML (se usa `get_text` de bs4).
+3. **Campos opcionales marcados**: si una sección no existe en la página
+   (`solucion`, `recursos_afectados`, `cves`), el campo sale como `null` o
+   lista vacía; **no se inventa ni se rellena**.
+4. **Deduplicación por hash**: el hash SHA-256 del contenido (sin `scraped_at`
+   ni `hash`) detecta cambios; solo se escribe línea nueva si el hash difiere.
+5. **Informe final** (en el log de la ejecución): `items_nuevos`, `sin_cambios`,
+   `errores`, `peticiones`, `duracion`. El total de la fuente (páginas del
+   pager) se compara con `paginas_estimadas` en modo ventana.

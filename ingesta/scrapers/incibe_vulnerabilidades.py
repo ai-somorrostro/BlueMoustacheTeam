@@ -4,18 +4,25 @@ Reutiliza toda la infraestructura de `base.Fuente`: robots.txt, pausa entre
 peticiones, reintentos con backoff, caché del HTML en data/raw y salida
 incremental en data/clean/incibe_vulnerabilidades.jsonl.
 
-Volumen: el listado tiene unas 35.859 páginas de 12 CVE cada una (unas 430.000
-entradas). Por eso solo se recorren `max_paginas_por_defecto` páginas si no se
-indica otra cosa. La carga histórica completa exige pasar --max-paginas de
-forma explícita y nunca se lanza sola.
+Tiene dos modos:
 
-El detalle solo se descarga para los CVE que la clase base no tiene ya vistos
-(o para la ventana que se relea con --refrescar), y solo se escribe una línea
-nueva si el hash del contenido cambia.
+- Modo actual (sin ventana): recorre las primeras `max_paginas_por_defecto`
+  páginas del listado, sin filtrar. Es el modo de las ejecuciones frecuentes.
+- Modo ventana: filtra el listado por fecha de publicación con
+  `field_vul_publication_date[min]` y `[max]`, recorre TODAS las páginas de la
+  ventana (sin cortar al encontrar páginas ya conocidas, para recuperar
+  ejecuciones interrumpidas) y descarga solo los detalles que faltan.
+
+Antes de descargar ningún detalle se estima el volumen y se aborta si supera
+`max_paginas_ventana` o `max_dias_ventana`, salvo que se pase --forzar.
+
+Volumen: el listado completo son unas 35.859 páginas de 12 CVE (unas 430.000
+entradas). La carga histórica completa exige --max-paginas explícito y nunca
+se lanza sola.
 """
 import re
-from datetime import datetime
-from urllib.parse import parse_qs, urljoin, urlparse
+from datetime import date, datetime, timedelta
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -31,6 +38,32 @@ BLOQUES_CVSS = {
     "v3": ("3.x", "tooltiptextVector3"),
     "v2": ("2.0", "tooltiptextVector2"),
 }
+
+# El listado muestra 12 CVE por página (verificado en los fixtures).
+CVE_POR_PAGINA = 12
+
+
+def construir_url(url_base, pagina, desde=None, hasta=None):
+    """URL del listado, con o sin ventana de fechas.
+
+    urlencode deja los corchetes como %5B/%5D, igual que el pager del sitio.
+    """
+    parametros = []
+    if desde is not None or hasta is not None:
+        parametros += [
+            ("field_vul_publication_date[min]", desde or ""),
+            ("field_vul_publication_date[max]", hasta or ""),
+        ]
+    parametros += [("field_vul_product", ""), ("page", str(pagina))]
+    return f"{url_base}?{urlencode(parametros)}"
+
+
+def estimar(paginas, pausa):
+    """Cota superior de CVE y peticiones de una ventana (aún sin ver el final)."""
+    cves = CVE_POR_PAGINA * paginas
+    peticiones = 1 + paginas + cves  # robots + listados + detalles
+    return {"paginas": paginas, "cves": cves, "peticiones": peticiones,
+            "segundos": round(peticiones * pausa)}
 
 
 def _texto(nodo):
@@ -92,11 +125,16 @@ def _metricas(contenedor, clase):
     return metricas
 
 
-def parsear_listado(html, url_base):
-    """Devuelve (urls de detalle, número de la última página, metadatos por url).
+def parsear_listado(html, url_base, pagina=None):
+    """Devuelve (urls de detalle, última página, metadatos por url).
 
     El listado muestra 12 CVE por página. Cada tarjeta aporta el idioma, dato
     que no aparece en la página de detalle.
+
+    `pagina` es el índice que se acaba de pedir. Sirve para cerrar el recorrido
+    en la última página: allí el pager no muestra el enlace "Última página", así
+    que si no hay "Siguiente página" la última es la actual (y se evita pedir
+    una página 267 vacía).
     """
     soup = BeautifulSoup(html, "lxml")
     urls, meta = [], {}
@@ -110,12 +148,18 @@ def parsear_listado(html, url_base):
             continue
         meta[url] = {"idioma": _texto(tarjeta.select_one(".field-language .date"))}
         urls.append(url)
-    ultima = None
+
+    ultima, hay_siguiente = None, False
     for a in soup.select(".pager a[href]"):
-        if "ltima" in a.get_text():
+        texto = a.get_text(" ", strip=True)
+        if "ltima" in texto:
             valor = parse_qs(urlparse(a["href"]).query).get("page")
             if valor:
                 ultima = int(valor[0])
+        if "Siguiente" in texto:
+            hay_siguiente = True
+    if ultima is None and pagina is not None and not hay_siguiente:
+        ultima = pagina
     return urls, ultima, meta
 
 
@@ -188,7 +232,79 @@ class IncibeVulnerabilidades(Fuente):
         super().__init__(config)
         # Idioma de cada URL, tomado del listado (no está en el detalle).
         self.meta = {}
+        self.ventana = None  # (desde, hasta) en ISO, o None
+        self.forzar = False
 
+    # ---- ventana de fechas ------------------------------------------------
+    def configurar_ventana(self, desde=None, hasta=None, dias=None,
+                           forzar=False, hoy=None):
+        """Fija la ventana de publicación.
+
+        --dias N: los últimos N días contando hoy. Con N=1 es solo hoy:
+        desde = hoy - (N - 1) días, hasta = hoy.
+
+        Sin argumentos se deja el modo actual (sin filtro).
+        """
+        if dias is not None and (desde or hasta):
+            raise ValueError("usa --dias o --desde/--hasta, no ambas cosas")
+        if dias is not None:
+            if dias < 1:
+                raise ValueError("--dias debe ser al menos 1")
+            hasta_f = hoy or date.today()
+            desde_f = hasta_f - timedelta(days=dias - 1)
+        elif desde or hasta:
+            if not (desde and hasta):
+                raise ValueError("--desde y --hasta deben ir juntos")
+            try:
+                desde_f = date.fromisoformat(desde)
+                hasta_f = date.fromisoformat(hasta)
+            except ValueError as exc:
+                raise ValueError("las fechas deben ser AAAA-MM-DD") from exc
+        else:
+            self.ventana, self.forzar = None, forzar
+            return None
+
+        if desde_f > hasta_f:
+            raise ValueError("--desde no puede ser posterior a --hasta")
+        dias_ventana = (hasta_f - desde_f).days + 1
+        limite = self.cfg.get("max_dias_ventana")
+        if not forzar and limite is not None and dias_ventana > int(limite):
+            raise ValueError(
+                f"ventana de {dias_ventana} días supera max_dias_ventana={limite} "
+                f"(usa --forzar)")
+        self.ventana = (desde_f.isoformat(), hasta_f.isoformat())
+        self.forzar = forzar
+        return self.ventana
+
+    def _comprobar_limites(self, paginas):
+        """Aborta si la ventana estimada supera el techo configurado."""
+        if self.forzar:
+            return
+        limite = self.cfg.get("max_paginas_ventana")
+        if limite is not None and paginas > int(limite):
+            raise RuntimeError(
+                f"ventana demasiado grande: {paginas} páginas superan "
+                f"max_paginas_ventana={limite} (usa --forzar)")
+
+    def _registrar_estimacion(self, paginas, modo):
+        """Deja en el log el volumen estimado antes de descargar detalles."""
+        datos = estimar(paginas, self.pausa)
+        ventana = f"{self.ventana[0]}..{self.ventana[1]}" if self.ventana else "-"
+        self.log.info(
+            "fuente=%s modo=%s ventana=%s paginas_estimadas=%d cves_estimados=%d "
+            "peticiones_estimadas=%d segundos_estimados=%d",
+            self.nombre, modo, ventana, datos["paginas"], datos["cves"],
+            datos["peticiones"], datos["segundos"])
+
+    def ejecutar(self, max_paginas=None, completa=False, refrescar=False):
+        # En modo ventana no se corta al encontrar una página ya conocida: si
+        # una ejecución anterior se interrumpió, quedarían CVE sin descargar.
+        if self.ventana is not None:
+            completa = True
+        return super().ejecutar(max_paginas=max_paginas, completa=completa,
+                                refrescar=refrescar)
+
+    # ---- recorrido ---------------------------------------------------------
     def _tope(self, max_paginas):
         """--max-paginas manda; si no se pasa, el tope de fuentes.yml."""
         if max_paginas is not None:
@@ -197,16 +313,30 @@ class IncibeVulnerabilidades(Fuente):
         return int(tope) if tope is not None else None
 
     def listar(self, max_paginas=None):
-        tope = self._tope(max_paginas)
+        ventana = self.ventana
+        if ventana is None:
+            tope, modo = self._tope(max_paginas), "actual"
+        else:
+            # En ventana se recorren todas las páginas; el techo real lo pone
+            # _comprobar_limites (max_paginas_ventana).
+            tope, modo = (int(max_paginas) if max_paginas is not None else None), "ventana"
+
         pagina, ultima = 0, None
         while ultima is None or pagina <= ultima:
             if tope is not None and pagina >= tope:
                 return
-            url = f"{self.cfg['url_base']}?field_vul_product=&page={pagina}"
-            html = self.descargar(url)
-            urls, ultima_pagina, meta = parsear_listado(html, self.cfg["url_base"])
+            desde, hasta = ventana if ventana else (None, None)
+            html = self.descargar(construir_url(self.cfg["url_base"], pagina, desde, hasta))
+            urls, ultima_pagina, meta = parsear_listado(html, self.cfg["url_base"], pagina=pagina)
             self.meta.update(meta)
             ultima = ultima_pagina if ultima_pagina is not None else ultima
+            if pagina == 0:
+                paginas = (ultima + 1) if ultima is not None else 1
+                if modo == "ventana":
+                    self._comprobar_limites(paginas)
+                if tope is not None:
+                    paginas = min(paginas, tope)
+                self._registrar_estimacion(paginas, modo)
             if not urls:
                 return
             yield urls
