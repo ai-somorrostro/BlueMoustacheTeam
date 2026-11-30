@@ -1,0 +1,18 @@
+{
+  "description": "Logstash: indexa datos en vigilante-* y añade logs (solo append) a los data streams logs-*-bmt. No lee ni borra. No gestiona plantillas ni ILM (manage_template => false).",
+  "cluster": ["monitor"],
+  "indices": [
+    {
+      "names": ["vigilante-*"],
+      "privileges": ["create_index", "index", "auto_configure"]
+    },
+    {
+      "names": ["logs-*-bmt"],
+      "privileges": ["create_doc", "auto_configure"]
+    }
+  ],
+  "metadata": {
+    "proyecto": "bmt-vigilante",
+    "gestionado_por": "infra/security/setup_security.sh"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Desarrollo del vigilante (Diego y Sendoa): gestionan los índices vigilante-* y leen logs y métricas. Kibana completo solo en el espacio default.",
+  "cluster": ["monitor", "manage_index_templates", "manage_own_api_key"],
+  "indices": [
+    {
+      "names": ["vigilante-*"],
+      "privileges": ["read", "write", "create_index", "view_index_metadata", "manage"]
+    },
+    {
+      "names": ["logs-*-bmt", "metricbeat-*"],
+      "privileges": ["read", "view_index_metadata"]
+    }
+  ],
+  "applications": [
+    {
+      "application": "kibana-.kibana",
+      "privileges": ["all"],
+      "resources": ["space:default"]
+    }
+  ],
+  "metadata": {
+    "proyecto": "bmt-vigilante",
+    "gestionado_por": "infra/security/setup_security.sh"
+  }
+}
