@@ -8,3 +8,20 @@ incibe_avisos:
   timeout_segundos: 20
   max_errores_seguidos: 5
   user_agent: "BlueMustacheTeam-Educativo/1.0 (proyecto formativo, CIFP Somorrostro)"
+
+# Vulnerabilidades (CVE). El listado completo son unas 35.859 páginas de 12 CVE
+# (unas 430.000 entradas), así que por defecto solo se recorren 3 páginas.
+# La carga histórica exige --max-paginas explícito.
+# En modo ventana (--dias/--desde/--hasta) se recorren todas las páginas de la
+# ventana, con un techo de seguridad: 100 páginas y 3 días.
+incibe_vulnerabilidades:
+  activa: true
+  frecuencia: "cada hora"
+  url_base: "https://www.incibe.es/incibe-cert/alerta-temprana/vulnerabilidades"
+  max_paginas_por_defecto: 3
+  max_paginas_ventana: 100
+  max_dias_ventana: 3
+  pausa_segundos: 2.5
+  timeout_segundos: 20
+  max_errores_seguidos: 5
+  user_agent: "BlueMustacheTeam-Educativo/1.0 (proyecto formativo, CIFP Somorrostro)"

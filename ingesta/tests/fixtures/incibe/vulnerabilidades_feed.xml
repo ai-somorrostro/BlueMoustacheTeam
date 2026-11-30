@@ -1,0 +1,1191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0" xml:base="https://www.incibe.es/">
+  <channel>
+    <title>Vulnerabilidades</title>
+    <link>https://www.incibe.es/</link>
+    <description/>
+    <language>es</language>
+    
+    
+<article data-history-node-id="705464" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138358</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138358</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-77</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">9.00</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138358</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A vulnerability was identified in D-Link DMS-3130 and DXS-3130 1.20.P006. Affected by this issue is the function http_import_nuclias_manager_profile of the file 464_Nuclias_Manager_Settings.lua of the component Nuclias Manager Profile Import. Such manipulation of the argument nuclias_manager_profile_src_file_name leads to os command injection. It is possible to launch the attack remotely. The exploit is publicly available and might be used.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:S/C:C/I:C/A:C</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">8.60</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">9.90</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138358" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138358
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1075833" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1075833
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445161" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445161
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445161/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445161/cti
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://www.dlink.com/" target="_blank" rel="external noopener noreferrer">
+		https://www.dlink.com/
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705461" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-131924</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-131924</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-669</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-131924</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">LiteSpeed Web Server (LSWS) before 6.3.7 build 10 allows a shared-hosting tenant to execute code under a specific unintended account, which might have important privileges. Specifically, it mishandles PHP script handler selection after a per-directory configuration file (.htaccess) is removed or renamed, letting a low-privileged tenant execute code as the server-level script handler account instead of their own.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:L/VA:L/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">6.10</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">MEDIUM</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://docs.litespeedtech.com/lsws/changelog/#v6-3-7-build-10" target="_blank" rel="external noopener noreferrer">
+		https://docs.litespeedtech.com/lsws/changelog/#v6-3-7-build-10
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/kristupasp/CVE-2026-131924" target="_blank" rel="external noopener noreferrer">
+		https://github.com/kristupasp/CVE-2026-131924
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705462" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138356</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138356</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-77</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">8.30</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138356</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A vulnerability was found in D-Link DMS-3130 and DXS-3130 1.20.P006. Affected is an unknown function of the file application/webroot/lua/DataStore/369_copyfile.lua. The manipulation of the argument http_src_file results in os command injection. The attack may be performed from remote. The exploit has been made public and could be used.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:M/C:C/I:C/A:C</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">8.50</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">9.10</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138356" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138356
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1075827" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1075827
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445159" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445159
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445159/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445159/cti
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://www.dlink.com/" target="_blank" rel="external noopener noreferrer">
+		https://www.dlink.com/
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705463" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138357</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138357</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-77</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">9.00</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138357</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A vulnerability was determined in D-Link DMS-3130 and DXS-3130 1.20.P006. Affected by this vulnerability is an unknown functionality of the file 898_ssl_global.lua of the component SSL Certificate Import Endpoint. This manipulation of the argument file_name causes os command injection. It is possible to initiate the attack remotely. The exploit has been publicly disclosed and may be utilized.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:S/C:C/I:C/A:C</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">8.60</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">9.90</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jiangnandiyishenqin/D-link-DMS_DXS-3130
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138357" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138357
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1075832" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1075832
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445160" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445160
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445160/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445160/cti
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://www.dlink.com/" target="_blank" rel="external noopener noreferrer">
+		https://www.dlink.com/
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705458" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138337</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138337</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-352</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">5.00</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">MEDIUM</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138337</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A vulnerability was found in jarun buku up to 5.1. Affected by this issue is the function BookmarkModelView of the file bukuserver/views.py. Performing a manipulation results in cross-site request forgery. It is possible to initiate the attack remotely. A maintainer disputed the CSRF report, arguing the app "effectively delegates its security to the hosting server" and that a missing CSRF check on the reorder operation is "not much of an issue" in that context. The issue was closed without a fix.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:N/C:N/I:P/A:N</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">2.10</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">LOW</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">4.30</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">MEDIUM</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jarun/buku/" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jarun/buku/
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jarun/buku/issues/912" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jarun/buku/issues/912
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138337" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138337
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1078365" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1078365
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445150" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445150
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445150/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445150/cti
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705459" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138354</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138354</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-119</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">9.00</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138354</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A flaw has been found in Tenda AC6 15.03.05.19. This affects the function GetValue in the library libCfm.so of the file /bin/httpd of the component Configuration Management. Executing a manipulation of the argument Value as part of String can lead to stack-based buffer overflow. The attack can be executed remotely. The exploit has been published and may be used.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:S/C:C/I:C/A:C</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">8.60</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">9.90</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://gist.github.com/aaaakkun/a93cfdcfd1fd89d980a0fe907a49a5ce" target="_blank" rel="external noopener noreferrer">
+		https://gist.github.com/aaaakkun/a93cfdcfd1fd89d980a0fe907a49a5ce
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138354" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138354
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1069923" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1069923
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445157" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445157
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445157/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445157/cti
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://www.tenda.com.cn/" target="_blank" rel="external noopener noreferrer">
+		https://www.tenda.com.cn/
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705460" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138355</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138355</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-77</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">10.00</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138355</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A vulnerability has been found in D-Link R95 1.04B04Beta. This impacts the function SetTriggerPPPoEValidate of the file /bin/ssi of the component DHMAPI SOAP Handler. The manipulation of the argument Username leads to os command injection. The attack is possible to be carried out remotely. The exploit has been disclosed to the public and may be used.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:N/C:C/I:C/A:C</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">9.30</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">10.00</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">CRITICAL</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/jiangnandiyishenqin/D-link-R95A1" target="_blank" rel="external noopener noreferrer">
+		https://github.com/jiangnandiyishenqin/D-link-R95A1
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138355" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138355
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1074377" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1074377
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445158" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445158
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445158/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445158/cti
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://www.dlink.com/" target="_blank" rel="external noopener noreferrer">
+		https://www.dlink.com/
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705456" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-120359</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-120359</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-427</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-120359</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">FindBin::libs versions from 4.1.0 before 5.4.0 for Perl add the current directory to LD_LIBRARY_PATH with the ld_lib option. When LD_LIBRARY_PATH is unset, ld_lib sets it to the directories found followed by a trailing colon. The dynamic linker reads the empty element after it as the current directory. The option exists only in the module installed on Perl 5.40 and later. A local attacker who can write to the working directory of a program the script runs can plant a shared library that runs as the script's user.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://gitlab.com/lembark/findbin-libs/-/commit/9cf0a05e97f56899f125d53b9a5e87ea265c9179.patch" target="_blank" rel="external noopener noreferrer">
+		https://gitlab.com/lembark/findbin-libs/-/commit/9cf0a05e97f56899f125d53b9a5e87ea265c9179.patch
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://metacpan.org/release/LEMBARK/FindBin-libs-v5.4.0/changes" target="_blank" rel="external noopener noreferrer">
+		https://metacpan.org/release/LEMBARK/FindBin-libs-v5.4.0/changes
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705457" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-120361</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-120361</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-95</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-120361</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">FindBin::Bin versions from 4.0.1 before 5.4.0 for Perl execute code from the script's directory name via a string eval. The module defines Bin by interpolating the script's directory, or the current directory for perl -e, into a single-quoted literal inside a string eval, without escaping. A single quote in any directory name ends the literal and the rest of the name is compiled as Perl code. FindBin::Bin is installed only on Perl 5.40 and later, and FindBin::libs loads it. An attacker who can name a directory can run code as any user who runs a script inside it.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">Pendiente de análisis</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://metacpan.org/release/LEMBARK/FindBin-libs-v5.4.0/changes" target="_blank" rel="external noopener noreferrer">
+		https://metacpan.org/release/LEMBARK/FindBin-libs-v5.4.0/changes
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+<article data-history-node-id="705453" class="node node--type-vulnerabilidad node--view-mode-rss">
+
+  
+      <h1><span class="field field--name-title field--type-string field--label-hidden">CVE-2026-138335</span>
+</h1>
+    
+
+  
+  <div class="node__content container">
+        
+  <div class="field field--name-field-vulnerability-title-es field--type-string-long field--label-above">
+    <div class="field__label">Título es</div>
+              <div class="field__item">CVE-2026-138335</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-type field--type-string field--label-above">
+    <div class="field__label">Tipo</div>
+              <div class="field__item">CWE-22</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity field--type-float field--label-above">
+    <div class="field__label">Gravedad v2.0</div>
+              <div class="field__item">7.50</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-severity-txt field--type-string field--label-above">
+    <div class="field__label">Gravedad 2.0 Txt</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="clearfix text-formatted field field--name-field-vulnerability-title-en field--type-text-long field--label-above">
+    <div class="field__label">Título en</div>
+              <div class="field__item"><p>CVE-2026-138335</p>
+</div>
+          </div>
+
+  <div class="field field--name-field-vulnerability-descrip-en field--type-string-long field--label-above">
+    <div class="field__label">Descripción en</div>
+              <div class="field__item">A flaw has been found in cshum imagor up to 1.9.12. Affected is the function Path of the file storage/filestorage/filestorage.go. This manipulation causes path traversal. The attack is possible to be carried out remotely. Upgrading to version 1.9.13 is able to address this issue. Patch name: ee774fc7cab381b21f75055686489046741fa3a7. The affected component should be upgraded.</div>
+          </div>
+
+            <div class="field field--name-field-vul-last-modification field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+            <div class="field field--name-field-vul-publication-date field--type-datetime field--label-hidden field__item"><time class="datetime" datetime="2026-11-30">30/11/2026</time>
+</div>
+      
+  <div class="field field--name-field-vul-vector-40 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:4.0</div>
+              <div class="field__item">CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N/E:P/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-31 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:3.1</div>
+              <div class="field__item">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L</div>
+          </div>
+
+  <div class="field field--name-field-vul-vector-20 field--type-string field--label-above">
+    <div class="field__label">Vector CVSS:2.0</div>
+              <div class="field__item">AV:N/AC:L/Au:N/C:P/I:P/A:P</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-40 field--type-float field--label-above">
+    <div class="field__label">Gravedad 4.0</div>
+              <div class="field__item">5.50</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-40 field--type-string field--label-above">
+    <div class="field__label">Gravedad 4.0 txt</div>
+              <div class="field__item">MEDIUM</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-31 field--type-float field--label-above">
+    <div class="field__label">Gravedad 3.1 (CVSS 3.1 Base Score)</div>
+              <div class="field__item">7.30</div>
+          </div>
+
+  <div class="field field--name-field-vul-severity-txt-31 field--type-string field--label-above">
+    <div class="field__label">Gravedad 3.1 Txt Gravedad 3.1 (CVSS 3.1 Base Score)	</div>
+              <div class="field__item">HIGH</div>
+          </div>
+
+  <div class="field field--name-field-vul-referencias field--type-entity-reference-revisions field--label-above">
+    <div class="field__label">Referencias</div>
+          <div class="field__items">
+              <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/cshum/imagor/" target="_blank" rel="external noopener noreferrer">
+		https://github.com/cshum/imagor/
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/cshum/imagor/commit/ee774fc7cab381b21f75055686489046741fa3a7" target="_blank" rel="external noopener noreferrer">
+		https://github.com/cshum/imagor/commit/ee774fc7cab381b21f75055686489046741fa3a7
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/cshum/imagor/issues/857" target="_blank" rel="external noopener noreferrer">
+		https://github.com/cshum/imagor/issues/857
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/cshum/imagor/pull/858" target="_blank" rel="external noopener noreferrer">
+		https://github.com/cshum/imagor/pull/858
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://github.com/cshum/imagor/releases/tag/v1.9.13" target="_blank" rel="external noopener noreferrer">
+		https://github.com/cshum/imagor/releases/tag/v1.9.13
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/cve/CVE-2026-138335" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/cve/CVE-2026-138335
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/submit/1078351" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/submit/1078351
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445148" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445148
+	</a>
+</li>
+</div>
+          <div class="field__item"><li class="vuln-li">
+	<a href="https://vuldb.com/vuln/445148/cti" target="_blank" rel="external noopener noreferrer">
+		https://vuldb.com/vuln/445148/cti
+	</a>
+</li>
+</div>
+              </div>
+      </div>
+
+  <div class="field field--name-field-vulnerability-send field--type-boolean field--label-above">
+    <div class="field__label">Enviar en el boletín</div>
+              <div class="field__item">Off</div>
+          </div>
+
+  </div>
+
+</article>
+
+  </channel>
+</rss>
