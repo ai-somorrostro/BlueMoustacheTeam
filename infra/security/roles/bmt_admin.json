@@ -1,0 +1,18 @@
+{
+  "description": "Administración diaria de la infraestructura (Íñigo). Sin manage_security: los cambios de seguridad solo se hacen con setup_security.sh.",
+  "cluster": ["monitor", "manage", "manage_own_api_key"],
+  "indices": [
+    {
+      "names": ["vigilante-*", "logs-*-bmt", "metricbeat-*"],
+      "privileges": ["all"]
+    },
+    {
+      "names": ["*"],
+      "privileges": ["monitor", "view_index_metadata"]
+    }
+  ],
+  "metadata": {
+    "proyecto": "bmt-vigilante",
+    "gestionado_por": "infra/security/setup_security.sh"
+  }
+}

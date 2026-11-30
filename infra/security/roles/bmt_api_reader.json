@@ -1,0 +1,14 @@
+{
+  "description": "API del vigilante / agente RAG: solo lectura de vigilante-*. Aunque el LLM sufra una prompt injection, no puede modificar ni borrar datos ni leer logs.",
+  "cluster": [],
+  "indices": [
+    {
+      "names": ["vigilante-*"],
+      "privileges": ["read", "view_index_metadata"]
+    }
+  ],
+  "metadata": {
+    "proyecto": "bmt-vigilante",
+    "gestionado_por": "infra/security/setup_security.sh"
+  }
+}
