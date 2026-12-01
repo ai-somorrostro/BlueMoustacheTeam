@@ -112,7 +112,7 @@ Para priorizar usamos cuatro señales:
 | Usuarios, roles y API keys con mínimo privilegio | Hecho — [infra/security](infra/security/README.md) |
 | Scraper de avisos de INCIBE-CERT | Hecho — [ingesta](ingesta/contrato-salida.md) |
 | Descarga de NVD, KEV y EPSS → Parquet con Polars | En curso |
-| Monitorización de las máquinas con Metricbeat | En curso |
+| Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | LLM y embeddings en local con vLLM | Pendiente |
 | Kafka, Prefect y PostgreSQL | Pendiente |
 | Proxy Nginx (HTTPS, autenticación, límite de peticiones) | Pendiente |
@@ -120,7 +120,8 @@ Para priorizar usamos cuatro señales:
 | Agente, API y evaluación | Pendiente |
 
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
-respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s.
+respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a `yellow`
+desde los otros dos nodos y la alerta de Kibana saltó en 61 s.
 Evidencias en [docs/evidencias](docs/evidencias).
 
 ---
@@ -133,6 +134,7 @@ infra/
   elasticsearch/    despliegue del clúster, reinicio automático, prueba de failover
   kibana/           instalación con TLS
   security/         roles, usuarios y API keys
+  metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
 ingesta/
   scrapers/         una fuente por fichero
   config/           fuentes.yml: frecuencia, pausas y límites
