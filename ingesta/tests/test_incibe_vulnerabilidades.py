@@ -385,7 +385,7 @@ def test_descargar_guarda_indice_y_no_duplica_fichero(monkeypatch, tmp_path):
 
 def test_rechazar_escribe_en_data_rechazados_y_no_duplica(monkeypatch, tmp_path):
     """_rechazar() escribe en data/rechazados/<fuente>.jsonl y evita duplicados
-    por (url, html_hash, tipo)."""
+    por (url, html_hash, tipo, motivo)."""
     f = fuente(monkeypatch)
     f.dir_raw = tmp_path / "raw" / f.nombre
     f.salida = tmp_path / "clean" / f"{f.nombre}.jsonl"
@@ -395,16 +395,21 @@ def test_rechazar_escribe_en_data_rechazados_y_no_duplica(monkeypatch, tmp_path)
     html_hash = "abc123"
 
     f._rechazar(url, "motivo1", "validacion", "detalle", html_hash)
-    f._rechazar(url, "motivo2", "validacion", "detalle", html_hash)  # mismo url+hash+tipo -> no duplica
+    f._rechazar(url, "motivo1", "validacion", "detalle", html_hash)  # mismo url+hash+tipo+motivo -> no duplica
+    f._rechazar(url, "motivo2", "validacion", "detalle", html_hash)  # motivo distinto -> sí escribe
     f._rechazar(url, "motivo3", "descarga", "detalle", html_hash)  # tipo distinto -> sí escribe
 
     lineas = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
-    assert len(lineas) == 2
-    r1, r2 = [json.loads(l) for l in lineas]
+    assert len(lineas) == 3
+    r1, r2, r3 = [json.loads(l) for l in lineas]
     assert r1["motivo"] == "motivo1"
     assert r1["tipo"] == "validacion"
-    assert r2["tipo"] == "descarga"
+    assert r2["motivo"] == "motivo2"
+    assert r3["tipo"] == "descarga"
     assert r1["html_hash"] == html_hash
+    assert f.stats["rechazados_validacion"] == 3
+    assert f.stats["rechazados_descarga"] == 1
+    assert f.stats["rechazados_nuevos"] == 3
 
 
 def test_rechazos_previos_no_se_repiten_salvo_los_de_descarga(monkeypatch, tmp_path):
@@ -426,8 +431,8 @@ def test_rechazos_previos_no_se_repiten_salvo_los_de_descarga(monkeypatch, tmp_p
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     f._cargar_rechazos_previos()
-    assert ("https://example.com/a", "h1", "validacion") in f._rechazos_vistos
-    assert ("https://example.com/b", "h2", "descarga") not in f._rechazos_vistos
+    assert ("https://example.com/a", "h1", "validacion", "x") in f._rechazos_vistos
+    assert ("https://example.com/b", "h2", "descarga", "y") not in f._rechazos_vistos
 
     # Segunda ejecución: el de validación no se reescribe; el de descarga sí
     f._rechazar("https://example.com/a", "x", "validacion", "", "h1")
@@ -720,3 +725,182 @@ def test_log_kv_estimacion_error_y_resumen(monkeypatch, tmp_path, caplog):
     assert "ventana_desde=2026-11-30" in est2
     assert "ventana_hasta=2026-11-30" in est2
     assert f2.run_id != f.run_id
+
+
+def test_ejecutar_clasifica_errores_por_etapa(monkeypatch, tmp_path, caplog):
+    """La clasificación de descarga/parseo/validación depende de la etapa, no del tipo de excepción."""
+    import requests
+    from ingesta.scrapers.base import Fuente
+
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    caplog.set_level(logging.INFO, logger="pruebas")
+
+    class FuenteEtapas(Fuente):
+        nombre = "etapas"
+
+        def listar(self, max_paginas=None):
+            yield [
+                "https://example.com/fallo-descarga",
+                "https://example.com/fallo-parseo",
+                "https://example.com/fallo-validacion",
+            ]
+
+        def parsear(self, html, url):
+            if "fallo-parseo" in url:
+                raise requests.RequestException("error inesperado en parseo")
+            return {"id": "CVE-2026-00001"}
+
+        def validar(self, registro):
+            if "fallo-validacion" in registro["url"]:
+                raise RuntimeError("error inesperado en validacion")
+            return True, ""
+
+    monkeypatch.setattr(base, "configurar_log", lambda: logging.getLogger("pruebas"))
+    f = FuenteEtapas({"pausa_segundos": 0, "timeout_segundos": 1, "user_agent": "test", "url_base": "https://example.com"})
+    f._cargar_robots = lambda url: setattr(
+        f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+
+    def descargar_mock(url, cache=False):
+        if "fallo-descarga" in url:
+            raise OSError("disco lleno en descarga")
+        return "<html>ok</html>"
+
+    f.descargar = descargar_mock
+    stats = f.ejecutar()
+
+    assert stats["errores"] == 3
+    assert stats["rechazados_descarga"] == 1
+    assert stats["rechazados_parseo"] == 1
+    assert stats["rechazados_validacion"] == 1
+
+    rechazos = [json.loads(l) for l in f.salida_rechazados.read_text(encoding="utf-8").splitlines()]
+    por_url = {r["url"].rsplit("/", 1)[-1]: r for r in rechazos}
+    assert por_url["fallo-descarga"]["tipo"] == "descarga"
+    assert por_url["fallo-descarga"]["html_hash"] is None
+    assert por_url["fallo-parseo"]["tipo"] == "parseo"
+    assert por_url["fallo-parseo"]["html_hash"] is not None
+    assert por_url["fallo-validacion"]["tipo"] == "validacion"
+    assert por_url["fallo-validacion"]["html_hash"] is not None
+
+    errores_log = [rec.getMessage() for rec in caplog.records if "evento=error" in rec.getMessage()]
+    assert any("etapa=descarga" in m and "fallo-descarga" in m for m in errores_log)
+    assert any("etapa=parseo" in m and "fallo-parseo" in m for m in errores_log)
+    assert any("etapa=validacion" in m and "fallo-validacion" in m for m in errores_log)
+
+
+def test_rechazos_incluye_motivo_en_deduplicacion_y_contadores(monkeypatch, tmp_path):
+    """Un rechazo repetido se contabiliza en stats sin duplicar línea; un motivo distinto sí se escribe."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    url = "https://example.com/cve-1"
+
+    # Ejecución 1: motivo_a -> se escribe y cuenta
+    f1 = fuente(monkeypatch)
+    f1._rechazar(url, "motivo_a", "validacion", "", "hash1")
+    assert f1.stats["rechazados_validacion"] == 1
+    assert f1.stats["rechazados_nuevos"] == 1
+    assert len(f1.salida_rechazados.read_text(encoding="utf-8").splitlines()) == 1
+
+    # Ejecución 2: mismo motivo_a tras recargar previos -> cuenta en stats, NO duplica línea
+    f2 = fuente(monkeypatch)
+    f2._cargar_rechazos_previos()
+    f2._rechazar(url, "motivo_a", "validacion", "", "hash1")
+    assert f2.stats["rechazados_validacion"] == 1
+    assert f2.stats["rechazados_nuevos"] == 0
+    assert len(f2.salida_rechazados.read_text(encoding="utf-8").splitlines()) == 1
+
+    # Ejecución 3: mismo html_hash y tipo pero distinto motivo_b -> sí escribe nueva línea
+    f3 = fuente(monkeypatch)
+    f3._cargar_rechazos_previos()
+    f3._rechazar(url, "motivo_b", "validacion", "", "hash1")
+    assert f3.stats["rechazados_validacion"] == 1
+    assert f3.stats["rechazados_nuevos"] == 1
+    lineas = [json.loads(l) for l in f3.salida_rechazados.read_text(encoding="utf-8").splitlines()]
+    assert [l["motivo"] for l in lineas] == ["motivo_a", "motivo_b"]
+
+
+def test_cargar_vistos_omite_lineas_defectuosas(monkeypatch, tmp_path, caplog):
+    """_cargar_vistos() omite y registra líneas JSONL corruptas o sin url/hash."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    caplog.set_level(logging.WARNING, logger="pruebas")
+    f = fuente(monkeypatch)
+    f.salida.parent.mkdir(parents=True, exist_ok=True)
+    f.salida.write_text(
+        "\n".join([
+            json.dumps({"url": "https://example.com/ok1", "hash": "h1"}),
+            "{linea corrupta",
+            json.dumps({"url": "https://example.com/sin-hash"}),
+            json.dumps({"hash": "h2"}),
+            json.dumps(["no", "es", "dict"]),
+            json.dumps({"url": "https://example.com/ok2", "hash": "h2"}),
+        ]) + "\n",
+        encoding="utf-8",
+    )
+
+    vistos = f._cargar_vistos()
+    assert vistos == {
+        "https://example.com/ok1": "h1",
+        "https://example.com/ok2": "h2",
+    }
+    avisos = [rec.getMessage() for rec in caplog.records if "evento=linea_defectuosa" in rec.getMessage()]
+    assert len(avisos) == 4
+
+
+def test_descargar_respeta_parametro_cache(monkeypatch, tmp_path):
+    """cache=True reutiliza el HTML desde data/raw sin petición HTTP; cache=False descarga siempre."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    f = fuente(monkeypatch)
+    f.robots = type("R", (), {"can_fetch": lambda *a, **k: True})()
+
+    llamadas = []
+
+    class Resp:
+        def __init__(self, text):
+            self.text = text
+            self.encoding = "utf-8"
+        def raise_for_status(self):
+            pass
+
+    def fake_get(url, timeout):
+        llamadas.append(url)
+        return Resp(f"<html>v{len(llamadas)}</html>")
+
+    f.session.get = fake_get
+    url = "https://example.com/cve-2026-00001"
+
+    # 1) Descarga real (cache=False)
+    h1 = f.descargar(url, cache=False)
+    assert h1 == "<html>v1</html>"
+    assert f.stats["peticiones"] == 1
+
+    # 2) Con cache=True no debe llamar a session.get
+    h_cache = f.descargar(url, cache=True)
+    assert h_cache == "<html>v1</html>"
+    assert len(llamadas) == 1
+    assert f.stats["peticiones"] == 1
+    assert len(f.dir_raw_index.read_text(encoding="utf-8").splitlines()) == 1
+
+    # 3) Con cache=False vuelve a descargar
+    h2 = f.descargar(url, cache=False)
+    assert h2 == "<html>v2</html>"
+    assert len(llamadas) == 2
+    assert f.stats["peticiones"] == 2
+    assert len(f.dir_raw_index.read_text(encoding="utf-8").splitlines()) == 2
+
+
+@pytest.mark.parametrize("valor", [True, False, float("nan"), float("inf"), float("-inf"), -0.1, 10.1])
+def test_validar_rechaza_booleanos_y_no_finitos_en_cvss(monkeypatch, valor):
+    r = detalle()
+    r["cvss"]["v3"]["puntuacion"] = valor
+    assert fuente(monkeypatch).validar(r, hoy=HOY) == (False, "cvss_fuera_de_rango")
+
+
+@pytest.mark.parametrize("valor", [True, False, -1, 6])
+def test_validar_rechaza_booleanos_y_fuera_de_rango_en_gravedad(monkeypatch, valor):
+    assert fuente(monkeypatch).validar(detalle(gravedad_num=valor), hoy=HOY) == \
+           (False, "gravedad_fuera_de_rango")
+
+
+def test_detalle_tolera_clase_severidad_inesperada():
+    r = parsear_detalle(leer("vulnerabilidades_detalle_severidad_invalida.html"))
+    assert r["id"] == "CVE-2026-000001"
+    assert r["gravedad_num"] is None

@@ -35,8 +35,11 @@ def _fecha_iso(texto):
 
 
 def _importancia(texto):
-    m = re.match(r"\s*(\d)\s*-\s*(.+)", texto or "")
-    return (int(m.group(1)), m.group(2).strip()) if m else (None, texto)
+    m = re.match(r"\s*(\d+)\s*-\s*(.+)", texto or "")
+    if not m:
+        return None, texto
+    etiqueta = m.group(2).strip()
+    return (int(m.group(1)), etiqueta) if etiqueta else (None, texto)
 
 
 def _etiquetas(art):
@@ -145,7 +148,11 @@ class IncibeAvisos(Fuente):
                 return False, "fecha_futura"
 
         num = registro.get("importancia_num")
-        if num is not None and (not isinstance(num, int) or not 1 <= num <= 5):
+        if num is not None and (
+            isinstance(num, bool)
+            or not isinstance(num, int)
+            or not 1 <= num <= 5
+        ):
             return False, "importancia_fuera_de_rango"
         return True, ""
 

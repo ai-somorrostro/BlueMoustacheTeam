@@ -94,9 +94,10 @@ class Fuente:
             "rechazados_descarga": 0,
             "rechazados_parseo": 0,
             "rechazados_validacion": 0,
+            "rechazados_nuevos": 0,
             "total_fuente_estimado": 0,
         }
-        self._rechazos_vistos = set()  # (url, html_hash) para no repetir rechazos
+        self._rechazos_vistos = set()  # (url, html_hash, tipo, motivo) para no repetir rechazos
         # Última página del paginador, si la fuente la conoce (la fija su
         # listar()). Sirve para estimar el tamaño total de la fuente.
         self.ultima_pagina = None
@@ -136,14 +137,39 @@ class Fuente:
     def permitido(self, url):
         return self.robots.can_fetch(self.session.headers["User-Agent"], url)
 
+    def _leer_cache(self, url):
+        """Devuelve el HTML cacheado más reciente para `url` si existe en disco."""
+        if not self.dir_raw_index.exists():
+            return None
+        sha = None
+        with open(self.dir_raw_index, encoding="utf-8") as f:
+            for linea in f:
+                if not linea.strip():
+                    continue
+                try:
+                    entrada = json.loads(linea)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(entrada, dict) and entrada.get("url") == url:
+                    sha = entrada.get("sha256_contenido")
+        if not sha:
+            return None
+        ruta = self.dir_raw / f"{sha}.html"
+        return ruta.read_text(encoding="utf-8") if ruta.exists() else None
+
     def descargar(self, url, cache=False):
         """Descarga una URL respetando robots.txt y la pausa entre peticiones.
 
-        Guarda el HTML crudo en data/raw/<fuente>/<sha256_contenido>.html
-        y registra la descarga en data/raw/<fuente>/index.jsonl (append-only).
-        Si el contenido es idéntico a uno ya guardado, NO crea fichero nuevo
-        y devuelve el HTML ya guardado (reutiliza por hash de contenido).
+        Si `cache=True` y la URL ya existe en `data/raw/<fuente>/index.jsonl`,
+        reutiliza el HTML guardado sin hacer petición HTTP. En caso contrario,
+        descarga, guarda el HTML crudo en `data/raw/<fuente>/<sha256>.html` y
+        registra la descarga en `index.jsonl` (append-only).
         """
+        if cache:
+            html_cacheado = self._leer_cache(url)
+            if html_cacheado is not None:
+                return html_cacheado
+
         if not self.permitido(url):
             raise PermissionError(f"robots.txt no permite {url}")
 
@@ -183,12 +209,21 @@ class Fuente:
         return html
 
     def _rechazar(self, url, motivo, tipo, detalle="", html_hash=None):
-        """Escribe un registro en data/rechazados/<fuente>.jsonl.
+        """Contabiliza un rechazo y lo escribe en data/rechazados/<fuente>.jsonl.
 
-        Evita duplicados: si la misma URL con el mismo html_hash ya fue
-        rechazada por el mismo tipo, no vuelve a escribir.
+        Evita duplicar líneas en el JSONL cuando (url, html_hash, tipo, motivo)
+        ya se registró, pero siempre contabiliza el rechazo en `self.stats` para
+        esta ejecución. `rechazados_nuevos` indica cuántas líneas nuevas se han
+        escrito.
         """
-        clave = (url, html_hash or "", tipo)
+        if tipo == "descarga":
+            self.stats["rechazados_descarga"] += 1
+        elif tipo == "parseo":
+            self.stats["rechazados_parseo"] += 1
+        elif tipo == "validacion":
+            self.stats["rechazados_validacion"] += 1
+
+        clave = (url, html_hash or "", tipo, motivo)
         if clave in self._rechazos_vistos:
             return
         self._rechazos_vistos.add(clave)
@@ -205,13 +240,7 @@ class Fuente:
         }
         with open(self.salida_rechazados, "a", encoding="utf-8") as f:
             f.write(json.dumps(entrada, ensure_ascii=False) + "\n")
-
-        if tipo == "descarga":
-            self.stats["rechazados_descarga"] += 1
-        elif tipo == "parseo":
-            self.stats["rechazados_parseo"] += 1
-        elif tipo == "validacion":
-            self.stats["rechazados_validacion"] += 1
+        self.stats["rechazados_nuevos"] += 1
 
     def _cargar_rechazos_previos(self):
         """Rellena `_rechazos_vistos` con los rechazos de ejecuciones anteriores.
@@ -231,21 +260,42 @@ class Fuente:
                     r = json.loads(linea)
                 except json.JSONDecodeError:
                     continue  # línea corrupta: no impide arrancar
-                if r.get("tipo") in ("parseo", "validacion"):
-                    clave = (r.get("url", ""), r.get("html_hash") or "",
-                             r.get("tipo"))
+                if isinstance(r, dict) and r.get("tipo") in ("parseo", "validacion"):
+                    clave = (
+                        r.get("url", ""),
+                        r.get("html_hash") or "",
+                        r.get("tipo"),
+                        r.get("motivo") or "",
+                    )
                     self._rechazos_vistos.add(clave)
 
     # ---- salida incremental ------------------------------------------------
     def _cargar_vistos(self):
         """url -> hash de lo que ya está en el JSONL (la última versión gana)."""
         vistos = {}
-        if self.salida.exists():
-            with open(self.salida, encoding="utf-8") as f:
-                for linea in f:
-                    if linea.strip():
-                        r = json.loads(linea)
-                        vistos[r["url"]] = r["hash"]
+        if not self.salida.exists():
+            return vistos
+        with open(self.salida, encoding="utf-8") as f:
+            for num_linea, linea in enumerate(f, start=1):
+                if not linea.strip():
+                    continue
+                try:
+                    r = json.loads(linea)
+                except json.JSONDecodeError as e:
+                    self.log.warning(
+                        "evento=linea_defectuosa run_id=%s fuente=%s linea=%d error=%s",
+                        self.run_id, self.nombre, num_linea,
+                        json.dumps(str(e), ensure_ascii=False),
+                    )
+                    continue
+                if not isinstance(r, dict) or not r.get("url") or not r.get("hash"):
+                    self.log.warning(
+                        "evento=linea_defectuosa run_id=%s fuente=%s linea=%d error=%s",
+                        self.run_id, self.nombre, num_linea,
+                        json.dumps("faltan url o hash", ensure_ascii=False),
+                    )
+                    continue
+                vistos[r["url"]] = r["hash"]
         return vistos
 
     def ejecutar(self, max_paginas=None, completa=False, refrescar=False):
@@ -268,10 +318,14 @@ class Fuente:
                             conocidas += 1
                             self.stats["sin_cambios"] += 1
                             continue
+                        html = None
+                        hash_html = None
+                        etapa = "descarga"
                         try:
-                            html = None
                             html = self.descargar(url, cache=False)
                             hash_html = hashlib.sha256(html.encode("utf-8")).hexdigest()
+
+                            etapa = "parseo"
                             reg = self.parsear(html, url)
                             reg["fuente"] = self.nombre
                             reg["url"] = url
@@ -279,6 +333,7 @@ class Fuente:
                             reg["scraped_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
                             # Validación determinista
+                            etapa = "validacion"
                             ok, motivo = self.validar(reg)
                             if not ok:
                                 self._rechazar(url, motivo, "validacion", "", hash_html)
@@ -297,14 +352,10 @@ class Fuente:
                         except Exception as e:  # un fallo no para la ejecución
                             self.stats["errores"] += 1
                             seguidos += 1
-                            html_hash = hashlib.sha256(html.encode("utf-8")).hexdigest() if html is not None else None
-                            if isinstance(e, (PermissionError, requests.RequestException)):
-                                self._rechazar(url, str(e), "descarga", type(e).__name__, html_hash)
-                            else:
-                                self._rechazar(url, str(e), "parseo", type(e).__name__, html_hash)
+                            self._rechazar(url, str(e), etapa, type(e).__name__, hash_html)
                             self.log.error(
-                                "evento=error run_id=%s fuente=%s url=%s error=%s",
-                                self.run_id, self.nombre, url,
+                                "evento=error run_id=%s fuente=%s etapa=%s url=%s error=%s",
+                                self.run_id, self.nombre, etapa, url,
                                 json.dumps(str(e), ensure_ascii=False),
                             )
                             if seguidos >= self.max_errores_seguidos:

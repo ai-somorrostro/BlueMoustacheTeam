@@ -184,7 +184,7 @@ en modo `ventana`; se omiten si no hay ventana), `paginas_estimadas`,
 **2) Error puntual en una URL (si ocurre):**
 
 ```
-2026-12-01T10:30:05+00:00 ERROR evento=error run_id=a1b2c3d4e5f6 fuente=incibe_avisos url=https://www.incibe.es/.../aviso-x error="timeout en descarga"
+2026-12-01T10:30:05+00:00 ERROR evento=error run_id=a1b2c3d4e5f6 fuente=incibe_avisos etapa=descarga url=https://www.incibe.es/.../aviso-x error="timeout en descarga"
 ```
 
 **3) Resumen final (todas las fuentes, al terminar):**
@@ -264,8 +264,9 @@ Reglas deterministas (sin LLM). Todas están implementadas.
    principio, pero hasta el paso 3 `validar()` dejaba pasar todo: solo había
    rechazos de `descarga` y `parseo`. Desde el paso 3 se aplican las reglas del
    punto 2 y también se rechaza por `validacion`. Dentro de una ejecución no se
-   repite el mismo `(url, html_hash, tipo)`. Al arrancar se cargan los rechazos
-   previos de `parseo` y `validacion` (deterministas) para no reescribirlos;
+   repite el mismo `(url, html_hash, tipo, motivo)` en el JSONL, aunque sí se
+   contabiliza en los contadores de la ejecución. Al arrancar se cargan los
+   rechazos previos de `parseo` y `validacion` (deterministas) para no reescribirlos;
    los de `descarga` **no** se cargan, porque un timeout o un 5xx puede ser
    transitorio y ese registro debe reintentarse.
 7. **Informe final (implementado)**: `evento=resumen`, `run_id`,

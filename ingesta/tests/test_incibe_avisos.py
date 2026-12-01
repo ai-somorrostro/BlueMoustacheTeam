@@ -10,6 +10,7 @@ from ingesta.scrapers import base
 from ingesta.scrapers.base import calcular_hash, parsear_robots
 from ingesta.scrapers.incibe_avisos import (
     IncibeAvisos,
+    _importancia,
     parsear_detalle,
     parsear_listado,
 )
@@ -201,3 +202,22 @@ def test_total_estimado_de_avisos_sale_del_paginador(monkeypatch, tmp_path):
     stats = f.ejecutar(max_paginas=1)
     assert f.ultima_pagina == ultima
     assert stats["total_fuente_estimado"] == (ultima + 1) * 9
+
+
+def test_importancia_varias_cifras_y_malformada(monkeypatch):
+    assert _importancia("3 - Media") == (3, "Media")
+    assert _importancia("10 - Crítica") == (10, "Crítica")
+    assert _importancia("Crítica") == (None, "Crítica")
+    assert _importancia("3 -   ") == (None, "3 -   ")
+    assert _importancia("") == (None, "")
+    assert _importancia(None) == (None, None)
+
+    f = fuente(monkeypatch)
+    assert f.validar(aviso(importancia_num=10)) == (False, "importancia_fuera_de_rango")
+    assert f.validar(aviso(importancia_num=True)) == (False, "importancia_fuera_de_rango")
+
+    html_10 = leer("aviso_detalle.html").replace("3 - Media", "10 - Crítica")
+    reg = parsear_detalle(html_10)
+    assert reg["importancia_num"] == 10
+    assert reg["importancia_texto"] == "Crítica"
+    assert f.validar(reg) == (False, "importancia_fuera_de_rango")
