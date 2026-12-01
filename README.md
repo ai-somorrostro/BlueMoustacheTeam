@@ -124,6 +124,33 @@ respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat re
 desde los otros dos nodos y la alerta de Kibana saltó en 61 s.
 Evidencias en [docs/evidencias](docs/evidencias).
 
+### Pruebas en imágenes
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/evidencias/2026-12-01-metricbeat-failover-discover.png"><img src="docs/evidencias/2026-12-01-metricbeat-failover-discover.png" alt="Lecturas yellow del clúster durante la caída del nodo 3"></a>
+      <br><sub><b>Se cae un nodo:</b> los otros dos ven el clúster en <code>yellow</code> (2 nodos, 36 shards sin asignar) y vuelve solo a <code>green</code>.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/evidencias/2026-12-01-metricbeat-failover-alerta-log.png"><img src="docs/evidencias/2026-12-01-metricbeat-failover-alerta-log.png" alt="Aviso de la alerta de clúster no verde en kibana.log"></a>
+      <br><sub><b>Salta la alerta</b> de Kibana a los 61 s, con lo que vio cada nodo.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/evidencias/2026-12-01-metricbeat-dashboard-es-3.png"><img src="docs/evidencias/2026-12-01-metricbeat-dashboard-es-3.png" alt="Dashboard de Metricbeat de un nodo de Elasticsearch"></a>
+      <br><sub><b>Monitorización</b> de las 5 máquinas con Metricbeat (CPU, carga, memoria, red).</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/evidencias/2026-12-01-metricbeat-403.png"><img src="docs/evidencias/2026-12-01-metricbeat-403.png" alt="Prueba de mínimo privilegio con una API key robada"></a>
+      <br><sub><b>Mínimo privilegio:</b> con una API key robada solo se puede autenticar; leer, borrar o crear plantillas da 403.</sub>
+    </td>
+  </tr>
+</table>
+
+Más pruebas, con cómo reproducirlas, en [infra/metricbeat](infra/metricbeat/README.md#evidencias-1122026) e [infra/elasticsearch](infra/elasticsearch/README.md).
+
 ---
 
 ## Estructura
