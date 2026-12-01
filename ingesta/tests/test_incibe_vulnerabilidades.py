@@ -624,3 +624,99 @@ def test_un_rechazo_de_validacion_acaba_en_rechazados(monkeypatch, tmp_path):
     r = json.loads(rechazados[0])
     assert (r["tipo"], r["motivo"]) == ("validacion", "id_invalido")
     assert f.salida_rechazados == tmp_path / "data" / "rechazados" / f"{f.nombre}.jsonl"
+
+
+def test_calcular_hash_canonicalizado():
+    """calcular_hash usa JSON compacto sin espacios ni campos de control."""
+    import hashlib
+    reg = {"b": 2, "a": "á", "scraped_at": "x", "hash": "y"}
+    esperado_json = json.dumps(
+        {"a": "á", "b": 2}, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
+    no_compacto = json.dumps({"a": "á", "b": 2}, sort_keys=True, ensure_ascii=False)
+    assert base.calcular_hash(reg) == hashlib.sha256(esperado_json.encode("utf-8")).hexdigest()
+    assert base.calcular_hash(reg) != hashlib.sha256(no_compacto.encode("utf-8")).hexdigest()
+
+
+def test_configurar_log_timestamp_iso_con_zona_horaria(monkeypatch, tmp_path):
+    """configurar_log() formatea fechas ISO 8601 con zona horaria (+HH:MM)."""
+    import re
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    logger = logging.getLogger("scraping")
+    previos = list(logger.handlers)
+    logger.handlers.clear()
+    try:
+        log = base.configurar_log()
+        log.info("evento=resumen run_id=abc123")
+        for h in log.handlers:
+            h.flush()
+        linea = (tmp_path / "data" / "logs" / "scraping.log").read_text(encoding="utf-8").strip()
+        assert re.match(
+            r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} INFO evento=resumen run_id=abc123$",
+            linea,
+        )
+    finally:
+        for h in list(logger.handlers):
+            h.close()
+        logger.handlers = previos
+
+
+def test_log_kv_estimacion_error_y_resumen(monkeypatch, tmp_path, caplog):
+    """Las líneas de estimación, error y resumen comparten run_id y usan claves limpias."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    caplog.set_level(logging.INFO, logger="pruebas")
+
+    # 1) Modo actual (sin ventana) + error en un detalle con comillas y espacios
+    f = fuente(monkeypatch)
+    f._cargar_robots = lambda url: setattr(
+        f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+
+    def descargar_con_error(url, cache=False):
+        if "page=" in url:
+            return leer("vulnerabilidades_listado.html")
+        if url.endswith("cve-2026-138358"):
+            raise ValueError('fallo con "comillas" y espacios')
+        return leer("vulnerabilidades_detalle.html")
+
+    f.descargar = descargar_con_error
+    f.ejecutar(max_paginas=1)
+
+    mensajes = [rec.getMessage() for rec in caplog.records]
+    est = next(m for m in mensajes if "evento=estimacion" in m)
+    err = next(m for m in mensajes if "evento=error" in m)
+    res = next(m for m in mensajes if "evento=resumen" in m)
+
+    assert f"run_id={f.run_id}" in est
+    assert "modo=actual" in est
+    assert "ventana_desde=" not in est
+    assert "ventana_hasta=" not in est
+
+    assert f"run_id={f.run_id}" in err
+    assert 'error="fallo con \\"comillas\\" y espacios"' in err
+
+    assert f"run_id={f.run_id}" in res
+    assert "duracion_s=" in res
+    assert "total_es_estimacion=true" in res
+    assert "total_es_estimacion=si" not in res
+
+    # 2) Modo ventana: ventana_desde y ventana_hasta presentes
+    caplog.clear()
+    f2 = fuente(monkeypatch)
+    f2._cargar_robots = lambda url: setattr(
+        f2, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+    f2.configurar_ventana(desde="2026-11-30", hasta="2026-11-30", forzar=True)
+    f2.descargar = lambda url, cache=False: (
+        leer("vulnerabilidades_filtro_fecha.html")
+        if "page=" in url else leer("vulnerabilidades_detalle.html")
+    )
+    f2.ejecutar(max_paginas=1)
+
+    mensajes2 = [rec.getMessage() for rec in caplog.records]
+    est2 = next(m for m in mensajes2 if "evento=estimacion" in m)
+    res2 = next(m for m in mensajes2 if "evento=resumen" in m)
+    assert f"run_id={f2.run_id}" in est2
+    assert f"run_id={f2.run_id}" in res2
+    assert "modo=ventana" in est2
+    assert "ventana_desde=2026-11-30" in est2
+    assert "ventana_hasta=2026-11-30" in est2
+    assert f2.run_id != f.run_id

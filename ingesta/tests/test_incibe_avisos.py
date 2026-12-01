@@ -51,8 +51,34 @@ def test_detalle_tabla_cve_referencias_y_etiquetas():
     r = parsear_detalle(leer("aviso_detalle.html"))
     assert r["cves"] == [{"id": "CVE-2026-135899", "severidad": "Media",
                           "explotacion": "No", "fabricante": "JOBROUTER"}]
+    assert r["cve_ids"] == ["CVE-2026-135899"]
     assert any("jobrouter.com" in ref["url"] for ref in r["referencias"])
     assert "XSS" in r["etiquetas"] and "+" not in r["etiquetas"] and "-" not in r["etiquetas"]
+
+
+def test_detalle_cve_ids_sin_duplicados_y_vacio():
+    from bs4 import BeautifulSoup
+    html = leer("aviso_detalle.html")
+    soup = BeautifulSoup(html, "lxml")
+    tbody = soup.select_one(".field--name-field-cve-table tbody")
+    fila_orig = tbody.select_one("tr")
+    # Duplicamos la fila existente y añadimos otra distinta
+    tbody.append(BeautifulSoup(str(fila_orig), "lxml").tr)
+    extra = BeautifulSoup(
+        "<tr><td>CVE-2026-999999</td><td>Alta</td><td>Sí</td><td>ACME</td></tr>",
+        "lxml",
+    ).tr
+    tbody.append(extra)
+
+    r_dup = parsear_detalle(str(soup))
+    assert len(r_dup["cves"]) == 3
+    assert r_dup["cve_ids"] == ["CVE-2026-135899", "CVE-2026-999999"]
+
+    html_sin_cves = html.replace("field--name-field-cve-table", "field--name-otra-tabla")
+    r_vacio = parsear_detalle(html_sin_cves)
+    assert r_vacio["cves"] == []
+    assert r_vacio["cve_ids"] == []
+    assert r_vacio["tiene_cves"] is False
 
 
 def test_hash_estable_y_sensible_a_cambios():
@@ -157,3 +183,21 @@ def test_un_rechazo_de_validacion_acaba_en_rechazados(monkeypatch, tmp_path):
     assert (r["tipo"], r["motivo"]) == ("validacion", "fecha_futura")
     assert r["url"] == BASE + "/aviso-de-prueba"
     assert f.salida_rechazados == tmp_path / "data" / "rechazados" / f"{f.nombre}.jsonl"
+
+
+def test_total_estimado_de_avisos_sale_del_paginador(monkeypatch, tmp_path):
+    """listar() fija self.ultima_pagina y base.py calcula (ultima + 1) * 9."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    _, ultima = parsear_listado(leer("listado_avisos.html"), BASE)
+    assert ultima is not None
+
+    f = fuente(monkeypatch)
+    f._cargar_robots = lambda url: setattr(
+        f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+    f.descargar = lambda url, cache=False: (
+        leer("listado_avisos.html") if "page=" in url else leer("aviso_detalle.html")
+    )
+
+    stats = f.ejecutar(max_paginas=1)
+    assert f.ultima_pagina == ultima
+    assert stats["total_fuente_estimado"] == (ultima + 1) * 9

@@ -319,12 +319,15 @@ class IncibeVulnerabilidades(Fuente):
     def _registrar_estimacion(self, paginas, modo):
         """Deja en el log el volumen estimado antes de descargar detalles."""
         datos = estimar(paginas, self.pausa)
-        ventana = f"{self.ventana[0]}..{self.ventana[1]}" if self.ventana else "-"
+        ventana = (
+            f"ventana_desde={self.ventana[0]} ventana_hasta={self.ventana[1]} "
+            if self.ventana else ""
+        )
         self.log.info(
-            "fuente=%s modo=%s ventana=%s paginas_estimadas=%d cves_estimados=%d "
-            "peticiones_estimadas=%d segundos_estimados=%d",
-            self.nombre, modo, ventana, datos["paginas"], datos["cves"],
-            datos["peticiones"], datos["segundos"])
+            "evento=estimacion run_id=%s fuente=%s modo=%s %spaginas_estimadas=%d "
+            "cves_estimados=%d peticiones_estimadas=%d segundos_estimados=%d",
+            self.run_id, self.nombre, modo, ventana,
+            datos["paginas"], datos["cves"], datos["peticiones"], datos["segundos"])
 
     def ejecutar(self, max_paginas=None, completa=False, refrescar=False):
         # En modo ventana no se corta al encontrar una página ya conocida: si

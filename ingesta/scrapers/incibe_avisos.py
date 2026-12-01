@@ -94,6 +94,7 @@ def parsear_detalle(html):
                    for a in art.select(".field--name-field-listado-de-referencias a[href]")]
     recursos = _texto_campo(art, "field-recursos-afectados")
     solucion = _texto_campo(art, "field-solucion")
+    cve_ids = list(dict.fromkeys(c["id"] for c in cves if c.get("id")))
     return {
         "id": _texto_campo(art, "field-identificador"),
         "titulo": art.select_one("h1").get_text(strip=True),
@@ -105,6 +106,7 @@ def parsear_detalle(html):
         "solucion": solucion,
         "detalle": _texto_campo(art, "field-detalle"),
         "cves": cves,
+        "cve_ids": cve_ids,
         "referencias": referencias,
         "etiquetas": _etiquetas(art),
         # Campos derivados: marcan si la sección venía en la página. Un aviso
@@ -156,6 +158,8 @@ class IncibeAvisos(Fuente):
             html = self.descargar(url, cache=False)  # el listado cambia: siempre fresco
             urls, ultima_pag = parsear_listado(html, self.cfg["url_base"])
             ultima = ultima_pag if ultima_pag is not None else ultima
+            if ultima is not None:
+                self.ultima_pagina = ultima
             if not urls:
                 return
             yield urls

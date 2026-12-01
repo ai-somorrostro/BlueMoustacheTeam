@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -27,14 +28,22 @@ def registrar(clase):
     return clase
 
 
+class _FormateadorISO(logging.Formatter):
+    """Formateador con timestamp ISO 8601 y zona horaria (+00:00 / +01:00)."""
+
+    def formatTime(self, record, datefmt=None):
+        return (datetime.fromtimestamp(record.created)
+                .astimezone()
+                .isoformat(timespec="seconds"))
+
+
 def configurar_log():
-    """Log de texto con formato estable (lo leerá Logstash con grok)."""
+    """Log de texto con formato estable (lo leerá Logstash con grok + kv)."""
     log = logging.getLogger("scraping")
     if log.handlers:
         return log
     log.setLevel(logging.INFO)
-    formato = logging.Formatter("%(asctime)s %(levelname)s %(message)s",
-                                datefmt="%Y-%m-%dT%H:%M:%S")
+    formato = _FormateadorISO("%(asctime)s %(levelname)s %(message)s")
     carpeta = RAIZ / "data" / "logs"
     carpeta.mkdir(parents=True, exist_ok=True)
     for h in (logging.FileHandler(carpeta / "scraping.log", encoding="utf-8"),
@@ -56,7 +65,7 @@ def parsear_robots(texto):
 def calcular_hash(registro):
     """Hash del contenido (sin campos de control) para detectar cambios."""
     datos = {k: v for k, v in registro.items() if k not in ("scraped_at", "hash")}
-    texto = json.dumps(datos, sort_keys=True, ensure_ascii=False)
+    texto = json.dumps(datos, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
@@ -91,6 +100,7 @@ class Fuente:
         # Última página del paginador, si la fuente la conoce (la fija su
         # listar()). Sirve para estimar el tamaño total de la fuente.
         self.ultima_pagina = None
+        self.run_id = uuid.uuid4().hex[:12]
 
     # ---- a implementar en cada fuente -------------------------------------
     def listar(self, max_paginas=None):
@@ -242,6 +252,7 @@ class Fuente:
         """Recorre la fuente. Por defecto es incremental: solo guarda lo nuevo
         o modificado y para en cuanto una página entera ya es conocida."""
         inicio = time.monotonic()
+        self.run_id = uuid.uuid4().hex[:12]
         self.salida.parent.mkdir(parents=True, exist_ok=True)
         vistos = self._cargar_vistos()
         self._cargar_rechazos_previos()
@@ -291,7 +302,11 @@ class Fuente:
                                 self._rechazar(url, str(e), "descarga", type(e).__name__, html_hash)
                             else:
                                 self._rechazar(url, str(e), "parseo", type(e).__name__, html_hash)
-                            self.log.error("fuente=%s url=%s error=%r", self.nombre, url, e)
+                            self.log.error(
+                                "evento=error run_id=%s fuente=%s url=%s error=%s",
+                                self.run_id, self.nombre, url,
+                                json.dumps(str(e), ensure_ascii=False),
+                            )
                             if seguidos >= self.max_errores_seguidos:
                                 raise RuntimeError("demasiados errores seguidos") from e
                     if urls and conocidas == len(urls) and not completa and not refrescar:
@@ -311,12 +326,12 @@ class Fuente:
                           self.stats["rechazados_parseo"] +
                           self.stats["rechazados_validacion"])
             self.log.info(
-                "fuente=%s paginas=%d items_nuevos=%d sin_cambios=%d errores=%d "
-                "peticiones=%d duracion=%.1fs validados=%d "
+                "evento=resumen run_id=%s fuente=%s paginas=%d items_nuevos=%d "
+                "sin_cambios=%d errores=%d peticiones=%d duracion_s=%.1f validados=%d "
                 "rechazados_total=%d rechazados_descarga=%d rechazados_parseo=%d "
                 "rechazados_validacion=%d "
-                "total_fuente_estimado=%d total_alcance=%s total_es_estimacion=si",
-                self.nombre, paginas,
+                "total_fuente_estimado=%d total_alcance=%s total_es_estimacion=true",
+                self.run_id, self.nombre, paginas,
                 self.stats["nuevos"], self.stats["sin_cambios"],
                 self.stats["errores"], self.stats["peticiones"],
                 time.monotonic() - inicio,
