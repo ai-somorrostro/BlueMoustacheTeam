@@ -1,0 +1,4 @@
+== 2026-12-01T08:26:39+00:00 kill -9 de metricbeat en g4-logstash-kibana
+PID antes: 30641
+a los 3 s:  active
+a los 23 s: active · PID nuevo: 31719 · NRestarts: 1

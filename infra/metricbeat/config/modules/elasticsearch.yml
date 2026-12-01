@@ -1,0 +1,11 @@
+# Solo en los 3 nodos ES: estadísticas del nodo local (heap JVM, GC, hilos, disco del nodo).
+# Modo clásico (xpack.enabled: false): los datos van a metricbeat-* con la misma API key.
+- module: elasticsearch
+  metricsets: ["node", "node_stats"]
+  period: 30s
+  hosts: ["https://localhost:9200"]
+  scope: node
+  xpack.enabled: false
+  api_key: "${ES_API_KEY}"
+  ssl.certificate_authorities: ["/etc/metricbeat/certs/ca.crt"]
+  ssl.verification_mode: full

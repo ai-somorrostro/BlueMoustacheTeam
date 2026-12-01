@@ -1,0 +1,9 @@
+# Solo en g4-logstash-kibana: estado de Kibana (/api/status).
+- module: kibana
+  metricsets: ["status"]
+  period: 30s
+  hosts: ["https://localhost:5601"]
+  xpack.enabled: false
+  api_key: "${ES_API_KEY}"
+  ssl.certificate_authorities: ["/etc/metricbeat/certs/ca.crt"]
+  ssl.verification_mode: full

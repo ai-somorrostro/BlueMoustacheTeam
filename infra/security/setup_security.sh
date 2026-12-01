@@ -55,6 +55,18 @@ PRIVILEGE_CHECKS=(
   "bmt-logstash|logs-nginx.access-bmt|create_doc|read,index,delete"
 )
 
+# Metricbeat: una API key por máquina (si una máquina se ve comprometida se revoca solo la suya).
+# Los nombres tienen que coincidir con MB_HOSTS de infra/metricbeat/hosts.env.
+METRICBEAT_HOSTS=(g4-logstash-kibana g4-es-node-1 g4-es-node-2 g4-es-node-3 g4-gpu)
+for _mb_host in "${METRICBEAT_HOSTS[@]}"; do
+  SERVICE_KEYS+=("bmt-metricbeat-$_mb_host|bmt_metricbeat_writer|Metricbeat en $_mb_host")
+  PRIVILEGE_CHECKS+=(
+    "bmt-metricbeat-$_mb_host|metricbeat-9.5.5|create_doc,auto_configure|read,index,delete,delete_index,manage"
+    "bmt-metricbeat-$_mb_host|vigilante-cves||read,create_doc,index"
+  )
+done
+unset _mb_host
+
 # ---------------------------------------------------------------- utilidades
 log()  { printf '\033[1;34m[*]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[ok]\033[0m %s\n' "$*"; }
