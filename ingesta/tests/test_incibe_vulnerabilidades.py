@@ -16,6 +16,7 @@ from ingesta.scrapers.incibe_vulnerabilidades import (
     parsear_listado,
 )
 
+RAIZ_REPO = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "fixtures" / "incibe"
 BASE = "https://www.incibe.es/incibe-cert/alerta-temprana/vulnerabilidades"
 HOY = date(2026, 11, 30)  # fecha fija para los tests de --dias
@@ -322,7 +323,7 @@ def test_feed_replica_los_diez_primeros_del_listado():
 def test_ejecutar_help_muestra_las_nuevas_opciones():
     import subprocess, sys
     r = subprocess.run([sys.executable, "-m", "ingesta.ejecutar", "--help"],
-                       capture_output=True, text=True, cwd="/home/sendoa/BlueMoustacheTeam")
+                       capture_output=True, text=True, cwd=RAIZ_REPO)
     assert "--dias" in r.stdout
     assert "--desde" in r.stdout
     assert "--hasta" in r.stdout
@@ -720,3 +721,16 @@ def test_log_kv_estimacion_error_y_resumen(monkeypatch, tmp_path, caplog):
     assert "ventana_desde=2026-11-30" in est2
     assert "ventana_hasta=2026-11-30" in est2
     assert f2.run_id != f.run_id
+
+
+@pytest.mark.parametrize("valor", [True, False, float("nan"), float("inf"), float("-inf")])
+def test_validar_rechaza_booleanos_y_no_finitos_en_cvss(monkeypatch, valor):
+    r = detalle()
+    r["cvss"]["v3"]["puntuacion"] = valor
+    assert fuente(monkeypatch).validar(r, hoy=HOY) == (False, "cvss_fuera_de_rango")
+
+
+@pytest.mark.parametrize("valor", [True, False])
+def test_validar_rechaza_booleanos_en_gravedad(monkeypatch, valor):
+    assert fuente(monkeypatch).validar(detalle(gravedad_num=valor), hoy=HOY) == \
+           (False, "gravedad_fuera_de_rango")

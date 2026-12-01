@@ -20,6 +20,7 @@ Volumen: el listado completo son unas 35.859 páginas de 12 CVE (unas 430.000
 entradas). La carga histórica completa exige --max-paginas explícito y nunca
 se lanza sola.
 """
+import math
 import re
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
@@ -427,12 +428,19 @@ class IncibeVulnerabilidades(Fuente):
         cvss = registro.get("cvss") or {}
         for clave in ("v4", "v3", "v2"):
             puntuacion = (cvss.get(clave) or {}).get("puntuacion")
-            if puntuacion is not None and (not isinstance(puntuacion, (int, float))
-                                           or not 0 <= puntuacion <= 10):
+            if puntuacion is not None and (
+                isinstance(puntuacion, bool)
+                or not isinstance(puntuacion, (int, float))
+                or not math.isfinite(puntuacion)
+                or not 0 <= puntuacion <= 10
+            ):
                 return False, "cvss_fuera_de_rango"
 
         gravedad = registro.get("gravedad_num")
-        if gravedad is not None and (not isinstance(gravedad, int)
-                                     or not 0 <= gravedad <= 5):
+        if gravedad is not None and (
+            isinstance(gravedad, bool)
+            or not isinstance(gravedad, int)
+            or not 0 <= gravedad <= 5
+        ):
             return False, "gravedad_fuera_de_rango"
         return True, ""
