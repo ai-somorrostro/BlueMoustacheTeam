@@ -1,0 +1,203 @@
+"""Pruebas de integración del pipeline Polars hacia data/processed/*.parquet."""
+import json
+from datetime import date
+
+import polars as pl
+
+from procesamiento.pipeline import ejecutar_pipeline, integrar_cves
+
+HOY = date(2026, 12, 1)
+
+
+def _escribir_jsonl(ruta, filas):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        for item in filas:
+            if isinstance(item, str):
+                f.write(item + "\n")
+            else:
+                f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
+    dir_clean = tmp_path / "clean"
+    dir_cve = dir_clean / "cve"
+    dir_processed = tmp_path / "processed"
+    dir_rech = tmp_path / "rechazados"
+    dir_cve.mkdir(parents=True, exist_ok=True)
+
+    # 1) Avisos INCIBE con URL duplicada (gana el último scraped_at), 1 inválido y línea corrupta
+    _escribir_jsonl(dir_clean / "incibe_avisos.jsonl", [
+        "{linea_corrupta",
+        {
+            "fuente": "incibe_avisos",
+            "url": "https://incibe.es/a1",
+            "id": "INCIBE-2026-1",
+            "titulo": "Viejo",
+            "fecha": "2026-11-30",
+            "importancia_num": 3,
+            "cve_ids": ["CVE-2026-0001"],
+            "etiquetas": ["XSS"],
+            "tiene_solucion": True,
+            "tiene_recursos": True,
+            "tiene_cves": True,
+            "hash": "h1",
+            "scraped_at": "2026-11-30T10:00:00+00:00",
+        },
+        {
+            "fuente": "incibe_avisos",
+            "url": "https://incibe.es/a1",
+            "id": "INCIBE-2026-1",
+            "titulo": "Nuevo",
+            "fecha": "2026-11-30",
+            "importancia_num": 4,
+            "cve_ids": ["CVE-2026-0001"],
+            "etiquetas": ["XSS"],
+            "tiene_solucion": True,
+            "tiene_recursos": True,
+            "tiene_cves": True,
+            "hash": "h2",
+            "scraped_at": "2026-12-01T10:00:00+00:00",
+        },
+        {
+            "fuente": "incibe_avisos",
+            "url": "https://incibe.es/a2",
+            "id": "INCIBE-2026-2",
+            "titulo": "Invalido",
+            "fecha": "2026-12-01",
+            "importancia_num": 9,
+            "scraped_at": "2026-12-01T10:00:00+00:00",
+        },
+    ])
+
+    # 2) Vulnerabilidades INCIBE (1 válida + 1 con ID inválido)
+    _escribir_jsonl(dir_clean / "incibe_vulnerabilidades.jsonl", [
+        {
+            "fuente": "incibe_vulnerabilidades",
+            "url": "https://incibe.es/v1",
+            "id": "CVE-2026-0001",
+            "fecha": "2026-11-30",
+            "fecha_modificacion": "2026-12-01",
+            "gravedad": "ALTA",
+            "gravedad_num": 4,
+            "cwe": {"id": "CWE-79"},
+            "descripcion": "Descripción en español",
+            "cvss": {"v4": {}, "v3": {"puntuacion": 7.5, "gravedad": "ALTA", "vector": "V3"}, "v2": {}},
+            "referencias": [{"texto": "ref", "url": "https://example.com"}],
+            "idioma": "Español",
+            "tiene_cwe": True,
+            "tiene_referencias": True,
+            "tiene_descripcion": True,
+            "scraped_at": "2026-12-01T10:00:00+00:00",
+        },
+        {
+            "fuente": "incibe_vulnerabilidades",
+            "url": "https://incibe.es/v2",
+            "id": "CVE-26-99",
+            "fecha": "2026-11-30",
+            "fecha_modificacion": "2026-12-01",
+            "cvss": {},
+            "scraped_at": "2026-12-01T10:00:00+00:00",
+        },
+    ])
+
+    # 3) Salidas NVD/CPE/KEV/EPSS simuladas en data/clean/cve/
+    pl.DataFrame({
+        "cve_id": ["CVE-2026-0001", "CVE-2026-0002", "CVE-BAD-1"],
+        "anio": [2026, 2026, 2026],
+        "fuente": ["nvd", "nvd", "nvd"],
+        "publicado": ["2026-11-30T00:00:00", "2026-11-30T00:00:00", "2026-11-30T00:00:00"],
+        "modificado": ["2026-12-01T00:00:00", "2026-12-01T00:00:00", "2026-12-01T00:00:00"],
+        "estado": ["Analyzed", "Analyzed", "Analyzed"],
+        "descripcion": ["Desc EN 1", "Desc EN 2", "Bad"],
+        "cvss_v40_puntuacion": [None, None, None],
+        "cvss_v40_gravedad": [None, None, None],
+        "cvss_v40_vector": [None, None, None],
+        "cvss_v31_puntuacion": [7.5, 9.8, 5.0],
+        "cvss_v31_gravedad": ["HIGH", "CRITICAL", "MEDIUM"],
+        "cvss_v31_vector": ["V3", "V3", "V3"],
+        "cvss_v2_puntuacion": [None, None, None],
+        "cvss_v2_gravedad": [None, None, None],
+        "cvss_v2_vector": [None, None, None],
+        "cwe": [["CWE-79"], ["CWE-89"], []],
+        "referencias": [["https://nvd.nist.gov"], [], []],
+    }).write_parquet(dir_cve / "cve.parquet")
+
+    pl.DataFrame({
+        "cve_id": ["CVE-2026-0001", "CVE-BAD-1"],
+        "anio": [2026, 2026],
+        "criteria": ["cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*", "cpe:2.3:a:bad:bad:*:*:*:*:*:*:*:*"],
+    }).write_parquet(dir_cve / "cve_cpe.parquet")
+
+    pl.DataFrame({
+        "cve_id": ["CVE-2026-0001"],
+        "fabricante": ["Acme"],
+        "producto": ["App"],
+        "nombre": ["RCE"],
+        "fecha_alta": ["2026-11-30"],
+        "accion_requerida": ["Parchear"],
+        "fecha_limite": ["2026-12-20"],
+        "ransomware": ["Known"],
+    }).write_parquet(dir_cve / "kev.parquet")
+
+    pl.DataFrame({
+        "cve_id": ["CVE-2026-0001", "CVE-2026-0002"],
+        "epss": [0.85, 0.02],
+        "percentil": [0.99, 0.15],
+        "fecha": ["2026-12-01", "2026-12-01"],
+    }).write_parquet(dir_cve / "epss.parquet")
+
+    informe = ejecutar_pipeline(
+        dir_clean=dir_clean,
+        dir_processed=dir_processed,
+        dir_rechazados=dir_rech,
+        hoy=HOY,
+    )
+
+    avisos = pl.read_parquet(dir_processed / "avisos.parquet")
+    assert avisos.height == 1
+    assert avisos["titulo"][0] == "Nuevo"
+
+    cves = pl.read_parquet(dir_processed / "cves.parquet").sort("cve_id")
+    assert cves["cve_id"].to_list() == ["CVE-2026-0001", "CVE-2026-0002"]
+    assert cves["en_kev"].to_list() == [True, False]
+    assert cves["descripcion_es"][0] == "Descripción en español"
+    assert cves["epss"].to_list() == [0.85, 0.02]
+
+    # El CPE del CVE inválido debe quedar filtrado por el semi-join
+    cpes = pl.read_parquet(dir_processed / "cve_cpe.parquet")
+    assert cpes["cve_id"].to_list() == ["CVE-2026-0001"]
+
+    assert informe["fuentes"]["nvd"]["rechazados"] == 1
+    assert (dir_processed / "_informe.json").exists()
+    assert (dir_rech / "procesamiento_incibe_avisos.jsonl").exists()
+
+
+def test_hash_contenido_excluye_epss_diario():
+    nvd = pl.DataFrame({
+        "cve_id": ["CVE-2026-0001"],
+        "descripcion": ["Fallo crítico"],
+    })
+    epss_dia1 = pl.DataFrame({
+        "cve_id": ["CVE-2026-0001"],
+        "epss": [0.10],
+        "percentil": [0.50],
+        "fecha": ["2026-12-01"],
+    })
+    epss_dia2 = pl.DataFrame({
+        "cve_id": ["CVE-2026-0001"],
+        "epss": [0.95],
+        "percentil": [0.99],
+        "fecha": ["2026-12-02"],
+    })
+
+    h1 = integrar_cves(nvd, None, None, epss_dia1)["hash_contenido"][0]
+    h2 = integrar_cves(nvd, None, None, epss_dia2)["hash_contenido"][0]
+    assert h1 == h2
+
+    nvd_cambiado = pl.DataFrame({
+        "cve_id": ["CVE-2026-0001"],
+        "descripcion": ["Fallo crítico actualizado"],
+    })
+    h3 = integrar_cves(nvd_cambiado, None, None, epss_dia2)["hash_contenido"][0]
+    assert h3 != h1
