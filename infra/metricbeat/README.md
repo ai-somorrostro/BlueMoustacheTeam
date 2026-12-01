@@ -77,7 +77,7 @@ Despliegue real en las 5 máquinas: Metricbeat 9.5.5, 5 API keys, plantilla + IL
 | 4 | Una key robada no sirve para leer ni borrar (403 real) | ver "Prueba de mínimo privilegio" | `2026-12-01-metricbeat-403.log`, `…-403.png` |
 | 5 | Versión fijada (`apt-mark hold`) en las 5 | bucle `apt-mark showhold` | `2026-12-01-metricbeat-hold.png` |
 | 6 | Autorreinicio: `kill -9` y systemd lo levanta | ver "Prueba de autorreinicio" | `2026-12-01-metricbeat-autorreinicio.log` |
-| 7 | Dashboard de un nodo ES y de la GPU | Kibana > Dashboards > Host overview ECS | `2026-12-01-metricbeat-dashboard-es.png`, `…-dashboard-gpu.png` |
+| 7 | Dashboard de un nodo ES y de la GPU | Kibana > Dashboards > Host overview ECS | `2026-12-01-metricbeat-dashboard-es.png` (+ `-es-2` a `-es-5`, resto del panel), `…-dashboard-gpu.png` |
 | 8 | La alerta salta y deja rastro en `kibana.log` | `bash deploy_metricbeat.sh --test-alert` | `2026-12-01-metricbeat-alerta.png`, `…-alerta-log.png` |
 | 9 | Se cae un nodo ES: el resto sigue, Metricbeat ve `yellow`, salta la alerta y vuelve a `green` solo | `bash ../elasticsearch/test_failover.sh 3` | `2026-12-01-metricbeat-failover.log`, `…-failover-discover.png`, `…-failover-alerta-log.png` |
 
@@ -122,9 +122,12 @@ solución con 3 nodos); g4-lk (Kibana, alertas) es una sola máquina.
 |---|---|---|
 | `metricbeat setup`: *one or more modules must be configured* | el setup exige un módulo aunque no recoja nada | la config temporal del setup declara `system/uptime` |
 | `dpkg frontend lock` en g4-es-node-1 | `unattended-upgrades` instalando parches en ese momento | `node_metricbeat.sh` espera hasta 10 min (nunca se borra el lock) y asegura el `apt-mark hold` en cada ejecución |
+| Módulo `http` guardaba `401` como estado del clúster; la 1.ª versión de la regla de salud falló en 19 ejecuciones (10:21-10:52 del 1/12) | el módulo `http` ignora `api_key`; el `401` numérico fijó `http.cluster_health.status` como número y la regla buscaba `green` en un campo numérico | la key va en la cabecera `Authorization: ApiKey` (`ES_API_KEY_B64` del keystore), campo nuevo `http.es_health.*` y se descartan las respuestas de error; desde entonces todas las ejecuciones `Succeeded` |
 | `Host key verification failed` hacia g4-gpu | g4-lk nunca había conectado; además en 192.168.136.211 hay **dos SSH distintos** (22 y 2204) | se comparó la huella ED25519 de cada puerto con la leída dentro de la GPU desde un canal de confianza: solo el **2204** es g4-gpu; se guardó esa huella en `known_hosts` y se autorizó la clave de g4-lk |
 
 ## Limitaciones conocidas
 
 - Las máquinas son LXC: CPU y memoria reflejan lo que el host expone al contenedor (lxcfs); `diskio` no se recoge.
+  En el dashboard *Host overview* algunos indicadores de tipo reloj (CPU, memoria, load) salen con `-` aunque las gráficas
+  de evolución sí tienen datos (pendiente de revisar qué campo usan esos indicadores).
 - Las API keys caducan a los 60 días: relanzar `setup_security.sh` (crea las que falten) y después este script.
