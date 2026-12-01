@@ -20,6 +20,7 @@ Volumen: el listado completo son unas 35.859 páginas de 12 CVE (unas 430.000
 entradas). La carga histórica completa exige --max-paginas explícito y nunca
 se lanza sola.
 """
+import math
 import re
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
@@ -32,6 +33,9 @@ from ingesta.scrapers.base import Fuente, registrar
 # descartar los enlaces de menú (avisos-cna, cna-participantes, etc.).
 PATRON_DETALLE = re.compile(r"/vulnerabilidades/cve-\d{4}-\d+$")
 
+# Identificador válido de un CVE en la salida (en mayúsculas).
+PATRON_ID_CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
+
 # Cada bloque CVSS del detalle: etiqueta de las filas y tooltip de métricas.
 BLOQUES_CVSS = {
     "v4": ("4.0", "tooltiptextVector4"),
@@ -39,8 +43,9 @@ BLOQUES_CVSS = {
     "v2": ("2.0", "tooltiptextVector2"),
 }
 
-# El listado muestra 12 CVE por página (verificado en los fixtures).
-CVE_POR_PAGINA = 12
+# El listado muestra 12 CVE por página (verificado en los fixtures). Es un
+# valor genérico: otras fuentes tendrán otro, o ninguno.
+ITEMS_POR_PAGINA = 12
 
 
 def construir_url(url_base, pagina, desde=None, hasta=None):
@@ -60,7 +65,7 @@ def construir_url(url_base, pagina, desde=None, hasta=None):
 
 def estimar(paginas, pausa):
     """Cota superior de CVE y peticiones de una ventana (aún sin ver el final)."""
-    cves = CVE_POR_PAGINA * paginas
+    cves = ITEMS_POR_PAGINA * paginas
     peticiones = 1 + paginas + cves  # robots + listados + detalles
     return {"paginas": paginas, "cves": cves, "peticiones": peticiones,
             "segundos": round(peticiones * pausa)}
@@ -91,6 +96,19 @@ def _numero(texto):
     """Primer número de un texto ('5.50' -> 5.5). None si no hay."""
     m = re.search(r"\d+(?:[.,]\d+)?", texto or "")
     return float(m.group(0).replace(",", ".")) if m else None
+
+
+def _tiene(valor):
+    """True si el campo trae contenido: no es None ni una lista vacía."""
+    return valor is not None and valor != []
+
+
+def _fecha(texto):
+    """Fecha ISO ('2026-11-30') o None si el texto no es una fecha válida."""
+    try:
+        return date.fromisoformat(texto)
+    except (TypeError, ValueError):
+        return None
 
 
 def _filas(contenedor):
@@ -211,6 +229,8 @@ def parsear_detalle(html):
         for a in art.select(".field-vulnerability-documents a[href]")
     ]
 
+    descripcion = _bloque(art.select_one(".field-vulnerability-description .content"))
+
     return {
         "id": identificador.upper() if identificador else None,
         "fecha": _fecha_iso(_texto(filas.get("Fecha de publicación"))),
@@ -218,15 +238,26 @@ def parsear_detalle(html):
         "gravedad": _texto(filas.get("Gravedad CVSS v4.0")),
         "gravedad_num": gravedad_num,
         "cwe": cwe,
-        "descripcion": _bloque(art.select_one(".field-vulnerability-description .content")),
+        "descripcion": descripcion,
         "cvss": cvss,
         "referencias": referencias,
+        # Campos derivados: marcan si la sección venía en la página. Una
+        # vulnerabilidad sin CWE, sin referencias o con la descripción sin
+        # traducir es válida; solo se marca.
+        "tiene_cwe": _tiene(cwe.get("id")),
+        "tiene_referencias": _tiene(referencias),
+        "tiene_descripcion": _tiene(descripcion),
     }
 
 
 @registrar
 class IncibeVulnerabilidades(Fuente):
     nombre = "incibe_vulnerabilidades"
+    # base.ejecutar() lo lee con getattr para estimar el total de la fuente:
+    # (última página del paginador + 1) x items por página.
+    ITEMS_POR_PAGINA = ITEMS_POR_PAGINA
+    # Fecha de hoy inyectable (los tests la fijan; None = reloj del sistema).
+    hoy = None
 
     def __init__(self, config):
         super().__init__(config)
@@ -289,12 +320,15 @@ class IncibeVulnerabilidades(Fuente):
     def _registrar_estimacion(self, paginas, modo):
         """Deja en el log el volumen estimado antes de descargar detalles."""
         datos = estimar(paginas, self.pausa)
-        ventana = f"{self.ventana[0]}..{self.ventana[1]}" if self.ventana else "-"
+        ventana = (
+            f"ventana_desde={self.ventana[0]} ventana_hasta={self.ventana[1]} "
+            if self.ventana else ""
+        )
         self.log.info(
-            "fuente=%s modo=%s ventana=%s paginas_estimadas=%d cves_estimados=%d "
-            "peticiones_estimadas=%d segundos_estimados=%d",
-            self.nombre, modo, ventana, datos["paginas"], datos["cves"],
-            datos["peticiones"], datos["segundos"])
+            "evento=estimacion run_id=%s fuente=%s modo=%s %spaginas_estimadas=%d "
+            "cves_estimados=%d peticiones_estimadas=%d segundos_estimados=%d",
+            self.run_id, self.nombre, modo, ventana,
+            datos["paginas"], datos["cves"], datos["peticiones"], datos["segundos"])
 
     def ejecutar(self, max_paginas=None, completa=False, refrescar=False):
         # En modo ventana no se corta al encontrar una página ya conocida: si
@@ -330,6 +364,9 @@ class IncibeVulnerabilidades(Fuente):
             urls, ultima_pagina, meta = parsear_listado(html, self.cfg["url_base"], pagina=pagina)
             self.meta.update(meta)
             ultima = ultima_pagina if ultima_pagina is not None else ultima
+            if ultima is not None:
+                # La infraestructura común la usa para estimar el total.
+                self.ultima_pagina = ultima
             if pagina == 0:
                 paginas = (ultima + 1) if ultima is not None else 1
                 if modo == "ventana":
@@ -346,3 +383,64 @@ class IncibeVulnerabilidades(Fuente):
         registro = parsear_detalle(html)
         registro["idioma"] = self.meta.get(url, {}).get("idioma")
         return registro
+
+    def validar(self, registro, hoy=None):
+        """Rechaza solo lo objetivamente inválido; lo que falta solo se marca.
+
+        Motivos (cadenas cortas y estables, para agrupar en el informe):
+        `id_ausente`, `id_invalido`, `fecha_invalida`, `fecha_futura`,
+        `fecha_modificacion_anterior`, `cvss_fuera_de_rango`,
+        `gravedad_fuera_de_rango`.
+
+        NO se rechaza: sin CWE, sin referencias, sin descripción o con la
+        descripción "Pendiente de traducción". Eso solo se marca con
+        `tiene_cwe`, `tiene_referencias` y `tiene_descripcion`.
+        """
+        identificador = registro.get("id")
+        if not identificador:
+            return False, "id_ausente"
+        if not PATRON_ID_CVE.match(identificador):
+            return False, "id_invalido"
+
+        hoy = hoy or self.hoy or date.today()
+        tolerancia = hoy + timedelta(days=1)  # un día por las zonas horarias
+
+        fecha = None
+        texto_fecha = registro.get("fecha")
+        if texto_fecha is not None:
+            fecha = _fecha(texto_fecha)
+            if fecha is None:
+                return False, "fecha_invalida"
+            if fecha > tolerancia:
+                return False, "fecha_futura"
+
+        modificacion = None
+        texto_mod = registro.get("fecha_modificacion")
+        if texto_mod is not None:
+            modificacion = _fecha(texto_mod)
+            if modificacion is None:
+                return False, "fecha_invalida"
+            if modificacion > tolerancia:
+                return False, "fecha_futura"
+        if fecha is not None and modificacion is not None and modificacion < fecha:
+            return False, "fecha_modificacion_anterior"
+
+        cvss = registro.get("cvss") or {}
+        for clave in ("v4", "v3", "v2"):
+            puntuacion = (cvss.get(clave) or {}).get("puntuacion")
+            if puntuacion is not None and (
+                isinstance(puntuacion, bool)
+                or not isinstance(puntuacion, (int, float))
+                or not math.isfinite(puntuacion)
+                or not 0 <= puntuacion <= 10
+            ):
+                return False, "cvss_fuera_de_rango"
+
+        gravedad = registro.get("gravedad_num")
+        if gravedad is not None and (
+            isinstance(gravedad, bool)
+            or not isinstance(gravedad, int)
+            or not 0 <= gravedad <= 5
+        ):
+            return False, "gravedad_fuera_de_rango"
+        return True, ""
