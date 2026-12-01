@@ -13,6 +13,7 @@ aplicando el **principio de mínimo privilegio**: cada persona y cada servicio s
 | `bmt-logstash` | API key | `bmt_logstash_writer` | indexar en `vigilante-*`, añadir logs a `logs-*-bmt` | leer, borrar, gestionar plantillas |
 | `bmt-api-reader` | API key | `bmt_api_reader` | leer `vigilante-*` | escribir, borrar, leer logs |
 | `bmt-ingest` | API key | `bmt_ingest_writer` | leer, crear índices e indexar en `vigilante-*` | borrar documentos o índices, cambiar mappings |
+| `bmt-metricbeat-<máquina>` | API key (una por máquina, 5) | `bmt_metricbeat_writer` | añadir métricas a `metricbeat-*`, leer stats del nodo (`monitor`) | leer documentos, borrar, gestionar plantillas/ILM/dashboards |
 | `kibana_system` | usuario reservado | `kibana_system` | conexión Kibana → ES | (gestionado por `infra/kibana`) |
 
 Decisiones:
