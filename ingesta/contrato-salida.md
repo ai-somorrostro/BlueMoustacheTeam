@@ -10,6 +10,10 @@ Ficheros:
 | `data/clean/incibe_avisos.jsonl` | Avisos de INCIBE-CERT |
 | `data/clean/incibe_vulnerabilidades.jsonl` | Vulnerabilidades (CVE) de INCIBE-CERT |
 
+Los registros descartados no van a `data/clean/`: se anotan en
+`data/rechazados/<fuente>.jsonl`, **fuera del directorio que lee Logstash**,
+para que un rechazo nunca contamine la salida limpia.
+
 Reglas comunes a todos los registros:
 
 - Los campos que no existen en la página se escriben como `null` (no se omite
@@ -141,21 +145,42 @@ python -m ingesta.ejecutar incibe_vulnerabilidades --desde 2026-11-23 --hasta 20
 
 ### Control de calidad en el scraping
 
-El scraper sigue estas reglas deterministas (sin LLM):
+Reglas deterministas (sin LLM). Lo marcado como **previsto** todavía no está
+implementado; el resto sí.
 
-1. **Dato crudo**: el HTML de cada URL se guarda en `data/raw/<fuente>/<sha1>.html`
-   antes de procesarlo, con la URL y la fecha de descarga. Si falla el parsing,
-   se puede reprocesar sin volver a descargar.
-2. **Validación básica en la extracción**:
+1. **Dato crudo (implementado)**: el HTML de cada URL se guarda en
+   `data/raw/<fuente>/<sha256_contenido>.html`, con el SHA-256 del contenido
+   como nombre, así el mismo HTML no se guarda dos veces. Cada descarga se
+   anota en `data/raw/<fuente>/index.jsonl` (append-only) con `url`,
+   `descargado_at`, `sha256_contenido` y `ruta`: la URL y la fecha van en el
+   índice, no en el nombre del fichero. Si falla el parsing, se puede
+   reprocesar sin volver a descargar.
+2. **Validación básica en la extracción** — **previsto, aún no implementado**
+   (hoy `Fuente.validar()` deja pasar todos los registros; los scrapers lo
+   sobrescribirán en los pasos siguientes):
    - ID con formato `^CVE-\d{4}-\d{4,}$` (mayúsculas forzadas).
    - CVSS `puntuacion` entre 0 y 10 (si existe).
    - Fechas parseadas a ISO 8601 (`YYYY-MM-DD`) y no futuras.
-   - Textos en UTF-8 sin restos de HTML (se usa `get_text` de bs4).
-3. **Campos opcionales marcados**: si una sección no existe en la página
-   (`solucion`, `recursos_afectados`, `cves`), el campo sale como `null` o
-   lista vacía; **no se inventa ni se rellena**.
-4. **Deduplicación por hash**: el hash SHA-256 del contenido (sin `scraped_at`
-   ni `hash`) detecta cambios; solo se escribe línea nueva si el hash difiere.
-5. **Informe final** (en el log de la ejecución): `items_nuevos`, `sin_cambios`,
-   `errores`, `peticiones`, `duracion`. El total de la fuente (páginas del
-   pager) se compara con `paginas_estimadas` en modo ventana.
+3. **Textos limpios (implementado)**: UTF-8 sin restos de HTML (`get_text` de
+   bs4).
+4. **Campos opcionales marcados (implementado)**: si una sección no existe en
+   la página (`solucion`, `recursos_afectados`, `cves`), el campo sale como
+   `null` o lista vacía; **no se inventa ni se rellena**.
+5. **Deduplicación por hash (implementado)**: el hash SHA-256 del contenido
+   (sin `scraped_at` ni `hash`) detecta cambios; solo se escribe línea nueva si
+   el hash difiere.
+6. **Rechazos (implementado)**: lo descartado se anota en
+   `data/rechazados/<fuente>.jsonl` con `tipo` (`descarga`, `parseo` o
+   `validacion`), `motivo`, `url` y `html_hash`. Dentro de una ejecución no se
+   repite el mismo `(url, html_hash, tipo)`. Al arrancar se cargan los rechazos
+   previos de `parseo` y `validacion` (deterministas) para no reescribirlos;
+   los de `descarga` **no** se cargan, porque un timeout o un 5xx puede ser
+   transitorio y ese registro debe reintentarse.
+7. **Informe final (implementado)**: `items_nuevos`, `sin_cambios`, `errores`,
+   `peticiones`, `duracion`, `validados`, `rechazados_total` (desglosado por
+   tipo) y `total_fuente_estimado`, calculado como
+   `(última página del paginador + 1) × items por página`. En modo ventana el
+   paginador da el total de la **ventana filtrada**, no el de toda la fuente:
+   el log lo marca con `total_alcance=ventana_filtrada` (frente a
+   `fuente_completa`) y `total_es_estimacion=si`. Es siempre una
+   **estimación**.

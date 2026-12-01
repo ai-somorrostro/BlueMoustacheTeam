@@ -88,6 +88,9 @@ class Fuente:
             "total_fuente_estimado": 0,
         }
         self._rechazos_vistos = set()  # (url, html_hash) para no repetir rechazos
+        # Última página del paginador, si la fuente la conoce (la fija su
+        # listar()). Sirve para estimar el tamaño total de la fuente.
+        self.ultima_pagina = None
 
     # ---- a implementar en cada fuente -------------------------------------
     def listar(self, max_paginas=None):
@@ -200,6 +203,29 @@ class Fuente:
         elif tipo == "validacion":
             self.stats["rechazados_validacion"] += 1
 
+    def _cargar_rechazos_previos(self):
+        """Rellena `_rechazos_vistos` con los rechazos de ejecuciones anteriores.
+
+        Solo se cargan `parseo` y `validacion`, que son deterministas: repetir
+        el mismo registro daría el mismo rechazo. Los de `descarga` se dejan
+        fuera a propósito, porque un timeout o un 5xx puede ser transitorio y
+        ese registro debe reintentarse en la siguiente ejecución.
+        """
+        if not self.salida_rechazados.exists():
+            return
+        with open(self.salida_rechazados, encoding="utf-8") as f:
+            for linea in f:
+                if not linea.strip():
+                    continue
+                try:
+                    r = json.loads(linea)
+                except json.JSONDecodeError:
+                    continue  # línea corrupta: no impide arrancar
+                if r.get("tipo") in ("parseo", "validacion"):
+                    clave = (r.get("url", ""), r.get("html_hash") or "",
+                             r.get("tipo"))
+                    self._rechazos_vistos.add(clave)
+
     # ---- salida incremental ------------------------------------------------
     def _cargar_vistos(self):
         """url -> hash de lo que ya está en el JSONL (la última versión gana)."""
@@ -218,6 +244,7 @@ class Fuente:
         inicio = time.monotonic()
         self.salida.parent.mkdir(parents=True, exist_ok=True)
         vistos = self._cargar_vistos()
+        self._cargar_rechazos_previos()
         paginas, seguidos = 0, 0
         try:
             self._cargar_robots(self.cfg["url_base"])
@@ -270,10 +297,15 @@ class Fuente:
                     if urls and conocidas == len(urls) and not completa and not refrescar:
                         break  # modo incremental: ya tenemos todo lo siguiente
         finally:
-            # Estimación del total de la fuente (páginas vistas × items/página)
-            items_por_pagina = getattr(self, "CVE_POR_PAGINA", 0)
-            if items_por_pagina:
-                self.stats["total_fuente_estimado"] = paginas * items_por_pagina
+            # Estimación del total: (última página del paginador + 1) x items
+            # por página. En modo ventana el paginador da el total FILTRADO de
+            # la ventana, no el de toda la fuente; por eso se marca el alcance.
+            alcance = ("ventana_filtrada" if getattr(self, "ventana", None)
+                       else "fuente_completa")
+            items_por_pagina = getattr(self, "ITEMS_POR_PAGINA", 0)
+            if items_por_pagina and self.ultima_pagina is not None:
+                self.stats["total_fuente_estimado"] = (
+                    (self.ultima_pagina + 1) * items_por_pagina)
 
             rechazados = (self.stats["rechazados_descarga"] +
                           self.stats["rechazados_parseo"] +
@@ -282,7 +314,7 @@ class Fuente:
                 "fuente=%s paginas=%d items_nuevos=%d sin_cambios=%d errores=%d "
                 "peticiones=%d duracion=%.1fs validados=%d "
                 "rechazados_total=%d (descarga=%d parseo=%d validacion=%d) "
-                "total_fuente_estimado=%d",
+                "total_fuente_estimado=%d total_alcance=%s total_es_estimacion=si",
                 self.nombre, paginas,
                 self.stats["nuevos"], self.stats["sin_cambios"],
                 self.stats["errores"], self.stats["peticiones"],
@@ -293,5 +325,6 @@ class Fuente:
                 self.stats["rechazados_parseo"],
                 self.stats["rechazados_validacion"],
                 self.stats["total_fuente_estimado"],
+                alcance,
             )
         return self.stats

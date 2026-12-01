@@ -407,6 +407,73 @@ def test_rechazar_escribe_en_data_rechazados_y_no_duplica(monkeypatch, tmp_path)
     assert r1["html_hash"] == html_hash
 
 
+def test_rechazos_previos_no_se_repiten_salvo_los_de_descarga(monkeypatch, tmp_path):
+    """Al arrancar se cargan los rechazos anteriores de parseo/validación:
+    no se reescriben. Los de descarga NO se cargan, así que se reintentan y
+    se vuelven a anotar si fallan otra vez."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)  # todo cae en tmp_path
+    f = fuente(monkeypatch)
+    f.salida_rechazados.parent.mkdir(parents=True, exist_ok=True)
+
+    previos = [
+        {"fuente": f.nombre, "url": "https://example.com/a", "motivo": "x",
+         "tipo": "validacion", "detalle": "", "scraped_at": "...", "html_hash": "h1"},
+        {"fuente": f.nombre, "url": "https://example.com/b", "motivo": "y",
+         "tipo": "descarga", "detalle": "", "scraped_at": "...", "html_hash": "h2"},
+    ]
+    with open(f.salida_rechazados, "w", encoding="utf-8") as fh:
+        for r in previos:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    f._cargar_rechazos_previos()
+    assert ("https://example.com/a", "h1", "validacion") in f._rechazos_vistos
+    assert ("https://example.com/b", "h2", "descarga") not in f._rechazos_vistos
+
+    # Segunda ejecución: el de validación no se reescribe; el de descarga sí
+    f._rechazar("https://example.com/a", "x", "validacion", "", "h1")
+    f._rechazar("https://example.com/b", "y", "descarga", "", "h2")
+
+    lineas = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lineas) == 3  # 2 previos + la descarga reintentada
+
+
+def test_total_estimado_sale_del_paginador(monkeypatch, tmp_path):
+    """total_fuente_estimado = (última página del pager + 1) x items/página.
+    En modo ventana el pager da el total filtrado, no el de toda la fuente."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)  # todo cae en tmp_path
+    assert IncibeVulnerabilidades.ITEMS_POR_PAGINA == 12
+
+    def permitir(url):
+        f.robots = type("R", (), {"can_fetch": lambda *a, **k: True})()
+
+    # Sin ventana: el fixture trae "última página" = 35858
+    f = fuente(monkeypatch)
+    f._cargar_robots = permitir
+
+    def descargar_falso(url, cache=False):
+        if "page=" in url:
+            return leer("vulnerabilidades_listado.html")
+        return leer("vulnerabilidades_detalle.html")
+
+    f.descargar = descargar_falso
+    stats = f.ejecutar(max_paginas=1)
+    assert stats["total_fuente_estimado"] == (35858 + 1) * 12
+
+    # Con ventana: el fixture filtrado trae "última página" = 266
+    f2 = fuente(monkeypatch)
+    f2._cargar_robots = permitir
+    f2.configurar_ventana(desde="2026-11-23", hasta="2026-11-30", forzar=True)
+
+    def descargar_ventana(url, cache=False):
+        if "page=" in url:
+            return leer("vulnerabilidades_filtro_fecha.html")
+        return leer("vulnerabilidades_detalle.html")
+
+    f2.descargar = descargar_ventana
+    stats2 = f2.ejecutar(max_paginas=1)
+    assert stats2["total_fuente_estimado"] == (266 + 1) * 12
+
+
 def test_ejecutar_llama_validar_y_rechaza_invalidos(monkeypatch, tmp_path):
     """ejecutar() llama a validar() y los registros inválidos van a rechazados."""
     import logging
@@ -414,7 +481,7 @@ def test_ejecutar_llama_validar_y_rechaza_invalidos(monkeypatch, tmp_path):
 
     class FuentePrueba(Fuente):
         nombre = "prueba"
-        CVE_POR_PAGINA = 10
+        ITEMS_POR_PAGINA = 10
 
         def listar(self, max_paginas=None):
             yield ["https://example.com/cve-1", "https://example.com/cve-2"]

@@ -39,8 +39,9 @@ BLOQUES_CVSS = {
     "v2": ("2.0", "tooltiptextVector2"),
 }
 
-# El listado muestra 12 CVE por página (verificado en los fixtures).
-CVE_POR_PAGINA = 12
+# El listado muestra 12 CVE por página (verificado en los fixtures). Es un
+# valor genérico: otras fuentes tendrán otro, o ninguno.
+ITEMS_POR_PAGINA = 12
 
 
 def construir_url(url_base, pagina, desde=None, hasta=None):
@@ -60,7 +61,7 @@ def construir_url(url_base, pagina, desde=None, hasta=None):
 
 def estimar(paginas, pausa):
     """Cota superior de CVE y peticiones de una ventana (aún sin ver el final)."""
-    cves = CVE_POR_PAGINA * paginas
+    cves = ITEMS_POR_PAGINA * paginas
     peticiones = 1 + paginas + cves  # robots + listados + detalles
     return {"paginas": paginas, "cves": cves, "peticiones": peticiones,
             "segundos": round(peticiones * pausa)}
@@ -227,6 +228,9 @@ def parsear_detalle(html):
 @registrar
 class IncibeVulnerabilidades(Fuente):
     nombre = "incibe_vulnerabilidades"
+    # base.ejecutar() lo lee con getattr para estimar el total de la fuente:
+    # (última página del paginador + 1) x items por página.
+    ITEMS_POR_PAGINA = ITEMS_POR_PAGINA
 
     def __init__(self, config):
         super().__init__(config)
@@ -330,6 +334,9 @@ class IncibeVulnerabilidades(Fuente):
             urls, ultima_pagina, meta = parsear_listado(html, self.cfg["url_base"], pagina=pagina)
             self.meta.update(meta)
             ultima = ultima_pagina if ultima_pagina is not None else ultima
+            if ultima is not None:
+                # La infraestructura común la usa para estimar el total.
+                self.ultima_pagina = ultima
             if pagina == 0:
                 paginas = (ultima + 1) if ultima is not None else 1
                 if modo == "ventana":
