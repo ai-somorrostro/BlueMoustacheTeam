@@ -1,4 +1,5 @@
 """Pruebas del scraper de vulnerabilidades con HTML guardado (sin internet)."""
+import json
 import logging
 from datetime import date, timedelta
 from pathlib import Path
@@ -240,11 +241,28 @@ def test_aborta_si_supera_max_dias_ventana(monkeypatch):
 
 
 def test_forzar_ignora_los_limites(monkeypatch):
+    """Con forzar=True no debe lanzar por límite de páginas.
+    Mock: página 0 tiene 12 CVE y ultima=266; página 1+ no tienen CVE ni pager."""
+    from bs4 import BeautifulSoup
     cfg = {**CFG, "max_paginas_ventana": 10}
     f = fuente(monkeypatch, **cfg)
     f.configurar_ventana(desde="2026-11-23", hasta="2026-11-30", forzar=True)
-    f.descargar = lambda url, cache=False: leer("vulnerabilidades_filtro_fecha.html")
-    # no debe lanzar
+
+    html_p0 = leer("vulnerabilidades_filtro_fecha.html")
+    # HTML vacío: sin teasers y sin pager
+    s = BeautifulSoup(html_p0, "lxml")
+    for t in s.select(".node-vulnerabilities-teaser"):
+        t.decompose()
+    for p in s.select(".pager"):
+        p.decompose()
+    html_vacio = str(s)
+
+    def descargar_mock(url, cache=False):
+        if "page=0" in url:
+            return html_p0
+        return html_vacio
+
+    f.descargar = descargar_mock
     paginas = list(f.listar())
     assert len(paginas) >= 1
 
@@ -283,7 +301,7 @@ def test_ventana_no_corta_en_pagina_conocida(monkeypatch):
 # ------------------------------------------------------------------------ feed (formato del fixture, no se implementa en el scraper)
 def test_feed_replica_los_diez_primeros_del_listado():
     """El feed no es RSS estándar: no trae <item>, sino 10 <article> en crudo."""
-    feed = BeautifulSoup(leer("vulnerabilidades_feed.xml"), "lxml")
+    feed = BeautifulSoup(leer("vulnerabilidades_feed.xml"), "xml")
     assert feed.select("item") == []
     articulos = feed.select("article.node--type-vulnerabilidad")
     assert len(articulos) == 10
@@ -309,3 +327,130 @@ def test_ejecutar_help_muestra_las_nuevas_opciones():
     assert "--desde" in r.stdout
     assert "--hasta" in r.stdout
     assert "--forzar" in r.stdout
+
+
+# --------------------------------------------------------------------- base.py: índice de crudos y rechazados
+def test_descargar_guarda_indice_y_no_duplica_fichero(monkeypatch, tmp_path):
+    """descargar() guarda el HTML por el sha256 de su contenido y anota CADA
+    descarga en index.jsonl (registro de auditoría). Repetir una descarga
+    añade otra línea al índice pero no crea un fichero .html nuevo."""
+    # RAIZ se parchea ANTES de instanciar: __init__ calcula dir_raw con él.
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    f = fuente(monkeypatch)
+    f.cfg = {**f.cfg, "url_base": "https://example.com"}
+    # Evita la petición real a robots.txt: ponemos robots directamente
+    f.robots = type("R", (), {"can_fetch": lambda *a, **k: True})()
+
+    html = "<html>hola</html>"
+    urls = [
+        "https://example.com/cve-2026-00001",
+        "https://example.com/cve-2026-00002",
+    ]
+
+    # Mock de session.get para devolver el HTML
+    class Resp:
+        def __init__(self, text):
+            self.text = text
+            self.encoding = "utf-8"
+            self.status_code = 200
+        def raise_for_status(self):
+            pass
+
+    f.session.get = lambda url, timeout: Resp(html)
+
+    # Primera descarga de cada URL
+    h1 = f.descargar(urls[0])
+    h2 = f.descargar(urls[1])
+    assert h1 == h2 == html
+
+    # El índice registra las 2 descargas, con el mismo hash de contenido
+    lineas = f.dir_raw_index.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lineas) == 2
+    e1, e2 = [json.loads(l) for l in lineas]
+    assert e1["url"] == urls[0]
+    assert e2["url"] == urls[1]
+    assert e1["sha256_contenido"] == e2["sha256_contenido"]  # mismo contenido
+
+    # Un solo fichero .html, nombrado por el sha256 del contenido
+    htmls = list(f.dir_raw.glob("*.html"))
+    assert len(htmls) == 1
+    assert htmls[0].name == f"{e1['sha256_contenido']}.html"
+
+    # Repetir una descarga: nueva línea de auditoría, pero ningún fichero nuevo
+    f.descargar(urls[0])
+    lineas = f.dir_raw_index.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lineas) == 3
+    assert list(f.dir_raw.glob("*.html")) == htmls
+
+
+def test_rechazar_escribe_en_data_rechazados_y_no_duplica(monkeypatch, tmp_path):
+    """_rechazar() escribe en data/rechazados/<fuente>.jsonl y evita duplicados
+    por (url, html_hash, tipo)."""
+    f = fuente(monkeypatch)
+    f.dir_raw = tmp_path / "raw" / f.nombre
+    f.salida = tmp_path / "clean" / f"{f.nombre}.jsonl"
+    f.salida_rechazados = tmp_path / "rechazados" / f"{f.nombre}.jsonl"
+
+    url = "https://example.com/cve-2026-00001"
+    html_hash = "abc123"
+
+    f._rechazar(url, "motivo1", "validacion", "detalle", html_hash)
+    f._rechazar(url, "motivo2", "validacion", "detalle", html_hash)  # mismo url+hash+tipo -> no duplica
+    f._rechazar(url, "motivo3", "descarga", "detalle", html_hash)  # tipo distinto -> sí escribe
+
+    lineas = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lineas) == 2
+    r1, r2 = [json.loads(l) for l in lineas]
+    assert r1["motivo"] == "motivo1"
+    assert r1["tipo"] == "validacion"
+    assert r2["tipo"] == "descarga"
+    assert r1["html_hash"] == html_hash
+
+
+def test_ejecutar_llama_validar_y_rechaza_invalidos(monkeypatch, tmp_path):
+    """ejecutar() llama a validar() y los registros inválidos van a rechazados."""
+    import logging
+    from ingesta.scrapers.base import Fuente
+
+    class FuentePrueba(Fuente):
+        nombre = "prueba"
+        CVE_POR_PAGINA = 10
+
+        def listar(self, max_paginas=None):
+            yield ["https://example.com/cve-1", "https://example.com/cve-2"]
+
+        def parsear(self, html, url):
+            return {"id": "CVE-2026-00001" if "cve-1" in url else "INVALIDO"}
+
+        def validar(self, registro):
+            # Rechaza si el ID no empieza por CVE-
+            if not registro.get("id", "").startswith("CVE-"):
+                return False, "id_no_cve"
+            return True, ""
+
+    f = FuentePrueba({"pausa_segundos": 0, "timeout_segundos": 1, "user_agent": "test", "url_base": "https://example.com"})
+    f.dir_raw = tmp_path / "raw" / f.nombre
+    f.dir_raw_index = f.dir_raw / "index.jsonl"
+    f.salida = tmp_path / "clean" / f"{f.nombre}.jsonl"
+    f.salida_rechazados = tmp_path / "rechazados" / f"{f.nombre}.jsonl"
+    f.log = logging.getLogger("test")
+    f.session = f._crear_sesion("test")
+    # Evita la petición real a robots.txt
+    f._cargar_robots = lambda url: setattr(f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+
+    # Mock descargar
+    f.descargar = lambda url, cache=False: "<html>ok</html>"
+
+    f.ejecutar()
+
+    # Solo 1 válido en clean
+    limpios = f.salida.read_text(encoding="utf-8").strip().splitlines()
+    assert len(limpios) == 1
+    assert json.loads(limpios[0])["id"] == "CVE-2026-00001"
+
+    # 1 rechazado en data/rechazados
+    rechazados = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
+    assert len(rechazados) == 1
+    r = json.loads(rechazados[0])
+    assert r["tipo"] == "validacion"
+    assert r["motivo"] == "id_no_cve"

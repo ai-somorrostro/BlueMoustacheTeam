@@ -73,8 +73,21 @@ class Fuente:
         self.robots = None
         self._ultima_peticion = 0.0
         self.dir_raw = RAIZ / "data" / "raw" / self.nombre
+        self.dir_raw_index = self.dir_raw / "index.jsonl"
         self.salida = RAIZ / "data" / "clean" / f"{self.nombre}.jsonl"
-        self.stats = {"peticiones": 0, "nuevos": 0, "sin_cambios": 0, "errores": 0}
+        self.salida_rechazados = RAIZ / "data" / "rechazados" / f"{self.nombre}.jsonl"
+        self.stats = {
+            "peticiones": 0,
+            "nuevos": 0,
+            "sin_cambios": 0,
+            "errores": 0,
+            "validados": 0,
+            "rechazados_descarga": 0,
+            "rechazados_parseo": 0,
+            "rechazados_validacion": 0,
+            "total_fuente_estimado": 0,
+        }
+        self._rechazos_vistos = set()  # (url, html_hash) para no repetir rechazos
 
     # ---- a implementar en cada fuente -------------------------------------
     def listar(self, max_paginas=None):
@@ -84,6 +97,11 @@ class Fuente:
     def parsear(self, html, url):
         """Devuelve un dict con los campos comunes (sin hash ni scraped_at)."""
         raise NotImplementedError
+
+    def validar(self, registro):
+        """Hook de validación: (True, "") o (False, motivo).
+        Por defecto todo pasa. Los scrapers lo sobrescriben."""
+        return True, ""
 
     # ---- red: sesión, robots.txt, pausa, reintentos y caché ---------------
     def _crear_sesion(self, user_agent):
@@ -106,23 +124,81 @@ class Fuente:
         return self.robots.can_fetch(self.session.headers["User-Agent"], url)
 
     def descargar(self, url, cache=False):
-        """Descarga una URL respetando robots.txt y la pausa entre peticiones."""
-        ruta = self.dir_raw / (hashlib.sha1(url.encode()).hexdigest() + ".html")
-        if cache and ruta.exists():
-            return ruta.read_text(encoding="utf-8")
+        """Descarga una URL respetando robots.txt y la pausa entre peticiones.
+
+        Guarda el HTML crudo en data/raw/<fuente>/<sha256_contenido>.html
+        y registra la descarga en data/raw/<fuente>/index.jsonl (append-only).
+        Si el contenido es idéntico a uno ya guardado, NO crea fichero nuevo
+        y devuelve el HTML ya guardado (reutiliza por hash de contenido).
+        """
         if not self.permitido(url):
             raise PermissionError(f"robots.txt no permite {url}")
+
         espera = self.pausa - (time.monotonic() - self._ultima_peticion)
         if espera > 0:
             time.sleep(espera)
+
         r = self.session.get(url, timeout=self.timeout)
         self._ultima_peticion = time.monotonic()
         self.stats["peticiones"] += 1
         r.raise_for_status()
         r.encoding = "utf-8"
+        html = r.text
+
+        # Hash del contenido para deduplicación de ficheros crudos
+        hash_contenido = hashlib.sha256(html.encode("utf-8")).hexdigest()
+        ruta = self.dir_raw / f"{hash_contenido}.html"
+
+        # Directorio raw e índice
         self.dir_raw.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(r.text, encoding="utf-8")
-        return r.text
+        self.dir_raw_index.parent.mkdir(parents=True, exist_ok=True)
+
+        # Si ya existe el fichero con ese hash, no lo reescribimos
+        if not ruta.exists():
+            ruta.write_text(html, encoding="utf-8")
+
+        # Registro en índice (append-only): url, cuándo, hash, ruta
+        entrada_index = {
+            "url": url,
+            "descargado_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "sha256_contenido": hash_contenido,
+            "ruta": str(ruta.relative_to(RAIZ)),
+        }
+        with open(self.dir_raw_index, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entrada_index, ensure_ascii=False) + "\n")
+
+        return html
+
+    def _rechazar(self, url, motivo, tipo, detalle="", html_hash=None):
+        """Escribe un registro en data/rechazados/<fuente>.jsonl.
+
+        Evita duplicados: si la misma URL con el mismo html_hash ya fue
+        rechazada por el mismo tipo, no vuelve a escribir.
+        """
+        clave = (url, html_hash or "", tipo)
+        if clave in self._rechazos_vistos:
+            return
+        self._rechazos_vistos.add(clave)
+
+        self.salida_rechazados.parent.mkdir(parents=True, exist_ok=True)
+        entrada = {
+            "fuente": self.nombre,
+            "url": url,
+            "motivo": motivo,
+            "tipo": tipo,  # "descarga" | "parseo" | "validacion"
+            "detalle": detalle,
+            "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "html_hash": html_hash,
+        }
+        with open(self.salida_rechazados, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entrada, ensure_ascii=False) + "\n")
+
+        if tipo == "descarga":
+            self.stats["rechazados_descarga"] += 1
+        elif tipo == "parseo":
+            self.stats["rechazados_parseo"] += 1
+        elif tipo == "validacion":
+            self.stats["rechazados_validacion"] += 1
 
     # ---- salida incremental ------------------------------------------------
     def _cargar_vistos(self):
@@ -155,12 +231,21 @@ class Fuente:
                             self.stats["sin_cambios"] += 1
                             continue
                         try:
+                            html = None
                             html = self.descargar(url, cache=False)
+                            hash_html = hashlib.sha256(html.encode("utf-8")).hexdigest()
                             reg = self.parsear(html, url)
                             reg["fuente"] = self.nombre
                             reg["url"] = url
                             reg["hash"] = calcular_hash(reg)
                             reg["scraped_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+                            # Validación determinista
+                            ok, motivo = self.validar(reg)
+                            if not ok:
+                                self._rechazar(url, motivo, "validacion", "", hash_html)
+                                continue
+
                             seguidos = 0
                             if vistos.get(url) == reg["hash"]:
                                 self.stats["sin_cambios"] += 1
@@ -169,18 +254,44 @@ class Fuente:
                             out.flush()
                             vistos[url] = reg["hash"]
                             self.stats["nuevos"] += 1
+                            self.stats["validados"] += 1
+
                         except Exception as e:  # un fallo no para la ejecución
                             self.stats["errores"] += 1
                             seguidos += 1
+                            html_hash = hashlib.sha256(html.encode("utf-8")).hexdigest() if html is not None else None
+                            if isinstance(e, (PermissionError, requests.RequestException)):
+                                self._rechazar(url, str(e), "descarga", type(e).__name__, html_hash)
+                            else:
+                                self._rechazar(url, str(e), "parseo", type(e).__name__, html_hash)
                             self.log.error("fuente=%s url=%s error=%r", self.nombre, url, e)
                             if seguidos >= self.max_errores_seguidos:
                                 raise RuntimeError("demasiados errores seguidos") from e
                     if urls and conocidas == len(urls) and not completa and not refrescar:
                         break  # modo incremental: ya tenemos todo lo siguiente
         finally:
-            self.log.info("fuente=%s paginas=%d items_nuevos=%d sin_cambios=%d errores=%d "
-                          "peticiones=%d duracion=%.1fs", self.nombre, paginas,
-                          self.stats["nuevos"], self.stats["sin_cambios"],
-                          self.stats["errores"], self.stats["peticiones"],
-                          time.monotonic() - inicio)
+            # Estimación del total de la fuente (páginas vistas × items/página)
+            items_por_pagina = getattr(self, "CVE_POR_PAGINA", 0)
+            if items_por_pagina:
+                self.stats["total_fuente_estimado"] = paginas * items_por_pagina
+
+            rechazados = (self.stats["rechazados_descarga"] +
+                          self.stats["rechazados_parseo"] +
+                          self.stats["rechazados_validacion"])
+            self.log.info(
+                "fuente=%s paginas=%d items_nuevos=%d sin_cambios=%d errores=%d "
+                "peticiones=%d duracion=%.1fs validados=%d "
+                "rechazados_total=%d (descarga=%d parseo=%d validacion=%d) "
+                "total_fuente_estimado=%d",
+                self.nombre, paginas,
+                self.stats["nuevos"], self.stats["sin_cambios"],
+                self.stats["errores"], self.stats["peticiones"],
+                time.monotonic() - inicio,
+                self.stats["validados"],
+                rechazados,
+                self.stats["rechazados_descarga"],
+                self.stats["rechazados_parseo"],
+                self.stats["rechazados_validacion"],
+                self.stats["total_fuente_estimado"],
+            )
         return self.stats
