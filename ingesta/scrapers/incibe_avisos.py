@@ -1,6 +1,6 @@
 """Scraper de los avisos de INCIBE-CERT (listado paginado + página de detalle)."""
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -8,6 +8,10 @@ from bs4 import BeautifulSoup
 from ingesta.scrapers.base import Fuente, registrar
 
 SOLO_SIMBOLOS = {"", "+", "-"}  # botones de la lista de etiquetas
+
+# El listado muestra 9 avisos por página (verificado en el fixture). base.py lo
+# lee con getattr para estimar el total de la fuente.
+ITEMS_POR_PAGINA = 9
 
 
 def _limpiar(texto):
@@ -44,6 +48,19 @@ def _etiquetas(art):
     return vistas
 
 
+def _tiene(valor):
+    """True si el campo trae contenido: no es None ni una lista vacía."""
+    return valor is not None and valor != []
+
+
+def _fecha(texto):
+    """Fecha ISO ('2026-11-26') o None si el texto no es una fecha válida."""
+    try:
+        return date.fromisoformat(texto)
+    except (TypeError, ValueError):
+        return None
+
+
 def parsear_listado(html, url_base):
     """Devuelve (urls de detalle de la página, número de la última página)."""
     soup = BeautifulSoup(html, "lxml")
@@ -75,25 +92,60 @@ def parsear_detalle(html):
                          "fabricante": c[3]})
     referencias = [{"texto": a.get_text(strip=True), "url": a["href"]}
                    for a in art.select(".field--name-field-listado-de-referencias a[href]")]
+    recursos = _texto_campo(art, "field-recursos-afectados")
+    solucion = _texto_campo(art, "field-solucion")
     return {
         "id": _texto_campo(art, "field-identificador"),
         "titulo": art.select_one("h1").get_text(strip=True),
         "fecha": _fecha_iso(fecha.get_text() if fecha else ""),
         "importancia_num": num,
         "importancia_texto": texto_imp,
-        "recursos_afectados": _texto_campo(art, "field-recursos-afectados"),
+        "recursos_afectados": recursos,
         "descripcion": _texto_campo(art, "body"),
-        "solucion": _texto_campo(art, "field-solucion"),
+        "solucion": solucion,
         "detalle": _texto_campo(art, "field-detalle"),
         "cves": cves,
         "referencias": referencias,
         "etiquetas": _etiquetas(art),
+        # Campos derivados: marcan si la sección venía en la página. Un aviso
+        # sin solución o sin recursos es válido; solo se marca.
+        "tiene_solucion": _tiene(solucion),
+        "tiene_recursos": _tiene(recursos),
+        "tiene_cves": _tiene(cves),
     }
 
 
 @registrar
 class IncibeAvisos(Fuente):
     nombre = "incibe_avisos"
+    ITEMS_POR_PAGINA = ITEMS_POR_PAGINA
+    # Fecha de hoy inyectable (los tests la fijan; None = reloj del sistema).
+    hoy = None
+
+    def validar(self, registro, hoy=None):
+        """Rechaza solo lo objetivamente inválido; lo que falta solo se marca.
+
+        Motivos (cadenas cortas y estables, para agrupar en el informe):
+        `id_ausente`, `fecha_invalida`, `fecha_futura`,
+        `importancia_fuera_de_rango`.
+        """
+        if not registro.get("id"):
+            return False, "id_ausente"
+
+        fecha_texto = registro.get("fecha")
+        if fecha_texto is not None:
+            fecha = _fecha(fecha_texto)
+            if fecha is None:
+                return False, "fecha_invalida"
+            hoy = hoy or self.hoy or date.today()
+            # Un día de tolerancia por las zonas horarias.
+            if fecha > hoy + timedelta(days=1):
+                return False, "fecha_futura"
+
+        num = registro.get("importancia_num")
+        if num is not None and (not isinstance(num, int) or not 1 <= num <= 5):
+            return False, "importancia_fuera_de_rango"
+        return True, ""
 
     def listar(self, max_paginas=None):
         pagina, ultima = 0, None

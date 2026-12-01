@@ -313,7 +313,8 @@ class Fuente:
             self.log.info(
                 "fuente=%s paginas=%d items_nuevos=%d sin_cambios=%d errores=%d "
                 "peticiones=%d duracion=%.1fs validados=%d "
-                "rechazados_total=%d (descarga=%d parseo=%d validacion=%d) "
+                "rechazados_total=%d rechazados_descarga=%d rechazados_parseo=%d "
+                "rechazados_validacion=%d "
                 "total_fuente_estimado=%d total_alcance=%s total_es_estimacion=si",
                 self.nombre, paginas,
                 self.stats["nuevos"], self.stats["sin_cambios"],

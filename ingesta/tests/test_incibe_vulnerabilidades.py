@@ -521,3 +521,106 @@ def test_ejecutar_llama_validar_y_rechaza_invalidos(monkeypatch, tmp_path):
     r = json.loads(rechazados[0])
     assert r["tipo"] == "validacion"
     assert r["motivo"] == "id_no_cve"
+
+# --------------------------------------------------------------------- validación (reglas deterministas)
+def detalle(**cambios):
+    """Registro del fixture con los cambios indicados."""
+    return {**parsear_detalle(leer("vulnerabilidades_detalle.html")), **cambios}
+
+
+def test_campos_tiene_marcan_las_secciones_del_fixture():
+    r = parsear_detalle(leer("vulnerabilidades_detalle.html"))
+    assert (r["tiene_cwe"], r["tiene_referencias"], r["tiene_descripcion"]) == \
+           (True, True, True)
+
+
+def test_validar_acepta_el_detalle_del_fixture(monkeypatch):
+    f = fuente(monkeypatch)
+    assert f.validar(detalle(), hoy=HOY) == (True, "")
+
+
+@pytest.mark.parametrize("cambios, motivo", [
+    ({"id": None}, "id_ausente"),
+    ({"id": ""}, "id_ausente"),
+    ({"id": "CVE-26-138335"}, "id_invalido"),      # año de dos cifras
+    ({"id": "CVE-2026-138"}, "id_invalido"),       # menos de cuatro dígitos
+    ({"id": "INCIBE-2026-955"}, "id_invalido"),    # prefijo que no es CVE
+    ({"fecha": "30/11/2026"}, "fecha_invalida"),
+    ({"fecha": "2026-11-31"}, "fecha_invalida"),
+    ({"fecha": "2026-12-03"}, "fecha_futura"),
+    ({"fecha_modificacion": "2026-12-03"}, "fecha_futura"),
+    ({"fecha_modificacion": "2026-11-29"}, "fecha_modificacion_anterior"),
+    ({"gravedad_num": 6}, "gravedad_fuera_de_rango"),
+    ({"gravedad_num": -1}, "gravedad_fuera_de_rango"),
+    ({"gravedad_num": "3"}, "gravedad_fuera_de_rango"),
+])
+def test_validar_rechaza_lo_objetivamente_invalido(monkeypatch, cambios, motivo):
+    f = fuente(monkeypatch)
+    assert f.validar(detalle(**cambios), hoy=HOY) == (False, motivo)
+
+
+@pytest.mark.parametrize("clave", ["v4", "v3", "v2"])
+@pytest.mark.parametrize("valor", [-0.1, 10.1])
+def test_validar_rechaza_cvss_fuera_de_rango(monkeypatch, clave, valor):
+    r = detalle()
+    r["cvss"][clave]["puntuacion"] = valor
+    assert fuente(monkeypatch).validar(r, hoy=HOY) == (False, "cvss_fuera_de_rango")
+
+
+def test_validar_acepta_los_extremos_de_cvss_y_gravedad(monkeypatch):
+    f = fuente(monkeypatch)
+    for clave in ("v4", "v3", "v2"):
+        for valor in (0.0, 10.0):
+            r = detalle()
+            r["cvss"][clave]["puntuacion"] = valor
+            assert f.validar(r, hoy=HOY) == (True, "")
+    for num in (0, 5):
+        assert f.validar(detalle(gravedad_num=num), hoy=HOY) == (True, "")
+
+
+def test_validar_tolera_un_dia_de_margen_por_la_zona_horaria(monkeypatch):
+    f = fuente(monkeypatch)
+    manana = detalle(fecha="2026-12-01", fecha_modificacion="2026-12-01")
+    pasado = detalle(fecha="2026-12-02", fecha_modificacion="2026-12-02")
+    assert f.validar(manana, hoy=HOY) == (True, "")  # hoy + 1
+    assert f.validar(pasado, hoy=HOY) == (False, "fecha_futura")
+
+
+def test_no_se_rechaza_por_faltar_cwe_referencias_o_descripcion(monkeypatch):
+    """Sin CWE, sin referencias o sin descripción (o pendiente de traducir)
+    solo se marca con los campos tiene_*; nunca es motivo de rechazo."""
+    f = fuente(monkeypatch)
+    sin_cwe = detalle(cwe={"id": None, "nombre": None, "url": None}, tiene_cwe=False)
+    sin_refs = detalle(referencias=[], tiene_referencias=False)
+    sin_desc = detalle(descripcion=None, tiene_descripcion=False)
+    pendiente = detalle(descripcion="*** Pendiente de traducción *** A flaw...")
+    sin_fechas = detalle(fecha=None, fecha_modificacion=None)
+    for registro in (sin_cwe, sin_refs, sin_desc, pendiente, sin_fechas):
+        assert f.validar(registro, hoy=HOY) == (True, "")
+    assert pendiente["tiene_descripcion"] is True
+
+
+def test_un_rechazo_de_validacion_acaba_en_rechazados(monkeypatch, tmp_path):
+    """Un registro inválido no llega a data/clean: se anota en data/rechazados."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    f = fuente(monkeypatch)
+    html = leer("vulnerabilidades_detalle.html").replace(
+        "CVE-2026-138335", "CVE-26-138335")  # ID con formato inválido
+
+    def listar(max_paginas=None):
+        yield [BASE + "/cve-2026-138335"]
+
+    f.listar = listar
+    f.descargar = lambda url, cache=False: html
+    f._cargar_robots = lambda url: setattr(
+        f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+
+    f.ejecutar()
+
+    assert f.salida.exists() and f.salida.read_text(encoding="utf-8") == ""
+
+    rechazados = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
+    assert len(rechazados) == 1
+    r = json.loads(rechazados[0])
+    assert (r["tipo"], r["motivo"]) == ("validacion", "id_invalido")
+    assert f.salida_rechazados == tmp_path / "data" / "rechazados" / f"{f.nombre}.jsonl"

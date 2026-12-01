@@ -1,11 +1,28 @@
 """Pruebas del scraper de avisos con HTML guardado (no usan internet)."""
+import json
+import logging
+from datetime import date
 from pathlib import Path
 
+import pytest
+
+from ingesta.scrapers import base
 from ingesta.scrapers.base import calcular_hash, parsear_robots
-from ingesta.scrapers.incibe_avisos import parsear_detalle, parsear_listado
+from ingesta.scrapers.incibe_avisos import (
+    IncibeAvisos,
+    parsear_detalle,
+    parsear_listado,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "incibe"
 BASE = "https://www.incibe.es/incibe-cert/alerta-temprana/avisos"
+HOY = date(2026, 12, 1)
+CFG = {
+    "url_base": BASE,
+    "pausa_segundos": 0,
+    "timeout_segundos": 1,
+    "user_agent": "pruebas",
+}
 
 
 def leer(nombre):
@@ -51,3 +68,92 @@ def test_robots_permite_avisos_y_bloquea_busqueda():
     assert rp.can_fetch(ua, BASE + "/uso-de-credenciales-codificadas-en-bizum-pay-para-android")
     assert not rp.can_fetch(ua, "https://www.incibe.es/search?keys=cve")
     assert not rp.can_fetch(ua, "https://www.incibe.es/solr-search")
+
+# ----------------------------------------------------------------- campos derivados y validación
+def aviso(**cambios):
+    """Registro del fixture con los cambios indicados."""
+    return {**parsear_detalle(leer("aviso_detalle.html")), **cambios}
+
+
+def fuente(monkeypatch, **extra):
+    """Instancia la fuente sin crear ficheros de log ni usar la red."""
+    monkeypatch.setattr(base, "configurar_log", lambda: logging.getLogger("pruebas"))
+    f = IncibeAvisos({**CFG, **extra})
+    f.hoy = HOY
+    return f
+
+
+def test_items_por_pagina_de_avisos():
+    assert IncibeAvisos.ITEMS_POR_PAGINA == 9
+
+
+def test_campos_tiene_marcan_las_secciones_del_fixture():
+    r = parsear_detalle(leer("aviso_detalle.html"))
+    assert r["tiene_solucion"] is True
+    assert r["tiene_recursos"] is True
+    assert r["tiene_cves"] is True
+
+
+def test_validar_acepta_el_aviso_del_fixture(monkeypatch):
+    assert fuente(monkeypatch).validar(aviso()) == (True, "")
+
+
+@pytest.mark.parametrize("cambios, motivo", [
+    ({"id": None}, "id_ausente"),
+    ({"id": ""}, "id_ausente"),
+    ({"fecha": "26/11/2026"}, "fecha_invalida"),
+    ({"fecha": "2026-02-31"}, "fecha_invalida"),
+    ({"fecha": "2026-12-03"}, "fecha_futura"),
+    ({"importancia_num": 0}, "importancia_fuera_de_rango"),
+    ({"importancia_num": 6}, "importancia_fuera_de_rango"),
+    ({"importancia_num": "3"}, "importancia_fuera_de_rango"),
+])
+def test_validar_rechaza_lo_objetivamente_invalido(monkeypatch, cambios, motivo):
+    assert fuente(monkeypatch).validar(aviso(**cambios)) == (False, motivo)
+
+
+def test_validar_tolera_un_dia_de_margen_por_la_zona_horaria(monkeypatch):
+    f = fuente(monkeypatch)
+    assert f.validar(aviso(fecha="2026-12-02")) == (True, "")  # hoy + 1
+    assert f.validar(aviso(fecha="2026-12-03")) == (False, "fecha_futura")
+
+
+def test_hoy_se_puede_inyectar_por_parametro(monkeypatch):
+    f = fuente(monkeypatch)
+    assert f.validar(aviso(fecha="2026-11-26"), hoy=date(2026, 11, 27)) == (True, "")
+    assert f.validar(aviso(fecha="2026-11-26"), hoy=date(2026, 11, 20)) == \
+           (False, "fecha_futura")
+
+
+@pytest.mark.parametrize("cambios", [
+    {"solucion": None, "tiene_solucion": False},
+    {"recursos_afectados": None, "tiene_recursos": False},
+    {"cves": [], "tiene_cves": False},
+    {"fecha": None},
+    {"importancia_num": None},
+])
+def test_validar_no_rechaza_campos_que_faltan(monkeypatch, cambios):
+    """Lo que falta solo se marca con tiene_*; nunca es motivo de rechazo."""
+    assert fuente(monkeypatch).validar(aviso(**cambios)) == (True, "")
+
+
+def test_un_rechazo_de_validacion_acaba_en_rechazados(monkeypatch, tmp_path):
+    """Un registro inválido no llega a data/clean: se anota en data/rechazados."""
+    monkeypatch.setattr(base, "RAIZ", tmp_path)
+    f = fuente(monkeypatch)
+    f.hoy = date(2025, 1, 1)  # el aviso del fixture (2026-11-26) sería futuro
+    f.listar = lambda max_paginas=None: iter([[BASE + "/aviso-de-prueba"]])
+    f.descargar = lambda url, cache=False: leer("aviso_detalle.html")
+    f._cargar_robots = lambda url: setattr(
+        f, "robots", type("R", (), {"can_fetch": lambda *a, **k: True})())
+
+    f.ejecutar()
+
+    assert f.salida.exists() and f.salida.read_text(encoding="utf-8") == ""
+
+    rechazados = f.salida_rechazados.read_text(encoding="utf-8").strip().splitlines()
+    assert len(rechazados) == 1
+    r = json.loads(rechazados[0])
+    assert (r["tipo"], r["motivo"]) == ("validacion", "fecha_futura")
+    assert r["url"] == BASE + "/aviso-de-prueba"
+    assert f.salida_rechazados == tmp_path / "data" / "rechazados" / f"{f.nombre}.jsonl"

@@ -22,6 +22,9 @@ Reglas comunes a todos los registros:
 - `hash` es SHA-256 del registro sin `scraped_at` ni `hash`. Sirve para detectar
   cambios: si cambia, se escribe una línea nueva.
 - `scraped_at` es el instante de la descarga, en UTC.
+- Los campos `tiene_*` son derivados de los datos de la página, no se inventan.
+  Entran en el `hash`, así que la primera ejecución tras añadirlos apunta una
+  línea nueva por URL (el JSONL es append-only).
 
 ---
 
@@ -43,6 +46,9 @@ Reglas comunes a todos los registros:
 | `cves` | array de objeto | sí | CVEs citados en el aviso (puede ser `[]`) | ver abajo |
 | `referencias` | array de objeto | sí | Enlaces externos (puede ser `[]`) | ver abajo |
 | `etiquetas` | array de string | sí | Etiquetas del aviso | `["XSS", "JobRouter"]` |
+| `tiene_solucion` | bool | no | `true` si `solucion` trae contenido | `true` |
+| `tiene_recursos` | bool | no | `true` si `recursos_afectados` trae contenido | `true` |
+| `tiene_cves` | bool | no | `true` si `cves` no está vacío | `true` |
 | `hash` | string | no | SHA-256 del contenido | `9f2c...` |
 | `scraped_at` | string | no | Instante de descarga (UTC) | `2026-11-26T11:23:44+00:00` |
 
@@ -68,6 +74,9 @@ Reglas comunes a todos los registros:
 | `cvss` | objeto | sí | Métricas CVSS v4, v3 y v2 | ver abajo |
 | `referencias` | array de objeto | sí | Enlaces externos (puede ser `[]`) | ver abajo |
 | `idioma` | string | sí | Idioma del listado | `Inglés` |
+| `tiene_cwe` | bool | no | `true` si `cwe.id` existe | `true` |
+| `tiene_referencias` | bool | no | `true` si `referencias` no está vacío | `true` |
+| `tiene_descripcion` | bool | no | `true` si hay descripción (aunque esté sin traducir) | `true` |
 | `hash` | string | no | SHA-256 del contenido | `4b1e...` |
 | `scraped_at` | string | no | Instante de descarga (UTC) | `2026-11-30T09:15:02+00:00` |
 
@@ -143,10 +152,44 @@ python -m ingesta.ejecutar incibe_vulnerabilidades --desde 2026-11-23 --hasta 20
 - Antes de descargar ningún detalle se escribe en el log la estimación:
   `paginas_estimadas`, `cves_estimados`, `peticiones_estimadas`, `segundos_estimados`.
 
+### Log de la ejecución
+
+El log (`data/logs/scraping.log`) tiene **dos líneas por ejecución**, ambas en
+formato `clave=valor` puro para que Logstash las lea con `grok` (sin paréntesis
+ni adornos). La primera es opcional: solo la escriben las fuentes que saben
+estimar el volumen antes de descargar los detalles (hoy, vulnerabilidades).
+
+**1) Estimación (antes de descargar detalles; solo vulnerabilidades).** Ejemplo
+real de la ejecución del 30/11:
+
+```
+2026-11-30T12:30:53 INFO fuente=incibe_vulnerabilidades modo=ventana ventana=2026-11-30..2026-11-30 paginas_estimadas=1 cves_estimados=12 peticiones_estimadas=14 segundos_estimados=35
+```
+
+`modo` (`actual` o `ventana`), `ventana` (`desde..hasta` o `-`),
+`paginas_estimadas`, `cves_estimados`, `peticiones_estimadas` y
+`segundos_estimados` (cota superior: 1 petición de robots + listados +
+detalles, a `pausa_segundos` cada una).
+
+**2) Final (todas las fuentes, al terminar).** Ejemplo real de una ejecución de
+prueba con los fixtures, sin red (mismos campos que en producción):
+
+```
+2026-12-01T08:29:54 INFO fuente=incibe_vulnerabilidades paginas=1 items_nuevos=12 sin_cambios=0 errores=0 peticiones=0 duracion=0.7s validados=12 rechazados_total=0 rechazados_descarga=0 rechazados_parseo=0 rechazados_validacion=0 total_fuente_estimado=430308 total_alcance=fuente_completa total_es_estimacion=si
+```
+
+- `paginas`: páginas de listado recorridas. `items_nuevos`: registros escritos
+  en `data/clean/`. `sin_cambios`: ya conocidos con el mismo hash.
+  `errores`: fallos contabilizados. `peticiones`: descargas HTTP realizadas.
+- `validados`: registros que pasaron `validar()` y se escribieron.
+- `rechazados_total` y su desglose `rechazados_descarga`,
+  `rechazados_parseo`, `rechazados_validacion` (cada uno una clave suelta).
+- `total_fuente_estimado`: `(última página del paginador + 1) × items por
+  página`; ver el punto 7 de "Control de calidad".
+
 ### Control de calidad en el scraping
 
-Reglas deterministas (sin LLM). Lo marcado como **previsto** todavía no está
-implementado; el resto sí.
+Reglas deterministas (sin LLM). Todas están implementadas.
 
 1. **Dato crudo (implementado)**: el HTML de cada URL se guarda en
    `data/raw/<fuente>/<sha256_contenido>.html`, con el SHA-256 del contenido
@@ -155,32 +198,68 @@ implementado; el resto sí.
    `descargado_at`, `sha256_contenido` y `ruta`: la URL y la fecha van en el
    índice, no en el nombre del fichero. Si falla el parsing, se puede
    reprocesar sin volver a descargar.
-2. **Validación básica en la extracción** — **previsto, aún no implementado**
-   (hoy `Fuente.validar()` deja pasar todos los registros; los scrapers lo
-   sobrescribirán en los pasos siguientes):
-   - ID con formato `^CVE-\d{4}-\d{4,}$` (mayúsculas forzadas).
-   - CVSS `puntuacion` entre 0 y 10 (si existe).
-   - Fechas parseadas a ISO 8601 (`YYYY-MM-DD`) y no futuras.
+2. **Validación determinista en la extracción (implementado)**: cada scraper
+   sobrescribe `validar()`; lo rechazado va a `data/rechazados/`, nunca a
+   `data/clean/`. Criterio: se rechaza **solo lo objetivamente inválido**; lo
+   que falta se marca con los campos `tiene_*` y no se rechaza. El motivo es una
+   cadena corta y estable para poder agrupar los rechazos en el informe.
+
+   | Comprobación | Motivo | Fuente |
+   |---|---|---|
+   | ID ausente | `id_ausente` | ambas |
+   | ID distinto de `^CVE-\d{4}-\d{4,}$` | `id_invalido` | vulnerabilidades |
+   | Fecha que no es ISO válida (`YYYY-MM-DD`) | `fecha_invalida` | ambas |
+   | Fecha posterior a hoy + 1 día (zona horaria) | `fecha_futura` | ambas |
+   | `fecha_modificacion` anterior a `fecha` | `fecha_modificacion_anterior` | vulnerabilidades |
+   | CVSS `puntuacion` fuera de 0-10 | `cvss_fuera_de_rango` | vulnerabilidades |
+   | `importancia_num` fuera de 1-5 | `importancia_fuera_de_rango` | avisos |
+   | `gravedad_num` fuera de 0-5 | `gravedad_fuera_de_rango` | vulnerabilidades |
+
+   - "Hoy" se inyecta: parámetro `hoy` de `validar()` o atributo `hoy` de la
+     clase del scraper. Si no se fija, se usa la fecha del sistema (los tests
+     nunca dependen del reloj).
+   - **No** se rechaza por campos que faltan: `solucion`, `recursos_afectados`
+     o `cves` vacíos (avisos) y `cwe`, `referencias` o descripción ausente,
+     incluida `*** Pendiente de traducción ***` (vulnerabilidades). Solo se
+     marcan con `tiene_*`.
+   - Los avisos **no** comprueban el formato del ID: `INCIBE-2026-955` es el
+     único ejemplo disponible. Solo se rechaza si falta; el patrón queda
+     pendiente de fijar con una muestra amplia.
+   - Prueba en seco del 1/12/2026: 0 rechazos en los fixtures, en los 12
+     registros de `data/clean/incibe_vulnerabilidades.jsonl` y en los 12
+     detalles reales de `data/raw/incibe_vulnerabilidades/`.
 3. **Textos limpios (implementado)**: UTF-8 sin restos de HTML (`get_text` de
    bs4).
-4. **Campos opcionales marcados (implementado)**: si una sección no existe en
-   la página (`solucion`, `recursos_afectados`, `cves`), el campo sale como
-   `null` o lista vacía; **no se inventa ni se rellena**.
+4. **Campos opcionales sin inventar (implementado)**: si una sección no existe
+   en la página (`solucion`, `recursos_afectados`, `cves` en avisos; `cwe`,
+   `referencias`, `descripcion` en vulnerabilidades), el campo sale como `null`
+   o lista vacía; **no se inventa ni se rellena**. Además, cada registro lleva
+   un booleano `tiene_*` por sección (`tiene_solucion`, `tiene_recursos`,
+   `tiene_cves`; `tiene_cwe`, `tiene_referencias`, `tiene_descripcion`): `false`
+   no es un error, es un aviso para el consumidor y para el informe.
 5. **Deduplicación por hash (implementado)**: el hash SHA-256 del contenido
    (sin `scraped_at` ni `hash`) detecta cambios; solo se escribe línea nueva si
    el hash difiere.
 6. **Rechazos (implementado)**: lo descartado se anota en
    `data/rechazados/<fuente>.jsonl` con `tipo` (`descarga`, `parseo` o
-   `validacion`), `motivo`, `url` y `html_hash`. Dentro de una ejecución no se
+   `validacion`), `motivo`, `url` y `html_hash`. El mecanismo existe desde el
+   principio, pero hasta el paso 3 `validar()` dejaba pasar todo: solo había
+   rechazos de `descarga` y `parseo`. Desde el paso 3 se aplican las reglas del
+   punto 2 y también se rechaza por `validacion`. Dentro de una ejecución no se
    repite el mismo `(url, html_hash, tipo)`. Al arrancar se cargan los rechazos
    previos de `parseo` y `validacion` (deterministas) para no reescribirlos;
    los de `descarga` **no** se cargan, porque un timeout o un 5xx puede ser
    transitorio y ese registro debe reintentarse.
 7. **Informe final (implementado)**: `items_nuevos`, `sin_cambios`, `errores`,
-   `peticiones`, `duracion`, `validados`, `rechazados_total` (desglosado por
-   tipo) y `total_fuente_estimado`, calculado como
-   `(última página del paginador + 1) × items por página`. En modo ventana el
-   paginador da el total de la **ventana filtrada**, no el de toda la fuente:
-   el log lo marca con `total_alcance=ventana_filtrada` (frente a
-   `fuente_completa`) y `total_es_estimacion=si`. Es siempre una
+   `peticiones`, `duracion`, `validados`, `rechazados_total` y su desglose en
+   claves sueltas `rechazados_descarga`, `rechazados_parseo` y
+   `rechazados_validacion`, más `total_fuente_estimado`, calculado como
+   `(última página del paginador + 1) × items por página`. Solo se calcula en
+   las fuentes que definen `ITEMS_POR_PAGINA` **y** publican la última página
+   del paginador: hoy solo vulnerabilidades (12 por página). Avisos ya declara
+   `ITEMS_POR_PAGINA = 9`, pero su `listar()` todavía no fija
+   `self.ultima_pagina`, así que su total sigue saliendo `0` (pendiente). En
+   modo ventana el paginador da el total de la **ventana filtrada**, no el de
+   toda la fuente: el log lo marca con `total_alcance=ventana_filtrada` (frente
+   a `fuente_completa`) y `total_es_estimacion=si`. Es siempre una
    **estimación**.
