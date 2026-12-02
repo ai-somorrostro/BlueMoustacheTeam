@@ -114,7 +114,8 @@ Para priorizar usamos cuatro señales:
 | Descarga de NVD, cvelistV5, KEV, EPSS y CWE → Parquet con Polars | Hecho — [ingesta/cve](ingesta/cve/README.md) |
 | Procesamiento, calidad e integración final → `data/processed/cves.parquet` | Hecho — [procesamiento](procesamiento/pipeline.py) |
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
-| LLM y embeddings en local con vLLM | Pendiente |
+| Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
+| LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
 | Kafka, Prefect y PostgreSQL | Pendiente |
 | Proxy Nginx (HTTPS, autenticación, límite de peticiones) | Pendiente |
 | Laboratorio aislado e inventario con nmap | Pendiente |
@@ -136,6 +137,8 @@ infra/
   kibana/           instalación con TLS
   security/         roles, usuarios y API keys
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
+  firewall/         nftables en los nodos de Elasticsearch
+  vllm/             LLM y embeddings en la GPU (venv + systemd)
 ingesta/
   scrapers/         una fuente por fichero
   cve/              descarga y normalización masiva de CVE
@@ -149,9 +152,9 @@ docs/evidencias/    capturas y logs de las pruebas
 
 | Máquina | Para qué |
 |---|---|
-| g4-gpu (NVIDIA A800, 40 GB) | vLLM, PostgreSQL, Kafka, Prefect, API y Nginx |
+| g4-gpu (NVIDIA A800, 40 GB) | vLLM, PostgreSQL, Prefect, ingesta y API (solo se entra por SSH) |
 | g4-es-node-1/2/3 | Elasticsearch (los tres son master y data) |
-| g4-logstash-kibana | Kibana, Logstash y control de los despliegues |
+| g4-logstash-kibana | Kibana, Logstash, Kafka, Nginx (única entrada) y control de los despliegues |
 
 Todo se despliega con los scripts de `infra/`. Cada carpeta explica cómo.
 
