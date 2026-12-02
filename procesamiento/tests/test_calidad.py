@@ -47,10 +47,14 @@ def test_validar_cves_acepta_validos_y_limites():
     ({"cvss_v31_puntuacion": float("inf")}, "cvss_fuera_de_rango"),
     ({"gravedad_num": 6}, "gravedad_fuera_de_rango"),
     ({"gravedad_num": -1}, "gravedad_fuera_de_rango"),
+    ({"estado": "Rejected"}, "estado_rejected"),
+    ({"estado": "REJECTED"}, "estado_rejected"),
+    ({"estado": "reject"}, "estado_rejected"),
 ])
 def test_validar_cves_rechaza_invalidos_con_motivo(fila, motivo):
     base = {
         "cve_id": "CVE-2026-1000",
+        "estado": "Analyzed",
         "publicado": "2026-11-30",
         "modificado": "2026-12-01",
         "cvss_v31_puntuacion": 7.5,
@@ -61,6 +65,7 @@ def test_validar_cves_rechaza_invalidos_con_motivo(fila, motivo):
         [base],
         schema={
             "cve_id": pl.String,
+            "estado": pl.String,
             "publicado": pl.String,
             "modificado": pl.String,
             "cvss_v31_puntuacion": pl.Float64,
