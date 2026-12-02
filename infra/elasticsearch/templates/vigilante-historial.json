@@ -1,0 +1,40 @@
+{
+  "index_patterns": ["vigilante-historial-*"],
+  "priority": 300,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 1,
+      "refresh_interval": "30s",
+      "index.lifecycle.name": "bmt-vigilante-historial-rollover-90d",
+      "index.lifecycle.rollover_alias": "vigilante-historial"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "conversation_id": {"type": "keyword"},
+        "turn_id": {"type": "keyword"},
+        "usuario_id": {"type": "keyword"},
+        "pregunta": {"type": "text", "analyzer": "spanish"},
+        "respuesta": {"type": "text", "analyzer": "spanish"},
+        "cve_ids": {"type": "keyword"},
+        "fuentes": {
+          "type": "nested",
+          "dynamic": "strict",
+          "properties": {
+            "fuente": {"type": "keyword"},
+            "url": {"type": "keyword"},
+            "cve_id": {"type": "keyword"}
+          }
+        },
+        "duracion_ms": {"type": "long"}
+      }
+    }
+  },
+  "_meta": {
+    "proyecto": "vigilante",
+    "version_esquema": 1,
+    "descripcion": "Historial conversacional, alias de rollover y retención 90 días"
+  }
+}
