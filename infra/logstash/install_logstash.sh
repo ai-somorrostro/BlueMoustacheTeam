@@ -75,14 +75,14 @@ check_elasticsearch_tls() {
 
 verify_installation() {
   local status stats nginx_access_log
-  [[ -r "$LOGSTASH_SETTINGS/logstash.env" ]] || die "Falta $LOGSTASH_SETTINGS/logstash.env."
+  sudo test -r "$LOGSTASH_SETTINGS/logstash.env" || die "Falta $LOGSTASH_SETTINGS/logstash.env."
   status="$(sudo systemctl is-active logstash 2>/dev/null || true)"
   [[ "$status" == "active" ]] || die "El servicio Logstash no está activo (estado: ${status:-desconocido})."
   check_elasticsearch_tls
 
   stats="$(curl --silent --show-error --fail --max-time 5 http://127.0.0.1:9600/_node/stats/pipelines)" \
     || die "La API de monitorización de Logstash no responde en localhost:9600."
-  nginx_access_log="$(sed -n "s/^NGINX_ACCESS_LOG=//p" "$LOGSTASH_SETTINGS/logstash.env")"
+  nginx_access_log="$(sudo sed -n "s/^NGINX_ACCESS_LOG=//p" "$LOGSTASH_SETTINGS/logstash.env")"
   NGINX_ACCESS_LOG_FOR_VERIFY="$nginx_access_log" python3 -c '
 import json, sys
 data = json.load(sys.stdin)
@@ -192,7 +192,7 @@ if ! sudo cmp -s "$CA_CERT" "$LOGSTASH_SETTINGS/certs/ca.crt"; then
 fi
 
 JVM_OPTIONS="$LOGSTASH_SETTINGS/jvm.options"
-[[ -f "$JVM_OPTIONS" ]] || die "No existe $JVM_OPTIONS tras instalar Logstash."
+sudo test -f "$JVM_OPTIONS" || die "No existe $JVM_OPTIONS tras instalar Logstash."
 HEAP_CURRENT="$(sudo grep -E '^-Xm[sx]' "$JVM_OPTIONS" || true)"
 if [[ "$HEAP_CURRENT" != $'-Xms1g\n-Xmx1g' ]]; then
   sudo sed -i -E '/^-Xm[sx][0-9]+[mMgG]$/d' "$JVM_OPTIONS"
@@ -224,7 +224,7 @@ unset API_KEY API_KEY_LINES KEY_HASH STORED_HASH KEYS
 sudo chown logstash:logstash "$LOGSTASH_SETTINGS/logstash.keystore"
 sudo chmod 600 "$LOGSTASH_SETTINGS/logstash.keystore"
 
-ENV_HASH="$(sha256sum "$LOGSTASH_SETTINGS/logstash.env" | cut -d' ' -f1)"
+ENV_HASH="$(sudo sha256sum "$LOGSTASH_SETTINGS/logstash.env" | cut -d' ' -f1)"
 STORED_ENV_HASH="$(sudo cat "$ENV_STATE_FILE" 2>/dev/null || true)"
 if [[ "$STORED_ENV_HASH" != "$ENV_HASH" ]]; then
   printf '%s\n' "$ENV_HASH" | sudo tee "$ENV_STATE_FILE" >/dev/null
