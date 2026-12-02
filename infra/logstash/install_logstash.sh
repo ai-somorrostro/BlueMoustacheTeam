@@ -73,9 +73,24 @@ check_elasticsearch_tls() {
   done
 }
 
+verify_kafka_security() {
+  local truststore_path keys
+  sudo test -r "$LOGSTASH_SETTINGS/logstash.env" || die "Falta $LOGSTASH_SETTINGS/logstash.env."
+  truststore_path="$(sudo sed -n "s/^KAFKA_SSL_TRUSTSTORE_LOCATION=//p" "$LOGSTASH_SETTINGS/logstash.env")"
+  [[ -n "$truststore_path" ]] || die "Falta KAFKA_SSL_TRUSTSTORE_LOCATION en logstash.env."
+  sudo -u logstash test -r "$truststore_path" \
+    || die "El usuario logstash no puede leer el truststore Kafka: $truststore_path."
+  keys="$(sudo "$LOGSTASH_BIN/logstash-keystore" --path.settings "$LOGSTASH_SETTINGS" list)"
+  grep -Fxq kafka_sasl_jaas_config <<<"$keys" \
+    || die "Falta KAFKA_SASL_JAAS_CONFIG en el keystore de Logstash."
+  grep -Fxq kafka_ssl_truststore_password <<<"$keys" \
+    || die "Falta KAFKA_SSL_TRUSTSTORE_PASSWORD en el keystore de Logstash."
+}
+
 verify_installation() {
   local status stats nginx_access_log
   sudo test -r "$LOGSTASH_SETTINGS/logstash.env" || die "Falta $LOGSTASH_SETTINGS/logstash.env."
+  verify_kafka_security
   status="$(sudo systemctl is-active logstash 2>/dev/null || true)"
   [[ "$status" == "active" ]] || die "El servicio Logstash no está activo (estado: ${status:-desconocido})."
   check_elasticsearch_tls
@@ -100,7 +115,6 @@ if missing:
     raise SystemExit("Pipelines no cargados: " + ", ".join(sorted(missing)))
 expected_outputs = {
     "vigilante-cves": "es_vigilante_cves",
-    "vigilante-cve-cpe": "es_vigilante_cve_cpe",
     "vigilante-cve-cpe": "es_vigilante_cve_cpe",
     "vigilante-incibe-avisos": "es_vigilante_incibe_avisos",
     "vigilante-incibe-vulnerabilidades": "es_vigilante_incibe_vulnerabilidades",
@@ -223,6 +237,7 @@ fi
 unset API_KEY API_KEY_LINES KEY_HASH STORED_HASH KEYS
 sudo chown logstash:logstash "$LOGSTASH_SETTINGS/logstash.keystore"
 sudo chmod 600 "$LOGSTASH_SETTINGS/logstash.keystore"
+verify_kafka_security
 
 ENV_HASH="$(sudo sha256sum "$LOGSTASH_SETTINGS/logstash.env" | cut -d' ' -f1)"
 STORED_ENV_HASH="$(sudo cat "$ENV_STATE_FILE" 2>/dev/null || true)"

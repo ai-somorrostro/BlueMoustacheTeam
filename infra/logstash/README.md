@@ -89,15 +89,22 @@ y lotes de 125 eventos para limitar el uso de recursos:
 | `vigilante-cve-cpe` | `cve_cpe.jsonl` | `vigilante-cve-cpe` |
 | `vigilante-incibe-avisos` | `incibe_avisos.jsonl` y Kafka | `vigilante-incibe-avisos` |
 | `vigilante-incibe-vulnerabilidades` | `incibe_vulnerabilidades.jsonl` y Kafka | `vigilante-incibe-vulnerabilidades` |
-| `vigilante-scraping-log` | fichero en tail y Kafka | `scraping-log-AAAA.MM.dd` |
+| `vigilante-scraping-log` | Kafka y ficheros manuales `manual-scraping-log-*.jsonl` | `scraping-log-AAAA.MM.dd` |
 | `vigilante-proxy-access` | `/var/log/nginx/access.log` en tail | `proxy-access-AAAA.MM.dd` |
 
 El broker y todos los topics se leen de variables del entorno, nunca se fijan en
-los `.conf`. Los valores iniciales de `logstash.env.example` son:
+los `.conf`. Logstash usa el listener `SASL_SSL`/`SCRAM-SHA-512` del broker;
+el truststore se instala en el host y los valores secretos se guardan en el
+keystore de Logstash. Los valores no secretos iniciales de
+`logstash.env.example` son:
 
 | Variable | Valor inicial |
 |---|---|
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` |
+| `KAFKA_BOOTSTRAP_SERVERS` | `192.168.136.231:9093` |
+| `KAFKA_SECURITY_PROTOCOL` | `SASL_SSL` |
+| `KAFKA_SASL_MECHANISM` | `SCRAM-SHA-512` |
+| `KAFKA_SSL_TRUSTSTORE_LOCATION` | `/etc/logstash/certs/kafka.truststore.jks` |
+| `KAFKA_SSL_TRUSTSTORE_TYPE` | `JKS` |
 | `KAFKA_TOPIC_CVES` | `vigilante.cves` |
 | `KAFKA_TOPIC_INCIBE_AVISOS` | `vigilante.incibe.avisos` |
 | `KAFKA_TOPIC_INCIBE_VULNERABILIDADES` | `vigilante.incibe.vulnerabilidades` |
@@ -109,6 +116,22 @@ Los topics deben existir en Kafka o tener habilitada su creación automática.
 `auto_offset_reset => "earliest"` para inicializar grupos nuevos y offsets
 persistentes para los ya existentes. La cola persistente de Logstash reduce el
 riesgo de perder eventos entre Kafka y Elasticsearch.
+
+Los cuatro consumers Kafka y las seis salidas DLQ usan los mismos parámetros
+SASL_SSL. La GPU debe enviar los logs como JSON, un objeto por línea, con este
+formato:
+
+```json
+{"log_origen":"cve-normalizar.log","mensaje":"2026-12-03T10:15:30+01:00 INFO run_id=abc123 evento=fin duracion=1.2s"}
+```
+
+`mensaje` contiene la línea clave=valor original, que Logstash procesa con
+grok y kv; `log_origen` se conserva como campo `keyword`. El fichero es solo
+para recargas manuales: se importan objetos JSON con el mismo formato desde
+`${SCRAPING_LOG_IMPORT_GLOB}`. Kafka es la fuente continua; no publiques y
+copies simultáneamente el mismo conjunto de logs, pues se duplicarían. Para
+reprocesar un fichero ya leído, usa un nombre nuevo o gestiona conscientemente
+el sincedb dedicado.
 
 ### IDs, versiones y errores
 
@@ -139,15 +162,50 @@ confirmar los logs y el comportamiento del plugin con ese rol al desplegar.
 No conceder permisos adicionales automáticamente: si aparece un 403,
 coordinar el ajuste con Íñigo.
 
-## Logs del scraper y del proxy
+## Seguridad Kafka y logs del scraper/proxy
 
-El pipeline de scraping usa **grok** para el timestamp ISO-8601 con zona horaria
-y el nivel, después `kv` para el resto de pares clave=valor y conversiones
-explícitas de enteros, floats y booleanos. El campo `@timestamp` sale del
-timestamp del log, por lo que el índice diario refleja la fecha del evento.
-`SCRAPING_LOG_PATH` se puede cambiar para seguir otra ruta. La ingesta continua
-preferida es el topic `vigilante.scraping.log`; el fichero se conserva para
-carga/relectura local.
+Antes del primer arranque, Íñigo debe proporcionar el truststore Kafka con la
+CA del broker en `/etc/logstash/certs/kafka.truststore.jks`, propiedad
+`root:logstash` y legible por el usuario `logstash`. No reutilizar la CA de
+Elasticsearch salvo que el broker use explícitamente esa misma CA. El instalador
+valida que estén cargados en `logstash-keystore` los secretos
+`KAFKA_SASL_JAAS_CONFIG` y `KAFKA_SSL_TRUSTSTORE_PASSWORD`; no se guardan en
+`logstash.env`, en los `.conf` ni en Git.
+
+Tras instalar el paquete, coloca el truststore que proporcione Íñigo:
+
+```bash
+sudo install -o root -g logstash -m 640 /ruta/segura/kafka.truststore.jks \
+  /etc/logstash/certs/kafka.truststore.jks
+```
+
+Añade los secretos de forma interactiva en el host. Para JAAS, introduce el
+formato SCRAM estándar
+(`org.apache.kafka.common.security.scram.ScramLoginModule required username="<usuario>" password="<contraseña>";`)
+con las credenciales reales de Logstash. No pases secretos como argumentos ni
+los pegues en el repositorio:
+
+```bash
+sudo -u logstash /usr/share/logstash/bin/logstash-keystore \
+  --path.settings /etc/logstash add KAFKA_SASL_JAAS_CONFIG
+sudo -u logstash /usr/share/logstash/bin/logstash-keystore \
+  --path.settings /etc/logstash add KAFKA_SSL_TRUSTSTORE_PASSWORD
+```
+
+El pipeline de logs usa **grok** para la cabecera con timestamp y nivel,
+después `kv` para los pares clave=valor y conversiones explícitas de enteros,
+floats y booleanos. Incluye los campos de los logs históricos del scraper y de
+`cve-descarga.log`/`cve-normalizar.log` (`ruta`, `bytes`, `fichero`,
+`anio_defecto`, `cves`, `rangos_cpe`, `rechazados`, etc.); el template strict
+los declara para evitar rechazos por mapping. También convierte el valor
+histórico `total_es_estimacion=si` a booleano. `@timestamp` sale del timestamp
+del evento.
+
+La entrada manual se limita al patrón
+`${SCRAPING_LOG_IMPORT_GLOB}` (por defecto
+`/var/lib/logstash/import/manual-scraping-log-*.jsonl`), en modo `read`, con
+sincedb propio y `file_completed_action => "log"`. No sigue el log local en
+tail, por lo que no duplica el consumo continuo desde Kafka.
 
 El pipeline preparado para Nginx espera una línea con este formato:
 
@@ -169,6 +227,13 @@ cd ~/bmt-infra/logstash
 ./install_logstash.sh
 ./install_logstash.sh --verify
 ```
+
+En la primera ejecución el instalador deja preparado el paquete y el keystore,
+pero no inicia el servicio si falta el truststore Kafka o alguno de los dos
+secretos requeridos. Instala el truststore y añade los secretos según la
+sección anterior; actualiza `/etc/logstash/logstash.env` con los valores no
+secretos de `logstash.env.example` (el instalador conserva un `logstash.env`
+existente) y vuelve a ejecutar el instalador después.
 
 El instalador descarga Logstash 9.5.5 solo si hace falta, verifica el SHA-512
 fijado en el script, aplica `apt-mark hold`, configura heap de 1 GB, TLS con la
