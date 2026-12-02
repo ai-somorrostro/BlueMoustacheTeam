@@ -39,7 +39,7 @@ tcp dport 9200 counter name "bloqueado_9200" drop
 1. Comprueba que el clúster está en verde con 3 nodos; si no, no toca nada.
 2. Valida las reglas (`nft -c`) y las aplica, programando antes una **marcha atrás automática** (`systemd-run`, 180 s) que quita la tabla si nadie confirma.
 3. Comprueba: SSH vivo, g4-lk llega al 9200 y el clúster sigue verde con 3 nodos en dos lecturas seguidas.
-4. Solo entonces confirma: cancela la marcha atrás, guarda las reglas y activa el servicio.
+4. Solo entonces confirma: guarda las reglas, instala y activa el servicio, comprueba que está activo, habilitado y con la tabla cargada, y **cancela la marcha atrás lo último**. Si falla cualquiera de esos pasos, la marcha atrás sigue armada y además el script la ejecuta en el momento. Así nunca quedan reglas aplicadas sin persistencia ni rollback (mejora propuesta por Diego en la revisión de la PR #11).
 
 Si algo falla en un nodo, el script se para y ese nodo se abre solo. La marcha atrás siempre **abre** (fail-open): nunca puede dejar un nodo incomunicado.
 

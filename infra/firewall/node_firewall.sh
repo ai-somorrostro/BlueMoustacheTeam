@@ -62,11 +62,18 @@ case "${1:-}" in
     ;;
   confirm)
     nuevo="$2"
-    parar_rollback
+    # La marcha atrás se cancela lo ÚLTIMO: si falla cualquier paso de persistencia (set -e corta
+    # aquí), el temporizador sigue armado y el nodo se abre solo. Así nunca quedan reglas aplicadas
+    # sin persistencia ni rollback.
     install -m 644 -o root -g root "$nuevo" "$DEST"
     instalar_unit
     systemctl enable --quiet bmt-firewall.service
     systemctl is-active --quiet bmt-firewall.service || systemctl start bmt-firewall.service
+    # Comprobación final antes de cancelar: servicio activo, arranca con el sistema y tabla cargada.
+    systemctl is-active --quiet bmt-firewall.service
+    systemctl is-enabled --quiet bmt-firewall.service
+    tabla_cargada
+    parar_rollback
     echo "CONFIRMADO"
     ;;
   rollback)

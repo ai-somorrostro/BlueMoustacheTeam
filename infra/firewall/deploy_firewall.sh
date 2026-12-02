@@ -147,7 +147,15 @@ if [[ "$MODO" == "aplicar" ]]; then
     done
     (( estable >= 2 )) || die "El clúster no se mantiene verde con 3 nodos tras aplicar en $ip: no se confirma (marcha atrás en curso)"
 
-    echo "    $(en_nodo "$ip" "bash /tmp/bmt-fw/node_firewall.sh confirm /tmp/bmt-fw/bmt-firewall.nft")"
+    # Si la confirmación falla, no se espera al temporizador: se deshace ya y se para el despliegue.
+    if ! res="$(en_nodo "$ip" "bash /tmp/bmt-fw/node_firewall.sh confirm /tmp/bmt-fw/bmt-firewall.nft")" \
+       || [[ "$res" != *CONFIRMADO* ]]; then
+      echo "    $res"
+      warn "Falló la confirmación en $ip: deshaciendo ya"
+      en_nodo "$ip" "bash /tmp/bmt-fw/node_firewall.sh rollback" || true
+      die "No se pudo dejar persistente el firewall en $ip (nodo abierto). Revisa: sudo journalctl -u bmt-firewall -n 30"
+    fi
+    echo "    $res"
     ssh "${SSH_OPTS[@]}" "g4@$ip" "rm -rf /tmp/bmt-fw"
     ok "$ip protegido y persistente"
   done
