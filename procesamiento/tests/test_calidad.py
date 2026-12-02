@@ -50,6 +50,7 @@ def test_validar_cves_acepta_validos_y_limites():
     ({"estado": "Rejected"}, "estado_rejected"),
     ({"estado": "REJECTED"}, "estado_rejected"),
     ({"estado": "reject"}, "estado_rejected"),
+    ({"estado": " Rejected "}, "estado_rejected"),
 ])
 def test_validar_cves_rechaza_invalidos_con_motivo(fila, motivo):
     base = {
