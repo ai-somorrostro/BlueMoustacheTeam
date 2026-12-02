@@ -1,0 +1,31 @@
+10:32:39 [INFO]  install_vllm.sh modo=verificar usuario=g4 vllm=0.34.0
+10:32:39 [INFO]  == 8. Verificación ==
+-- vllm@llm · Qwen/Qwen3-8B · puerto 8000
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8000
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-llm
+  [OK]    chat/completions -> 200 con texto
+  respuesta: OK. | tokens: 23
+-- vllm@embed · BAAI/bge-m3 · puerto 8001
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8001
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-embed
+  [OK]    embeddings -> 200 con 2 vectores
+  dimensiones: 1024 | similitud es-en de la misma frase: 0.931
+-- seguridad y versiones
+  [OK]    secret.env root:vllm 640
+  [OK]    copia de la key del usuario en 600
+  [OK]    venv propiedad de root (vllm no puede modificarlo)
+  [OK]    vllm == 0.34.0
+  endurecimiento systemd: ACTIVO (strict, NoNewPrivileges=yes)
+  GPU (usada, total, uso): 28213 MiB, 40960 MiB, 0 %
+
+10:32:46 [INFO]  Resultado: 20 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-vllm-verificar.log
