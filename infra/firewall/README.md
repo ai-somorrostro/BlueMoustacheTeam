@@ -30,18 +30,23 @@ tcp dport 9200 counter name "bloqueado_9200" drop
 
 - **`drop` y no `reject`**: no se contesta nada, así quien escanea no sabe si hay un servicio detrás.
 - **IPv6**: las reglas de permiso solo casan con IPv4, así que cualquier acceso por IPv6 al 9200 o 9300 acaba en el `drop` (salvo localhost).
-- **Persistente**: servicio `bmt-firewall.service` (oneshot) que carga `/etc/bmt-firewall.nft` al arrancar, antes que Elasticsearch.
+- **Persistente**: servicio `bmt-firewall.service` (oneshot) que carga `/etc/bmt-firewall.nft` al arrancar, antes que Elasticsearch. `ExecStop` lleva el prefijo `-` de systemd para no fallar si la tabla ya no existe.
 
 ## Despliegue seguro
 
 `deploy_firewall.sh` se lanza desde g4-lk y va **nodo a nodo**:
 
-1. Comprueba que el clúster está en verde con 3 nodos; si no, no toca nada.
+0. Valida `firewall.env` antes de tocar nada: IPv4 válidas en `ES_NODOS`, `ES_CLIENTES` y `GPU_SSH_HOST`, puerto SSH de la GPU entre 1 y 65535 y `ROLLBACK_SEG` entre 120 y 900 s.
+1. Comprueba que el clúster está en verde con todos los nodos; si no, no toca nada.
 2. Valida las reglas (`nft -c`) y las aplica, programando antes una **marcha atrás automática** (`systemd-run`, 180 s) que quita la tabla si nadie confirma.
 3. Comprueba: SSH vivo, g4-lk llega al 9200 y el clúster sigue verde con 3 nodos en dos lecturas seguidas.
-4. Solo entonces confirma: guarda las reglas, instala y activa el servicio, comprueba que está activo, habilitado y con la tabla cargada, y **cancela la marcha atrás lo último**. Si falla cualquiera de esos pasos, la marcha atrás sigue armada y además el script la ejecuta en el momento. Así nunca quedan reglas aplicadas sin persistencia ni rollback (mejora propuesta por Diego en la revisión de la PR #11).
+4. Solo entonces confirma: guarda las reglas, instala y activa el servicio, comprueba que está activo, habilitado y con la tabla cargada, y **cancela la marcha atrás lo último**. Si falla cualquiera de esos pasos, la marcha atrás sigue armada y además el script la ejecuta en el momento. Así nunca quedan reglas aplicadas sin persistencia ni rollback.
 
-Si algo falla en un nodo, el script se para y ese nodo se abre solo. La marcha atrás siempre **abre** (fail-open): nunca puede dejar un nodo incomunicado.
+Si un nodo ya tenía las mismas reglas y la misma unit (`SIN_CAMBIOS`), no se toca, pero pasa **por las mismas comprobaciones** (SSH, 9200 desde g4-lk, clúster verde estable) y además se comprueba que no quede ninguna marcha atrás pendiente. Así ningún nodo se da por protegido sin haberlo validado.
+
+Si algo falla en un nodo, el script se para y ese nodo se abre solo. La marcha atrás siempre **abre** (fail-open): nunca puede dejar un nodo incomunicado. Tanto la marcha atrás automática como `--rollback` quitan la tabla, desactivan el servicio y **retiran** `/etc/bmt-firewall.nft` (lo renombran a `.retirado-<fecha>`, que queda como prueba), para que una reactivación manual del servicio no vuelva a cargar una configuración que se quiso quitar.
+
+Las mejoras de robustez (cancelar la marcha atrás lo último, rollback inmediato si falla la confirmación, retirar el fichero, `ExecStop` tolerante, mismas comprobaciones en `SIN_CAMBIOS` y validación de `firewall.env`) salieron de la revisión de Diego en la PR #11.
 
 ## Uso
 

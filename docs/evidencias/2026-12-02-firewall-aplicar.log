@@ -48,3 +48,100 @@ Contraseña de sudo de g4:
     Test-NetConnection 192.168.136.208 -Port 9200 | Select-Object TcpTestSucceeded
 
 [1;32m[ok][0m Resultado: 16 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-firewall-aplicar.log
+Contraseña de sudo de g4: 
+
+[1;34m[*][0m Reglas generadas (nodos: 192.168.136.208 192.168.136.191 192.168.136.222 · clientes 9200: 192.168.136.231 192.168.136.212)
+
+[1;34m[*][0m Nodo 192.168.136.208
+    APLICADO (marcha atrás en 180s si no se confirma)
+    salud: green 3
+    salud: green 3
+    CONFIRMADO
+[1;32m[ok][0m 192.168.136.208 protegido y persistente
+
+[1;34m[*][0m Nodo 192.168.136.191
+    APLICADO (marcha atrás en 180s si no se confirma)
+    salud: green 3
+    salud: green 3
+    CONFIRMADO
+[1;32m[ok][0m 192.168.136.191 protegido y persistente
+
+[1;34m[*][0m Nodo 192.168.136.222
+    APLICADO (marcha atrás en 180s si no se confirma)
+    salud: green 3
+    salud: green 3
+    CONFIRMADO
+[1;32m[ok][0m 192.168.136.222 protegido y persistente
+
+[1;34m[*][0m Verificación
+  [OK]    clúster green con 3 nodos (green 3)
+-- 192.168.136.208
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+-- 192.168.136.191
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+-- 192.168.136.222
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+
+  Prueba manual desde el portátil (VPN), debe dar False:
+    Test-NetConnection 192.168.136.208 -Port 9200 | Select-Object TcpTestSucceeded
+
+[1;32m[ok][0m Resultado: 16 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-firewall-aplicar.log
+Contraseña de sudo de g4: 
+
+[1;34m[*][0m Reglas generadas (nodos: 192.168.136.208 192.168.136.191 192.168.136.222 · clientes 9200: 192.168.136.231 192.168.136.212)
+
+[1;34m[*][0m Nodo 192.168.136.208
+    SIN_CAMBIOS
+    salud: green 3
+    salud: green 3
+[1;32m[ok][0m 192.168.136.208 sin cambios y comprobado: firewall intacto
+
+[1;34m[*][0m Nodo 192.168.136.191
+    SIN_CAMBIOS
+    salud: green 3
+    salud: green 3
+[1;32m[ok][0m 192.168.136.191 sin cambios y comprobado: firewall intacto
+
+[1;34m[*][0m Nodo 192.168.136.222
+    SIN_CAMBIOS
+    salud: green 3
+    salud: green 3
+[1;32m[ok][0m 192.168.136.222 sin cambios y comprobado: firewall intacto
+
+[1;34m[*][0m Verificación
+  [OK]    clúster green con 3 nodos (green 3)
+-- 192.168.136.208
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+-- 192.168.136.191
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+-- 192.168.136.222
+  [OK]    servicio bmt-firewall enabled
+  [OK]    sin marcha atrás pendiente
+  [OK]    g4-lk llega al 9200 (permitido)
+  [OK]    la GPU llega al 9200 (permitido)
+  [OK]    g4-lk NO llega al 9300 (bloqueado: no es nodo)
+
+  Prueba manual desde el portátil (VPN), debe dar False:
+    Test-NetConnection 192.168.136.208 -Port 9200 | Select-Object TcpTestSucceeded
+
+[1;32m[ok][0m Resultado: 16 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-firewall-aplicar.log

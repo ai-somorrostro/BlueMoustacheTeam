@@ -47,6 +47,24 @@ for b in curl jq; do command -v "$b" >/dev/null || die "Falta '$b'"; done
 [[ -r "$CA_CERT" ]] || die "No encuentro la CA en $CA_CERT"
 [[ -r "$ELASTIC_PASS_FILE" ]] || die "No encuentro $ELASTIC_PASS_FILE"
 
+# ---------------------------------------------------------------- validar firewall.env antes de tocar nada
+es_ipv4() {
+  local o
+  [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) || return 1; done
+}
+read -ra _nodos <<<"$ES_NODOS"; read -ra _clientes <<<"$ES_CLIENTES"
+N_NODOS=${#_nodos[@]}
+(( N_NODOS >= 1 )) || die "firewall.env: ES_NODOS está vacío"
+(( ${#_clientes[@]} >= 1 )) || die "firewall.env: ES_CLIENTES está vacío"
+for ip in "${_nodos[@]}" "${_clientes[@]}" "$GPU_SSH_HOST"; do
+  es_ipv4 "$ip" || die "firewall.env: '$ip' no es una IPv4 válida"
+done
+[[ "$GPU_SSH_PORT" =~ ^[0-9]+$ ]] && (( GPU_SSH_PORT >= 1 && GPU_SSH_PORT <= 65535 )) \
+  || die "firewall.env: GPU_SSH_PORT='$GPU_SSH_PORT' no es un puerto válido"
+[[ "$ROLLBACK_SEG" =~ ^[0-9]+$ ]] && (( ROLLBACK_SEG >= 120 && ROLLBACK_SEG <= 900 )) \
+  || die "firewall.env: ROLLBACK_SEG='$ROLLBACK_SEG' debe estar entre 120 y 900 (las comprobaciones tardan ~80 s)"
+
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
 # ---------------------------------------------------------------- utilidades
@@ -62,6 +80,23 @@ salud() {  # salud IP -> imprime "status nodos"
 
 puerto_abierto() {  # puerto_abierto IP PUERTO  (desde esta máquina)
   timeout 4 bash -c "</dev/tcp/$1/$2" 2>/dev/null
+}
+
+# Comprobaciones comunes de un nodo, tanto si se acaba de aplicar como si estaba SIN_CAMBIOS:
+# SSH vivo, 9200 accesible desde g4-lk y clúster verde con todos los nodos en dos lecturas seguidas.
+estado_nodo_ok() {  # estado_nodo_ok IP
+  local ip="$1" estable=0 st n
+  ssh "${SSH_OPTS[@]}" "g4@$ip" true || { warn "Sin SSH a $ip"; return 1; }
+  puerto_abierto "$ip" 9200 || { warn "g4-lk no llega al 9200 de $ip"; return 1; }
+  for _ in 1 2 3 4; do
+    read -r st n < <(salud "$ip")
+    echo "    salud: $st $n"
+    if [[ "$st" == green && "$n" == "$N_NODOS" ]]; then estable=$((estable+1)); else estable=0; fi
+    (( estable >= 2 )) && return 0
+    sleep 15
+  done
+  warn "El clúster no se mantiene verde con $N_NODOS nodos (visto desde $ip)"
+  return 1
 }
 
 generar_reglas() {
@@ -121,7 +156,7 @@ if [[ "$MODO" == "aplicar" ]]; then
   generar_reglas
   log "Reglas generadas (nodos: $ES_NODOS · clientes 9200: $ES_CLIENTES)"
   read -r st n < <(salud "${ES_NODOS%% *}")
-  [[ "$st" == green && "$n" == 3 ]] || die "El clúster no está en verde con 3 nodos ($st $n): no se toca nada."
+  [[ "$st" == green && "$n" == "$N_NODOS" ]] || die "El clúster no está en verde con $N_NODOS nodos ($st $n): no se toca nada."
 
   for ip in $ES_NODOS; do
     log "Nodo $ip"
@@ -131,21 +166,19 @@ if [[ "$MODO" == "aplicar" ]]; then
     scp -q "${SSH_OPTS[@]}" "$TMP/bmt-firewall.nft" "$DIR/node_firewall.sh" "g4@$ip:/tmp/bmt-fw/"
     res="$(en_nodo "$ip" "bash /tmp/bmt-fw/node_firewall.sh apply /tmp/bmt-fw/bmt-firewall.nft $ROLLBACK_SEG")"
     echo "    $res"
-    if [[ "$res" == SIN_CAMBIOS* ]]; then ok "$ip sin cambios: firewall intacto"; continue; fi
+    if [[ "$res" == SIN_CAMBIOS* ]]; then
+      # Mismas comprobaciones que tras aplicar, y además que no quede ninguna marcha atrás pendiente.
+      estado_nodo_ok "$ip" || die "$ip estaba sin cambios pero no supera las comprobaciones: revísalo"
+      ssh "${SSH_OPTS[@]}" "g4@$ip" "! systemctl is-active --quiet bmt-fw-rollback.timer" \
+        || die "$ip tiene una marcha atrás pendiente de una ejecución anterior: relanza cuando termine"
+      ssh "${SSH_OPTS[@]}" "g4@$ip" "rm -rf /tmp/bmt-fw"
+      ok "$ip sin cambios y comprobado: firewall intacto"
+      continue
+    fi
 
-    # Comprobaciones antes de confirmar: SSH vivo, 9200 accesible desde g4-lk y clúster verde estable.
+    # Comprobaciones antes de confirmar (las mismas que en SIN_CAMBIOS).
     sleep 20
-    ssh "${SSH_OPTS[@]}" "g4@$ip" true || die "Sin SSH a $ip: en ${ROLLBACK_SEG}s se abre solo"
-    puerto_abierto "$ip" 9200 || die "g4-lk no llega al 9200 de $ip: no se confirma (marcha atrás en curso)"
-    estable=0
-    for _ in 1 2 3 4; do
-      read -r st n < <(salud "$ip")
-      echo "    salud: $st $n"
-      if [[ "$st" == green && "$n" == 3 ]]; then estable=$((estable+1)); else estable=0; fi
-      (( estable >= 2 )) && break
-      sleep 15
-    done
-    (( estable >= 2 )) || die "El clúster no se mantiene verde con 3 nodos tras aplicar en $ip: no se confirma (marcha atrás en curso)"
+    estado_nodo_ok "$ip" || die "Comprobaciones fallidas en $ip: no se confirma (marcha atrás en ${ROLLBACK_SEG}s)"
 
     # Si la confirmación falla, no se espera al temporizador: se deshace ya y se para el despliegue.
     if ! res="$(en_nodo "$ip" "bash /tmp/bmt-fw/node_firewall.sh confirm /tmp/bmt-fw/bmt-firewall.nft")" \
@@ -172,7 +205,7 @@ gpu_llega() {
   ssh "${SSH_OPTS[@]}" -p "$GPU_SSH_PORT" "g4@$GPU_SSH_HOST" "timeout 4 bash -c '</dev/tcp/$1/9200'"
 }
 read -r st n < <(salud "${ES_NODOS%% *}")
-comprobar "clúster green con 3 nodos ($st $n)" test "$st $n" = "green 3"
+comprobar "clúster green con $N_NODOS nodos ($st $n)" test "$st $n" = "green $N_NODOS"
 for ip in $ES_NODOS; do
   echo "-- $ip"
   estado="$(ssh "${SSH_OPTS[@]}" "g4@$ip" "systemctl is-enabled bmt-firewall.service 2>/dev/null; systemctl is-active bmt-fw-rollback.timer 2>/dev/null" || true)"
