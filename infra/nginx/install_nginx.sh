@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# =============================================================================
+# install_nginx.sh · Blue Mustache Team · proxy inverso en g4-logstash-kibana
+#
+# Única entrada al vigilante: HTTPS con certificado de la CA del equipo,
+# /kibana hacia Kibana (127.0.0.1:5601) y el resto cerrado.
+# Idempotente: si no hay cambios, no toca nada.
+#
+# Uso (en g4-lk, como g4, SIN sudo; pide la contraseña de sudo):
+#   bash install_nginx.sh            instala / actualiza y comprueba
+#   bash install_nginx.sh --verify   solo comprueba
+# =============================================================================
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IP="192.168.136.231"
+CA_CRT="$HOME/bmt-secrets/es-certs/ca.crt"
+CA_KEY="$HOME/bmt-secrets/es-certs/ca.key"
+CERTS="$HOME/bmt-secrets/nginx-certs"
+TLS="/etc/nginx/tls"
+
+MODO="instalar"
+[[ "${1:-}" == "--verify" ]] && MODO="verificar"
+[[ $EUID -ne 0 ]] || { echo "Lánzalo como g4, sin sudo: bash $0"; exit 1; }
+
+LOG="$HOME/bmt-infra/evidencias/$(date +%F)-nginx-$MODO.log"
+mkdir -p "$(dirname "$LOG")"
+exec > >(tee -a "$LOG") 2>&1
+
+info()  { echo "$(date +%T) [INFO]  $*"; }
+error() { echo "$(date +%T) [ERROR] $*"; exit 1; }
+
+CAMBIOS=0
+# Copia un fichero solo si es distinto del que ya hay
+copiar() {  # origen destino permisos
+  if sudo test -f "$2" && sudo cmp -s "$1" "$2"; then return 0; fi
+  sudo install -m "$3" -o root -g root "$1" "$2"
+  info "actualizado $2"
+  CAMBIOS=1
+}
+
+instalar() {
+  info "== 1. Paquete =="
+  if ! dpkg -s nginx >/dev/null 2>&1; then
+    sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
+    sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq nginx
+  fi
+  info "$(nginx -v 2>&1)"
+
+  info "== 2. Certificado del proxy (firmado por la CA del equipo) =="
+  if [[ -f "$CERTS/bmt-proxy.crt" ]] \
+     && openssl verify -CAfile "$CA_CRT" "$CERTS/bmt-proxy.crt" >/dev/null 2>&1 \
+     && openssl x509 -in "$CERTS/bmt-proxy.crt" -noout -checkend 2592000 >/dev/null; then
+    info "certificado válido más de 30 días: se mantiene"
+  else
+    info "generando certificado nuevo"
+    ( umask 077; mkdir -p "$CERTS"; cd "$CERTS"
+      openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out bmt-proxy.key
+      openssl req -new -key bmt-proxy.key -subj "/CN=g4-logstash-kibana/O=Blue Mustache Team" -out bmt-proxy.csr
+      openssl x509 -req -in bmt-proxy.csr -CA "$CA_CRT" -CAkey "$CA_KEY" -CAserial "$(dirname "$CA_CRT")/ca.srl" \
+        -days 360 -sha256 -extfile "$DIR/conf/bmt-proxy.ext" -out bmt-proxy.crt )
+  fi
+  sudo install -d -m 750 -o root -g root "$TLS"
+  copiar "$CERTS/bmt-proxy.crt" "$TLS/bmt-proxy.crt" 644
+  copiar "$CERTS/bmt-proxy.key" "$TLS/bmt-proxy.key" 600
+  copiar "$CA_CRT"              "$TLS/bmt-ca.crt"    644
+
+  info "== 3. Configuración =="
+  copiar "$DIR/conf/bmt-endurecimiento.conf" /etc/nginx/conf.d/bmt-endurecimiento.conf 644
+  copiar "$DIR/conf/bmt-cabeceras.conf"      /etc/nginx/snippets/bmt-cabeceras.conf    644
+  copiar "$DIR/sites/bmt-default"            /etc/nginx/sites-available/bmt-default    644
+  copiar "$DIR/sites/bmt-proxy"              /etc/nginx/sites-available/bmt-proxy      644
+  local s
+  for s in bmt-default bmt-proxy; do
+    if [[ ! -L /etc/nginx/sites-enabled/$s ]]; then
+      sudo ln -s "/etc/nginx/sites-available/$s" "/etc/nginx/sites-enabled/$s"; CAMBIOS=1
+    fi
+  done
+  if [[ -e /etc/nginx/sites-enabled/default ]]; then
+    sudo rm /etc/nginx/sites-enabled/default; info "quitada la página de bienvenida"; CAMBIOS=1
+  fi
+
+  info "== 4. Reinicio automático (systemd) =="
+  sudo install -d -m 755 /etc/systemd/system/nginx.service.d
+  local antes=$CAMBIOS
+  copiar "$DIR/systemd/10-reinicio.conf" /etc/systemd/system/nginx.service.d/10-reinicio.conf 644
+  (( CAMBIOS > antes )) && sudo systemctl daemon-reload
+
+  info "== 5. Logstash puede leer el access.log =="
+  if id logstash >/dev/null 2>&1; then
+    if id -nG logstash | tr ' ' '\n' | grep -qx adm; then
+      info "logstash ya está en el grupo adm"
+    else
+      sudo usermod -aG adm logstash
+      info "logstash añadido al grupo adm (reinicia Logstash para que lo note)"
+    fi
+  else
+    info "Logstash aún no está instalado: relanza este script después de instalarlo"
+  fi
+
+  info "== 6. Aplicar =="
+  sudo nginx -t
+  sudo systemctl enable --quiet nginx
+  if ! systemctl is-active --quiet nginx; then
+    sudo systemctl start nginx; info "nginx arrancado"
+  elif (( CAMBIOS )); then
+    sudo systemctl reload nginx; info "nginx recargado con la configuración nueva"
+  else
+    info "sin cambios: nginx intacto"
+  fi
+}
+
+OK=0; FALLOS=0
+comprobar() {  # "descripción" comando...
+  local d="$1"; shift
+  if "$@" >/dev/null 2>&1; then echo "  [OK]    $d"; OK=$((OK+1))
+  else echo "  [FALLO] $d"; FALLOS=$((FALLOS+1)); fi
+}
+codigo() { curl -s -o /dev/null -w '%{http_code}' --cacert "$CA_CRT" "$@"; }
+
+verificar() {
+  info "== Comprobaciones =="
+  comprobar "nginx activo y arranca con la máquina" bash -c "systemctl is-active --quiet nginx && systemctl is-enabled --quiet nginx"
+  comprobar "systemd lo reinicia si se cae (Restart=on-failure)" test "$(systemctl show -p Restart --value nginx)" = on-failure
+  comprobar "HTTP redirige a https://$IP/" test "$(curl -s -o /dev/null -w '%{redirect_url}' "http://$IP/kibana")" = "https://$IP/kibana"
+  comprobar "HTTPS con certificado verificado por la CA (/salud 200)" test "$(codigo "https://$IP/salud")" = 200
+  comprobar "ruta desconocida -> 404" test "$(codigo "https://$IP/otra")" = 404
+  comprobar "no anuncia la versión de Nginx" bash -c "curl -sI --cacert '$CA_CRT' https://$IP/salud | tr -d '\\r' | grep -qix 'server: nginx'"
+  comprobar "TLS 1.1 rechazado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' 2>/dev/null | grep -q 'Cipher is (NONE)'"
+  comprobar "TLS 1.3 aceptado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_3 2>/dev/null | grep -q 'TLSv1.3'"
+  comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
+  comprobar "Kibana (5601) solo escucha en 127.0.0.1" bash -c "ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -q . && ! ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
+  comprobar "clave del proxy root:root 600" test "$(sudo stat -c '%U:%G %a' "$TLS/bmt-proxy.key")" = "root:root 600"
+  comprobar "certificado válido más de 30 días" openssl x509 -in "$CERTS/bmt-proxy.crt" -noout -checkend 2592000
+  echo
+  info "Resultado: $OK OK, $FALLOS FALLO · log en $LOG"
+  (( FALLOS == 0 ))
+}
+
+info "install_nginx.sh modo=$MODO"
+[[ "$MODO" == "instalar" ]] && instalar
+verificar

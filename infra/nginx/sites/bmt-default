@@ -1,0 +1,7 @@
+# Servidor por defecto: lo que no sea para nuestros sitios se corta sin respuesta (444)
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}

@@ -108,7 +108,7 @@ Para priorizar usamos cuatro señales:
 | Bloque | Estado |
 |---|---|
 | Clúster Elasticsearch de 3 nodos con TLS y recuperación automática | Hecho — [infra/elasticsearch](infra/elasticsearch/README.md) |
-| Kibana con TLS | Hecho — [infra/kibana](infra/kibana/install_kibana.sh) |
+| Kibana con TLS, detrás de Nginx en `/kibana` (5601 solo en localhost) | Hecho — [infra/kibana](infra/kibana/install_kibana.sh) |
 | Usuarios, roles y API keys con mínimo privilegio | Hecho — [infra/security](infra/security/README.md) |
 | Scraper de avisos de INCIBE-CERT | Hecho — [ingesta](ingesta/contrato-salida.md) |
 | Descarga de NVD, cvelistV5, KEV, EPSS y CWE → Parquet con Polars | Hecho — [ingesta/cve](ingesta/cve/README.md) |
@@ -117,7 +117,8 @@ Para priorizar usamos cuatro señales:
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
 | Kafka, Prefect y PostgreSQL | Pendiente |
-| Proxy Nginx (HTTPS, autenticación, límite de peticiones) | Pendiente |
+| Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
+| Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Laboratorio aislado e inventario con nmap | Pendiente |
 | Agente, API y evaluación | Pendiente |
 
@@ -135,6 +136,7 @@ assets/             imágenes del README
 infra/
   elasticsearch/    despliegue del clúster, reinicio automático, prueba de failover
   kibana/           instalación con TLS
+  nginx/            proxy inverso HTTPS (única entrada)
   security/         roles, usuarios y API keys
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
   firewall/         nftables en los nodos de Elasticsearch

@@ -1,0 +1,56 @@
+18:44:07 [INFO]  install_nginx.sh modo=instalar
+18:44:07 [INFO]  == 1. Paquete ==
+18:44:07 [INFO]  nginx version: nginx/1.24.0 (Ubuntu)
+18:44:07 [INFO]  == 2. Certificado del proxy (firmado por la CA del equipo) ==
+18:44:07 [INFO]  certificado válido más de 30 días: se mantiene
+18:44:07 [INFO]  == 3. Configuración ==
+18:44:07 [INFO]  == 4. Reinicio automático (systemd) ==
+18:44:07 [INFO]  == 5. Logstash puede leer el access.log ==
+18:44:07 [INFO]  Logstash aún no está instalado: relanza este script después de instalarlo
+18:44:07 [INFO]  == 6. Aplicar ==
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+18:44:07 [INFO]  sin cambios: nginx intacto
+18:44:07 [INFO]  == Comprobaciones ==
+  [OK]    nginx activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    HTTP redirige a https://192.168.136.231/
+  [OK]    HTTPS con certificado verificado por la CA (/salud 200)
+  [OK]    ruta desconocida -> 404
+  [OK]    no anuncia la versión de Nginx
+  [OK]    TLS 1.1 rechazado
+  [OK]    TLS 1.3 aceptado
+  [OK]    Kibana responde a través del proxy (/kibana/api/status 200)
+  [OK]    Kibana (5601) solo escucha en 127.0.0.1
+  [OK]    clave del proxy root:root 600
+  [OK]    certificado válido más de 30 días
+
+18:44:08 [INFO]  Resultado: 12 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-nginx-instalar.log
+18:44:08 [INFO]  install_nginx.sh modo=instalar
+18:44:08 [INFO]  == 1. Paquete ==
+18:44:08 [INFO]  nginx version: nginx/1.24.0 (Ubuntu)
+18:44:08 [INFO]  == 2. Certificado del proxy (firmado por la CA del equipo) ==
+18:44:08 [INFO]  certificado válido más de 30 días: se mantiene
+18:44:08 [INFO]  == 3. Configuración ==
+18:44:08 [INFO]  == 4. Reinicio automático (systemd) ==
+18:44:08 [INFO]  == 5. Logstash puede leer el access.log ==
+18:44:08 [INFO]  Logstash aún no está instalado: relanza este script después de instalarlo
+18:44:08 [INFO]  == 6. Aplicar ==
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+18:44:08 [INFO]  sin cambios: nginx intacto
+18:44:08 [INFO]  == Comprobaciones ==
+  [OK]    nginx activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    HTTP redirige a https://192.168.136.231/
+  [OK]    HTTPS con certificado verificado por la CA (/salud 200)
+  [OK]    ruta desconocida -> 404
+  [OK]    no anuncia la versión de Nginx
+  [OK]    TLS 1.1 rechazado
+  [OK]    TLS 1.3 aceptado
+  [OK]    Kibana responde a través del proxy (/kibana/api/status 200)
+  [OK]    Kibana (5601) solo escucha en 127.0.0.1
+  [OK]    clave del proxy root:root 600
+  [OK]    certificado válido más de 30 días
+
+18:44:09 [INFO]  Resultado: 12 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-02-nginx-instalar.log
