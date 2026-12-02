@@ -277,15 +277,11 @@ def publicar_logs(
     rutas_log=None,
     ruta_estado=None,
     desde_inicio=False,
-    formato=None,
     limite=None,
 ):
-    """Publica líneas nuevas de logs en `vigilante.scraping.log` (JSON o texto plano)."""
+    """Publica líneas nuevas de logs en `vigilante.scraping.log` en formato JSON."""
     rutas = [Path(r) for r in (rutas_log or RUTAS_LOG_DEFECTO)]
     estado_path = Path(ruta_estado or (RAIZ / "data" / "state" / "kafka_logs_offsets.json"))
-    modo_formato = (formato or cfg.log_formato).strip().lower()
-    if modo_formato not in ("json", "texto"):
-        raise ValueError(f"Formato de log inválido: {modo_formato!r}")
 
     offsets = {} if desde_inicio else _cargar_offsets_logs(estado_path)
     nuevos_offsets = dict(offsets)
@@ -313,10 +309,7 @@ def publicar_logs(
                     nuevos_offsets[ruta.name] = f.tell()
                     continue
 
-                if modo_formato == "json":
-                    valor = serializar_json({"log_origen": ruta.name, "mensaje": linea})
-                else:
-                    valor = linea.encode("utf-8")
+                valor = serializar_json({"log_origen": ruta.name, "mensaje": linea})
 
                 _enviar_con_reintento(
                     productor,
@@ -352,12 +345,6 @@ def main():
     )
     ap.add_argument("--limite", type=int, default=None, help="Máximo de mensajes por fuente")
     ap.add_argument("--desde-inicio", action="store_true", help="Relee logs desde el byte 0")
-    ap.add_argument(
-        "--formato-log",
-        choices=["json", "texto"],
-        default=None,
-        help="Sobreescribe KAFKA_LOG_FORMATO",
-    )
     args = ap.parse_args()
 
     cfg = ConfigKafka.desde_entorno()
@@ -389,7 +376,6 @@ def main():
             productor,
             cfg,
             desde_inicio=args.desde_inicio,
-            formato=args.formato_log,
             limite=args.limite,
         )
 

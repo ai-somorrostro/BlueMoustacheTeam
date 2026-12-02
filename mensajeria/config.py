@@ -52,7 +52,6 @@ class ConfigKafka:
     topic_incibe_vulnerabilidades: str
     topic_scraping_log: str
     topic_dlq: str
-    log_formato: str
     group_id: str
 
     @classmethod
@@ -61,11 +60,6 @@ class ConfigKafka:
         cargar_entorno_kafka(ruta_env=ruta_env)
         ca_cruda = os.environ.get("KAFKA_CA", "~/bmt-secrets/es-certs/ca.crt").strip()
         ca = str(Path(ca_cruda).expanduser()) if ca_cruda else ""
-        log_formato = os.environ.get("KAFKA_LOG_FORMATO", "json").strip().lower()
-        if log_formato not in ("json", "texto"):
-            raise ValueError(
-                f"KAFKA_LOG_FORMATO inválido ({log_formato!r}); usa 'json' o 'texto'."
-            )
         return cls(
             bootstrap_servers=os.environ.get(
                 "KAFKA_BOOTSTRAP_SERVERS", "192.168.136.231:9093"
@@ -91,7 +85,6 @@ class ConfigKafka:
                 "KAFKA_TOPIC_SCRAPING_LOG", "vigilante.scraping.log"
             ).strip(),
             topic_dlq=os.environ.get("KAFKA_TOPIC_DLQ", "vigilante.dlq").strip(),
-            log_formato=log_formato,
             group_id=os.environ.get(
                 "KAFKA_GROUP_ID", "bmt-ingesta-consumidor"
             ).strip(),

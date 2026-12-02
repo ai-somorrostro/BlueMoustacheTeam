@@ -90,10 +90,9 @@ class ConsumidorFalso:
         self.cerrado = True
 
 
-def _cfg_prueba(monkeypatch, tmp_path, protocol="PLAINTEXT", log_formato="json"):
+def _cfg_prueba(monkeypatch, tmp_path, protocol="PLAINTEXT"):
     monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092")
     monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", protocol)
-    monkeypatch.setenv("KAFKA_LOG_FORMATO", log_formato)
     monkeypatch.setenv("KAFKA_USUARIO", "bmt-ingesta")
     monkeypatch.setenv("KAFKA_PASSWORD", "clave-test")
     ca = tmp_path / "ca.crt"
@@ -193,8 +192,8 @@ def test_publicar_cves_y_jsonl_con_keys_y_dlq(monkeypatch, tmp_path):
     assert len(msgs_dlq) == 2
 
 
-def test_publicar_logs_incremental_json_y_texto(monkeypatch, tmp_path):
-    cfg = _cfg_prueba(monkeypatch, tmp_path, log_formato="json")
+def test_publicar_logs_incremental_json(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
     log_path = tmp_path / "scraping.log"
     log_path.write_text("2026-12-01T10:00:00+00:00 INFO evento=inicio\n", encoding="utf-8")
     estado = tmp_path / "offsets.json"
@@ -202,8 +201,7 @@ def test_publicar_logs_incremental_json_y_texto(monkeypatch, tmp_path):
     prod = ProductorFalso()
     r1 = publicar_logs(prod, cfg, rutas_log=[log_path], ruta_estado=estado)
     assert r1["enviados"] == 1
-    carga = json.loads(prod.mensajes[0]["value"].decode("utf-8"))
-    assert carga == {
+    assert json.loads(prod.mensajes[0]["value"].decode("utf-8")) == {
         "log_origen": "scraping.log",
         "mensaje": "2026-12-01T10:00:00+00:00 INFO evento=inicio",
     }
@@ -213,13 +211,16 @@ def test_publicar_logs_incremental_json_y_texto(monkeypatch, tmp_path):
     r2 = publicar_logs(prod2, cfg, rutas_log=[log_path], ruta_estado=estado)
     assert r2["enviados"] == 0
 
-    # Nueva línea en formato texto
+    # Nueva línea añadida -> solo publica esa línea nueva en JSON
     with open(log_path, "a", encoding="utf-8") as f:
         f.write("2026-12-01T10:00:05+00:00 INFO evento=fin\n")
     prod3 = ProductorFalso()
-    r3 = publicar_logs(prod3, cfg, rutas_log=[log_path], ruta_estado=estado, formato="texto")
+    r3 = publicar_logs(prod3, cfg, rutas_log=[log_path], ruta_estado=estado)
     assert r3["enviados"] == 1
-    assert prod3.mensajes[0]["value"].decode("utf-8") == "2026-12-01T10:00:05+00:00 INFO evento=fin"
+    assert json.loads(prod3.mensajes[0]["value"].decode("utf-8")) == {
+        "log_origen": "scraping.log",
+        "mensaje": "2026-12-01T10:00:05+00:00 INFO evento=fin",
+    }
 
 
 def test_consumidor_aisla_rotos_en_dlq_sin_caerse(monkeypatch, tmp_path):
