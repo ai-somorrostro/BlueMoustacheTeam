@@ -6,6 +6,7 @@ import polars as pl
 
 # Formato canónico de identificador CVE según el contrato del proyecto.
 PATRON_CVE = r"^CVE-\d{4}-\d{4,}$"
+PATRON_CWE = r"^CWE-\d+$"
 PATRON_FECHA_ISO = r"^\d{4}-\d{2}-\d{2}"
 
 
@@ -181,6 +182,22 @@ def validar_kev(df, hoy=None):
     ]
     if "fecha_alta" in df.columns:
         reglas.extend(_reglas_fecha("fecha_alta", limite))
+    return _separar_por_reglas(df, reglas)
+
+
+def validar_cwe(df, hoy=None):
+    """Valida el catálogo CWE: identificador con formato `CWE-NNN`."""
+    reglas = [
+        (
+            "id_ausente",
+            pl.col("cwe_id").is_null()
+            | (pl.col("cwe_id").cast(pl.String).str.strip_chars() == ""),
+        ),
+        (
+            "id_invalido",
+            ~pl.col("cwe_id").cast(pl.String).str.contains(PATRON_CWE),
+        ),
+    ]
     return _separar_por_reglas(df, reglas)
 
 

@@ -23,6 +23,7 @@ from procesamiento.calidad import (
     resumir_calidad,
     validar_avisos,
     validar_cves,
+    validar_cwe,
     validar_epss,
     validar_kev,
 )
@@ -204,8 +205,8 @@ def _contar_motivos(df_rechazados):
     return {fila["motivo"]: int(fila["len"]) for fila in conteo.iter_rows(named=True)}
 
 
-def integrar_cves(nvd_df, incibe_df, kev_df, epss_df):
-    """Une NVD, INCIBE, KEV y EPSS y calcula `hash_contenido` sin EPSS.
+def integrar_cves(nvd_df, incibe_df, kev_df, epss_df, cwe_df=None):
+    """Une NVD, INCIBE, KEV, EPSS y CWE y calcula `hash_contenido` sin EPSS.
 
     EPSS cambia a diario para todos los CVEs; excluir sus columnas del hash
     evita reindexar todo el catálogo cuando solo varía la probabilidad diaria.
@@ -249,9 +250,6 @@ def integrar_cves(nvd_df, incibe_df, kev_df, epss_df):
     else:
         base = base.with_columns(pl.lit(False).alias("en_kev"))
 
-    # Columnas estables para el hash: todo lo anterior a unir EPSS.
-    cols_estables = [c for c in base.columns if not c.startswith("epss")]
-
     if epss_df is not None:
         epss_sel = epss_df.select([
             "cve_id",
@@ -260,6 +258,32 @@ def integrar_cves(nvd_df, incibe_df, kev_df, epss_df):
             pl.col("fecha").alias("epss_fecha"),
         ])
         base = base.join(epss_sel, on="cve_id", how="left")
+
+    if "cwe" in base.columns:
+        if cwe_df is not None and "cwe_id" in cwe_df.columns:
+            cwe_sel = cwe_df.select(
+                "cwe_id", pl.col("nombre").alias("cwe_nombre")
+            ).unique(subset=["cwe_id"], keep="last", maintain_order=True)
+            cwe_nombres = (
+                base.select("cve_id", pl.col("cwe").alias("cwe_id"))
+                .explode("cwe_id")
+                .drop_nulls()
+                .join(cwe_sel, on="cwe_id", how="left")
+                .group_by("cve_id", maintain_order=True)
+                .agg(pl.col("cwe_nombre").drop_nulls().unique().alias("cwe_nombres"))
+            )
+            base = base.join(cwe_nombres, on="cve_id", how="left").with_columns(
+                pl.col("cwe_nombres").fill_null(
+                    pl.lit([], dtype=pl.List(pl.String))
+                )
+            )
+        else:
+            base = base.with_columns(
+                pl.lit([], dtype=pl.List(pl.String)).alias("cwe_nombres")
+            )
+
+    # Columnas estables para el hash: todo menos el EPSS diario.
+    cols_estables = [c for c in base.columns if not c.startswith("epss")]
 
     return base.with_columns(
         pl.struct(cols_estables).hash().cast(pl.String).alias("hash_contenido")
@@ -395,8 +419,31 @@ def ejecutar_pipeline(
         }
         informe["salidas"].append(str(destino_epss))
 
+    # 6b) Catálogo CWE
+    cwe_validos = None
+    ruta_cwe = dir_cve / "cwe.parquet"
+    if ruta_cwe.exists():
+        df_cwe = pl.read_parquet(ruta_cwe).unique(
+            subset=["cwe_id"], keep="last", maintain_order=True
+        )
+        cwe_validos, rechazados = validar_cwe(df_cwe)
+        escribir_rechazados(
+            rechazados, dir_rechazados / "procesamiento_cwe.jsonl", "cwe"
+        )
+        destino_cwe = dir_processed / "cwe.parquet"
+        escribir_parquet_atomico(cwe_validos, destino_cwe)
+        informe["fuentes"]["cwe"] = {
+            "exploracion": resumir_calidad(df_cwe, "cwe"),
+            "validos": cwe_validos.height,
+            "rechazados": rechazados.height,
+            "motivos_rechazo": _contar_motivos(rechazados),
+        }
+        informe["salidas"].append(str(destino_cwe))
+
     # 7) Dataset integrado final de CVEs
-    df_cves_final = integrar_cves(nvd_validos, incibe_validas, kev_validos, epss_validos)
+    df_cves_final = integrar_cves(
+        nvd_validos, incibe_validas, kev_validos, epss_validos, cwe_validos
+    )
     if df_cves_final is not None:
         destino_cves = dir_processed / "cves.parquet"
         escribir_parquet_atomico(df_cves_final, destino_cves)

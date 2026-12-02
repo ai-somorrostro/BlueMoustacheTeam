@@ -147,6 +147,16 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
         "fecha": ["2026-12-01", "2026-12-01"],
     }).write_parquet(dir_cve / "epss.parquet")
 
+    pl.DataFrame({
+        "cwe_id": ["CWE-79", "CWE-89", "MAL"],
+        "nombre": ["XSS", "SQLi", "Inválido"],
+        "descripcion": ["Cross-site scripting", "SQL injection", None],
+        "abstraccion": ["Base", "Base", None],
+        "estructura": ["Simple", "Simple", None],
+        "estado": ["Stable", "Stable", None],
+        "padres": [["CWE-20"], ["CWE-20"], []],
+    }).write_parquet(dir_cve / "cwe.parquet")
+
     informe = ejecutar_pipeline(
         dir_clean=dir_clean,
         dir_processed=dir_processed,
@@ -163,6 +173,11 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
     assert cves["en_kev"].to_list() == [True, False]
     assert cves["descripcion_es"][0] == "Descripción en español"
     assert cves["epss"].to_list() == [0.85, 0.02]
+    assert cves["cwe_nombres"].to_list() == [["XSS"], ["SQLi"]]
+
+    cwe = pl.read_parquet(dir_processed / "cwe.parquet")
+    assert cwe["cwe_id"].to_list() == ["CWE-79", "CWE-89"]
+    assert informe["fuentes"]["cwe"]["rechazados"] == 1
 
     # El CPE del CVE inválido debe quedar filtrado por el semi-join
     cpes = pl.read_parquet(dir_processed / "cve_cpe.parquet")

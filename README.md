@@ -111,7 +111,8 @@ Para priorizar usamos cuatro señales:
 | Kibana con TLS | Hecho — [infra/kibana](infra/kibana/install_kibana.sh) |
 | Usuarios, roles y API keys con mínimo privilegio | Hecho — [infra/security](infra/security/README.md) |
 | Scraper de avisos de INCIBE-CERT | Hecho — [ingesta](ingesta/contrato-salida.md) |
-| Descarga de NVD, KEV y EPSS → Parquet con Polars | En curso |
+| Descarga de NVD, cvelistV5, KEV, EPSS y CWE → Parquet con Polars | Hecho — [ingesta/cve](ingesta/cve/README.md) |
+| Procesamiento, calidad e integración final → `data/processed/cves.parquet` | Hecho — [procesamiento](procesamiento/pipeline.py) |
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | LLM y embeddings en local con vLLM | Pendiente |
 | Kafka, Prefect y PostgreSQL | Pendiente |
@@ -137,8 +138,10 @@ infra/
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
 ingesta/
   scrapers/         una fuente por fichero
+  cve/              descarga y normalización masiva de CVE
   config/           fuentes.yml: frecuencia, pausas y límites
   tests/            tests con páginas guardadas (sin red)
+procesamiento/      calidad, deduplicación e integración a data/processed/
 docs/evidencias/    capturas y logs de las pruebas
 ```
 

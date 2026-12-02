@@ -10,6 +10,7 @@ from procesamiento.calidad import (
     resumir_calidad,
     validar_avisos,
     validar_cves,
+    validar_cwe,
     validar_epss,
     validar_kev,
 )
@@ -114,6 +115,17 @@ def test_validar_epss_y_kev():
     val_k, rech_k = validar_kev(df_kev, hoy=HOY)
     assert val_k["cve_id"].to_list() == ["CVE-2026-0001"]
     assert rech_k["motivo"].to_list() == ["fecha_futura"]
+
+
+def test_validar_cwe_reglas():
+    df = pl.DataFrame([
+        {"cwe_id": "CWE-79", "nombre": "XSS"},
+        {"cwe_id": "79", "nombre": "Sin prefijo"},
+        {"cwe_id": None, "nombre": "Nulo"},
+    ])
+    validos, rechazados = validar_cwe(df)
+    assert validos["cwe_id"].to_list() == ["CWE-79"]
+    assert rechazados["motivo"].to_list() == ["id_invalido", "id_ausente"]
 
 
 def test_deduplicar_y_resumen_y_rechazados(tmp_path):

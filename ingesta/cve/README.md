@@ -28,6 +28,9 @@ python -m ingesta.cve.descargar --todo
 
 # 2) Normalización a Parquet
 python -m ingesta.cve.normalizar --todo
+
+# 3) Calidad e integración final con INCIBE, KEV, EPSS y CWE
+python -m procesamiento.pipeline
 ```
 
 Opciones útiles:
