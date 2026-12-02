@@ -1,0 +1,4 @@
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = IP:192.168.136.231, DNS:g4-logstash-kibana, DNS:g4-lk

@@ -1,0 +1,13 @@
+[Unit]
+Description=Firewall Blue Mustache Team (nftables, tabla bmt_filter)
+Before=network-pre.target kafka.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bmt-firewall.nft
+ExecStop=-/usr/sbin/nft delete table inet bmt_filter
+
+[Install]
+WantedBy=multi-user.target

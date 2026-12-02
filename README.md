@@ -116,9 +116,10 @@ Para priorizar usamos cuatro señales:
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
-| Kafka, Prefect y PostgreSQL | Pendiente |
+| Prefect y PostgreSQL | Pendiente (jueves 3) |
 | Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
+| Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
 | Laboratorio aislado e inventario con nmap | Pendiente |
 | Agente, API y evaluación | Pendiente |
 
@@ -137,6 +138,7 @@ infra/
   elasticsearch/    despliegue del clúster, reinicio automático, prueba de failover
   kibana/           instalación con TLS
   nginx/            proxy inverso HTTPS (única entrada)
+  kafka/            cola de mensajes entre la ingesta y Logstash
   security/         roles, usuarios y API keys
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
   firewall/         nftables en los nodos de Elasticsearch
