@@ -1,0 +1,101 @@
+"""Pruebas unitarias de los flows de Prefect y recuperación tras fallo."""
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+
+# Aísla el directorio home de Prefect en /tmp antes de importar prefect
+_PREFECT_TMP = Path(tempfile.mkdtemp(prefix="prefect-test-"))
+os.environ.setdefault("PREFECT_HOME", str(_PREFECT_TMP))
+
+import pytest
+from prefect.testing.utilities import prefect_test_harness
+
+from orquestacion import flows
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _prefect_harness():
+    with prefect_test_harness():
+        yield
+
+
+def test_flow_incibe_avisos_encadena_tareas(monkeypatch):
+    llamadas = []
+
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda modulo, args=None: llamadas.append((modulo, list(args or []))) or "ok",
+    )
+    monkeypatch.setattr(
+        flows,
+        "ejecutar_pipeline",
+        lambda **_kwargs: llamadas.append(("polars", [])) or {"salidas": ["avisos.parquet"]},
+    )
+
+    class _ProdMock:
+        pass
+
+    monkeypatch.setattr(
+        flows.ConfigKafka,
+        "desde_entorno",
+        classmethod(
+            lambda cls: SimpleNamespace(
+                topic_incibe_avisos="vigilante.incibe.avisos",
+                topic_incibe_vulnerabilidades="vigilante.incibe.vulnerabilidades",
+                topic_cves="vigilante.cves",
+            )
+        ),
+    )
+    monkeypatch.setattr(flows, "crear_productor", lambda _cfg: _ProdMock())
+    monkeypatch.setattr(
+        flows,
+        "publicar_jsonl",
+        lambda _p, _c, ruta, _topic, clave, limite=None: llamadas.append(
+            ("kafka_jsonl", [Path(ruta).name, clave])
+        ) or {"enviados": 1, "confirmados": 1, "dlq": 0, "errores": 0},
+    )
+    monkeypatch.setattr(
+        flows,
+        "publicar_logs",
+        lambda _p, _c, limite=None: llamadas.append(("kafka_logs", []))
+        or {"enviados": 1, "confirmados": 1, "errores": 0},
+    )
+
+    res = flows.flow_incibe_avisos(max_paginas=1, publicar_kafka=True)
+    assert res["informe"]["salidas"] == ["avisos.parquet"]
+    assert res["kafka"]["avisos"]["enviados"] == 1
+    assert [c[0] for c in llamadas] == [
+        "ingesta.ejecutar",
+        "polars",
+        "kafka_jsonl",
+        "kafka_logs",
+    ]
+
+
+def test_flow_cve_masiva_sin_kafka(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda modulo, args=None: llamadas.append((modulo, list(args or []))) or "ok",
+    )
+    monkeypatch.setattr(
+        flows,
+        "ejecutar_pipeline",
+        lambda **_kwargs: llamadas.append(("polars", [])) or {"salidas": ["cves.parquet"]},
+    )
+
+    res = flows.flow_cve_masiva(fuentes=["kev"], publicar_kafka=False)
+    assert res["kafka"] is None
+    assert llamadas == [
+        ("ingesta.cve.descargar", ["--kev"]),
+        ("ingesta.cve.normalizar", ["--kev"]),
+        ("polars", []),
+    ]
+
+
+def test_demo_fallo_recuperacion_reintenta_y_recupera():
+    res = flows.flow_demo_fallo_recuperacion(fallos_simulados=2)
+    assert res == {"intentos_totales": 3, "estado": "recuperado"}
