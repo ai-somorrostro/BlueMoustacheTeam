@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 import logging
+import zipfile
 
 import pytest
 import requests
@@ -17,10 +18,11 @@ CFG = {
 
 
 class Respuesta:
-    def __init__(self, datos=b"", status=200, texto=""):
+    def __init__(self, datos=b"", status=200, texto="", json_data=None):
         self.datos = datos
         self.status_code = status
         self.text = texto
+        self.json_data = json_data or {}
 
     def __enter__(self):
         return self
@@ -34,6 +36,9 @@ class Respuesta:
 
     def iter_content(self, chunk_size):
         yield self.datos
+
+    def json(self):
+        return self.json_data
 
 
 class Sesion:
@@ -137,3 +142,48 @@ def test_validar_kev_y_epss(tmp_path):
         f.write("cve,otra\nCVE-2024-1,0.5\n")
     with pytest.raises(ValueError):
         d.validar_epss(epss)
+
+
+def test_validar_zips_cvelistv5_y_cwe(tmp_path):
+    import io
+
+    cve = tmp_path / "cves.zip"
+    interno = io.BytesIO()
+    with zipfile.ZipFile(interno, "w") as z:
+        z.writestr("cves/2024/CVE-2024-1.json", json.dumps({"cveMetadata": {}}))
+    with zipfile.ZipFile(cve, "w") as z:
+        z.writestr("cves.zip", interno.getvalue())
+    d.validar_cvelistv5(cve)
+
+    cve.write_bytes(b"no es un zip")
+    with pytest.raises(ValueError):
+        d.validar_cvelistv5(cve)
+
+    cwe = tmp_path / "cwe.zip"
+    with zipfile.ZipFile(cwe, "w") as z:
+        z.writestr("cwec_v5.0.xml", "<Weakness_Catalog/>")
+    d.validar_cwe(cwe)
+
+    with zipfile.ZipFile(cwe, "w") as z:
+        z.writestr("leeme.txt", "sin xml")
+    with pytest.raises(ValueError):
+        d.validar_cwe(cwe)
+
+
+def test_asset_cvelistv5_elige_el_baseline(monkeypatch):
+    cfg = {
+        "timeout_segundos": 10,
+        "cvelistv5": {
+            "url_api": "https://api.example/releases/latest",
+            "patron_asset": "_all_CVEs_at_midnight.zip",
+        },
+    }
+    resp = Respuesta(json_data={"assets": [
+        {"name": "delta.zip", "browser_download_url": "https://x/delta.zip"},
+        {"name": "2026-12-02_all_CVEs_at_midnight.zip.zip",
+         "browser_download_url": "https://x/baseline.zip"},
+    ]})
+    url, nombre = d._asset_cvelistv5(
+        Sesion(resp), cfg, logging.getLogger("test.cve.descargar"))
+    assert url == "https://x/baseline.zip"
+    assert nombre == "2026-12-02_all_CVEs_at_midnight.zip.zip"

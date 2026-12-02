@@ -1,4 +1,4 @@
-"""Descarga masiva inicial de datos CVE: NVD, CISA KEV y EPSS.
+"""Descarga masiva inicial de datos CVE: NVD, CISA KEV, EPSS, cvelistV5 y CWE.
 
 Guarda los ficheros originales (comprimidos, sin transformar) en data/raw/:
 
@@ -7,6 +7,8 @@ Guarda los ficheros originales (comprimidos, sin transformar) en data/raw/:
     data/raw/nvd/nvdcve-2.0-modified.json.gz
     data/raw/kev/known_exploited_vulnerabilities-<fecha>.json
     data/raw/epss/epss_scores-<fecha>.csv.gz
+    data/raw/cvelistv5/<release>_all_CVEs_at_midnight.zip
+    data/raw/cwe/cwec-<fecha>.xml.zip
 
 La descarga es reanudable: si el fichero ya existe no se vuelve a bajar salvo
 que se pase --forzar. Los feeds del NVD se verifican con el sha256 de su .meta.
@@ -15,7 +17,7 @@ Uso (desde la raíz del repo):
 
     python -m ingesta.cve.descargar --todo
     python -m ingesta.cve.descargar --nvd --desde-anio 2015
-    python -m ingesta.cve.descargar --kev --epss
+    python -m ingesta.cve.descargar --kev --epss --cvelistv5 --cwe
 """
 import argparse
 import gzip
@@ -24,6 +26,7 @@ import json
 import logging
 import time
 import uuid
+import zipfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -158,6 +161,42 @@ def validar_epss(ruta):
         raise ValueError("EPSS inválido: primera fila con columnas incorrectas")
 
 
+def _validar_zip(ruta, sufijo, descripcion):
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            nombres = z.namelist()
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"{descripcion} inválido: {exc}") from exc
+    if not any(nombre.endswith(sufijo) for nombre in nombres):
+        raise ValueError(f"{descripcion} inválido: no contiene {sufijo}")
+
+
+def validar_cvelistv5(ruta):
+    """Comprueba que el ZIP de cvelistV5 contiene registros CVE JSON.
+
+    El release baseline viene como un ZIP que contiene `cves.zip`; los releases
+    antiguos traían los JSON directamente, así que se aceptan ambos formatos.
+    """
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            nombres = z.namelist()
+            if any(n.endswith(".json") for n in nombres):
+                return
+            anidado = next((n for n in nombres if n.endswith(".zip")), None)
+            if not anidado:
+                raise ValueError("cvelistV5 inválido: no contiene JSON ni cves.zip")
+            with z.open(anidado) as f, zipfile.ZipFile(f) as interno:
+                if not any(n.endswith(".json") for n in interno.namelist()):
+                    raise ValueError("cvelistV5 inválido: cves.zip no contiene JSON")
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"cvelistV5 inválido: {exc}") from exc
+
+
+def validar_cwe(ruta):
+    """Comprueba que el ZIP del catálogo CWE contiene el XML."""
+    _validar_zip(ruta, ".xml", "CWE")
+
+
 def _anotar_descarga(url, ruta, cfg, log):
     """Deja constancia en un manifiesto de qué se descargó y con qué hash."""
     MANIFIESTO.parent.mkdir(parents=True, exist_ok=True)
@@ -274,13 +313,46 @@ def descargar_epss(sesion, cfg, forzar, log):
               validador=validar_epss)
 
 
+def _asset_cvelistv5(sesion, cfg, log):
+    """Resuelve el ZIP baseline del último release de cvelistV5."""
+    r = _get(sesion, cfg, cfg["cvelistv5"]["url_api"],
+             timeout=float(cfg["timeout_segundos"]),
+             headers={"Accept": "application/vnd.github+json"})
+    r.raise_for_status()
+    patron = cfg["cvelistv5"]["patron_asset"]
+    for asset in (r.json().get("assets") or []):
+        nombre = asset.get("name") or ""
+        if patron in nombre and asset.get("browser_download_url"):
+            log.info("evento=cvelistv5_asset nombre=%s", nombre)
+            return asset["browser_download_url"], nombre
+    raise RuntimeError(f"cvelistV5: no hay asset que contenga {patron}")
+
+
+def descargar_cvelistv5(sesion, cfg, forzar, log):
+    url, nombre = _asset_cvelistv5(sesion, cfg, log)
+    destino = DIR_RAW / "cvelistv5" / nombre
+    descargar(sesion, cfg, url, destino, forzar=forzar, log=log,
+              validador=validar_cvelistv5)
+
+
+def descargar_cwe(sesion, cfg, forzar, log):
+    hoy = date.today().isoformat()
+    destino = DIR_RAW / "cwe" / f"cwec-{hoy}.xml.zip"
+    descargar(sesion, cfg, cfg["cwe"]["url"], destino, forzar=forzar, log=log,
+              validador=validar_cwe)
+
+
 def main():
     config = cargar_config()
-    ap = argparse.ArgumentParser(description="Descarga masiva inicial de CVE, KEV y EPSS")
-    ap.add_argument("--todo", action="store_true", help="NVD + KEV + EPSS")
+    ap = argparse.ArgumentParser(
+        description="Descarga masiva inicial de CVE (NVD, KEV, EPSS, cvelistV5 y CWE)")
+    ap.add_argument("--todo", action="store_true",
+                    help="NVD + KEV + EPSS + cvelistV5 + CWE")
     ap.add_argument("--nvd", action="store_true", help="feeds JSON 2.0 del NVD")
     ap.add_argument("--kev", action="store_true", help="catálogo CISA KEV")
     ap.add_argument("--epss", action="store_true", help="puntuaciones EPSS del día")
+    ap.add_argument("--cvelistv5", action="store_true", help="CVE List V5 (release zip)")
+    ap.add_argument("--cwe", action="store_true", help="catálogo MITRE CWE (XML zip)")
     ap.add_argument("--desde-anio", type=int, default=config["nvd"]["desde_anio"],
                     help="primer año del NVD (por defecto el de cve.yml)")
     ap.add_argument("--hasta-anio", type=int, default=config["nvd"]["hasta_anio"],
@@ -288,8 +360,9 @@ def main():
     ap.add_argument("--forzar", action="store_true", help="vuelve a descargar lo existente")
     args = ap.parse_args()
 
-    if not (args.todo or args.nvd or args.kev or args.epss):
-        ap.error("indica --todo, --nvd, --kev o --epss")
+    if not (args.todo or args.nvd or args.kev or args.epss
+            or args.cvelistv5 or args.cwe):
+        ap.error("indica --todo, --nvd, --kev, --epss, --cvelistv5 o --cwe")
 
     log = configurar_log()
     sesion = crear_sesion(config)
@@ -303,6 +376,10 @@ def main():
             descargar_kev(sesion, config, args.forzar, log)
         if args.todo or args.epss:
             descargar_epss(sesion, config, args.forzar, log)
+        if args.todo or args.cvelistv5:
+            descargar_cvelistv5(sesion, config, args.forzar, log)
+        if args.todo or args.cwe:
+            descargar_cwe(sesion, config, args.forzar, log)
     finally:
         log.info("evento=fin duracion=%.1fs", time.monotonic() - inicio)
 

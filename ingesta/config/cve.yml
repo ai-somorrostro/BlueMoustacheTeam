@@ -14,6 +14,15 @@ kev:
 epss:
   url: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
 
+cvelistv5:
+  # Release baseline diario: <fecha>_all_CVEs_at_midnight.zip
+  url_api: "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+  patron_asset: "_all_CVEs_at_midnight.zip"
+
+cwe:
+  # Catálogo MITRE CWE completo (nombres y jerarquía ChildOf)
+  url: "https://cwe.mitre.org/data/xml/cwec_latest.xml.zip"
+
 user_agent: "BlueMustacheTeam-Educativo/1.0 (proyecto formativo, CIFP Somorrostro)"
 timeout_segundos: 60
 pausa_segundos: 2

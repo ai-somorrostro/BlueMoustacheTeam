@@ -1,7 +1,8 @@
 # Contrato de salida · carga masiva de CVE
 
 Ficheros Parquet en `data/clean/cve/`. Un fichero por tabla; las particiones
-anuales se combinan en un único Parquet. `data/` no se sube al repo.
+anuales se combinan en un único Parquet. `data/` no se sube al repo. La capa
+`procesamiento/` consume estos ficheros y publica `data/processed/cves.parquet`.
 
 Reglas comunes:
 
@@ -11,23 +12,28 @@ Reglas comunes:
 - Cada tabla es regenerable a partir de `data/raw/` sin volver a la red.
 - Deduplicación: una fila por `cve_id`; si un CVE se modifica (incluidos los
   feeds `recent`/`modified`) se queda la versión con `modificado` más reciente,
-  y sus rangos CPE reemplazan a los de la versión anterior.
+  y sus rangos CPE reemplazan a los de la versión anterior. Entre NVD y
+  cvelistV5, a igual `modificado` gana NVD (aporta los CPE).
 - Control de calidad: los identificadores, puntuaciones y fechas inválidas se
-  descartan y se anotan en `data/rechazados/cve.jsonl`, `kev.jsonl` o
-  `epss.jsonl`.
+  descartan y se anotan en `data/rechazados/cve.jsonl` (NVD),
+  `cvelistv5.jsonl`, `kev.jsonl` o `epss.jsonl`.
 
 ---
 
-## `cve-<anio>.parquet` / `cve.parquet` (NVD)
+## `cve-<anio>.parquet` / `cve.parquet` (NVD + cvelistV5)
+
+Las particiones `cve-<anio>.parquet` solo contienen NVD. `cve.parquet` combina
+NVD y cvelistV5 con el esquema común de abajo; `fuente` indica el origen de la
+fila ganadora (`nvd` o `cvelistv5`).
 
 | Campo | Tipo | Nulo | Descripción |
 |---|---|---|---|
 | `cve_id` | string | no | `CVE-2024-12345` |
 | `anio` | int | no | Año del identificador (`CVE-YYYY-...`) |
-| `fuente` | string | no | `nvd` |
-| `publicado` | string | sí | `published` del NVD |
-| `modificado` | string | sí | `lastModified` del NVD |
-| `estado` | string | sí | `vulnStatus` (Analyzed, Awaiting Analysis...) |
+| `fuente` | string | no | `nvd` o `cvelistv5` |
+| `publicado` | string | sí | `published` del NVD o `datePublished` de CVE JSON 5 |
+| `modificado` | string | sí | `lastModified` del NVD o `dateUpdated` de CVE JSON 5 |
+| `estado` | string | sí | `vulnStatus` del NVD o `state` de CVE JSON 5 |
 | `descripcion` | string | sí | Descripción en inglés (o la primera) |
 | `cvss_v40_puntuacion` | float | sí | CVSS 4.0 baseScore |
 | `cvss_v40_gravedad` | string | sí | Severidad CVSS 4.0 |
@@ -45,7 +51,16 @@ Reglas comunes:
 | `referencias` | list[struct{url, tags}] | sí | Referencias sin duplicados; `tags` conserva las etiquetas del NVD (`Patch`, `Vendor Advisory`, `Exploit`...) |
 
 Cuando la fuente publica varias métricas CVSS se prefiere la de tipo
-`Primary`; si no hay, la primera.
+`Primary`; si no hay, la primera. En cvelistV5 se leen los contenedores `cna` y
+`adp` en ese orden.
+
+---
+
+## `cvelistv5.parquet` (CVE Program)
+
+Mismo esquema que `cve.parquet`, con `fuente="cvelistv5"`. Es la fuente de
+contraste: registros CVE JSON 5 con CNA/ADP, CVSS, CWE y referencias que el NVD
+puede no haber analizado todavía. No aporta rangos CPE.
 
 ---
 
@@ -102,14 +117,26 @@ comparar la versión del inventario con el rango afectado.
 
 ---
 
-## `cve_enriquecido.parquet`
+## `cwe.parquet` (MITRE CWE)
 
-Es `cve.parquet` con un `left join` por `cve_id` contra KEV y EPSS:
+| Campo | Tipo | Nulo | Descripción |
+|---|---|---|---|
+| `cwe_id` | string | no | `CWE-79` |
+| `nombre` | string | sí | Nombre corto de la debilidad |
+| `descripcion` | string | sí | Descripción completa |
+| `abstraccion` | string | sí | `Base`, `Class`, `Variant`, `Pillar`, `Compound`... |
+| `estructura` | string | sí | `Simple` o `Composite` |
+| `estado` | string | sí | `Draft`, `Incomplete`, `Stable`, `Deprecated`... |
+| `padres` | list[string] | sí | CWE padre(s) con relación `ChildOf` |
 
-- `en_kev` (bool): el CVE está en el catálogo KEV.
-- `kev_fabricante`, `kev_producto`, `kev_nombre`, `kev_fecha`,
-  `kev_accion`, `kev_fecha_limite`, `kev_ransomware`.
-- `epss`, `epss_percentil`, `epss_fecha`.
+---
+
+## Integración final
+
+La ingesta no escribe `cve_enriquecido.parquet`. `procesamiento.pipeline` hace
+el `left join` por `cve_id` de `cve.parquet` con `kev.parquet`, `epss.parquet`,
+`cwe.parquet` y el JSONL de INCIBE, aplica las reglas de `procesamiento.calidad`
+y genera `data/processed/cves.parquet`.
 
 Prioridad recomendada: `en_kev` > `epss` > CVSS > criticidad del activo.
 
@@ -122,10 +149,18 @@ Prioridad recomendada: `en_kev` > `epss` > CVSS > criticidad del activo.
   "generado_at": "2026-12-01T12:00:00+00:00",
   "cve_total": 300000,
   "cpe_rangos_total": 900000,
+  "cvelistv5_total": 300000,
   "kev_total": 1810,
   "epss_total": 300000,
+  "cwe_total": 1000,
   "anios": ["2002", "..."],
-  "fuentes": {"nvd": ["..."], "kev": ["..."], "epss": ["..."]}
+  "fuentes": {
+    "nvd": ["..."],
+    "cvelistv5": ["..."],
+    "kev": ["..."],
+    "epss": ["..."],
+    "cwe": ["..."]
+  }
 }
 ```
 

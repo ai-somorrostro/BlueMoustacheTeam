@@ -1,9 +1,11 @@
 """Pruebas de la normalización de CVE del NVD (sin red ni ficheros externos)."""
 import gzip
+import io
 import json
 import logging
 import math
 import sys
+import zipfile
 from datetime import datetime, timedelta, timezone
 
 import polars as pl
@@ -84,6 +86,30 @@ def _fila_valida():
 def _escribir_nvd(ruta, cves):
     with gzip.open(ruta, "wt", encoding="utf-8") as f:
         json.dump({"vulnerabilities": [{"cve": c} for c in cves]}, f)
+
+
+CVE5 = {
+    "cveMetadata": {
+        "cveId": "CVE-2024-12345",
+        "state": "PUBLISHED",
+        "datePublished": "2024-02-01T10:00:00.000Z",
+        "dateUpdated": "2024-05-01T10:00:00.000Z",
+    },
+    "containers": {"cna": {
+        "descriptions": [
+            {"lang": "es", "value": "Descripción en español"},
+            {"lang": "en", "value": "English description"},
+        ],
+        "metrics": [{"cvssV3_1": {"baseScore": "9.8", "baseSeverity": "CRITICAL",
+                                  "vectorString": "CVSS:3.1/X"}}],
+        "problemTypes": [{"descriptions": [
+            {"cweId": "CWE-79"}, {"cweId": "CWE-79"}]}],
+        "references": [
+            {"url": "https://a.example", "tags": ["Patch"]},
+            {"url": "https://a.example", "tags": ["Vendor Advisory"]},
+        ],
+    }},
+}
 
 
 def test_fila_cve_prefiere_ingles_y_metrica_primary():
@@ -208,7 +234,7 @@ def test_normalizar_nvd_dedup_recent_modified_y_rechazos(tmp_path, monkeypatch):
     assert not list(salida.glob("*.tmp"))
 
 
-def test_normalizar_kev_epss_enriquecer_y_rechazos(tmp_path, monkeypatch):
+def test_normalizar_kev_epss_y_rechazos(tmp_path, monkeypatch):
     raw = tmp_path / "raw"
     salida = tmp_path / "clean"
     rechazados = tmp_path / "rechazados"
@@ -249,13 +275,10 @@ def test_normalizar_kev_epss_enriquecer_y_rechazos(tmp_path, monkeypatch):
     n.combinar(log)
     n.normalizar_kev(log)
     n.normalizar_epss(log)
-    n.enriquecer(log)
 
     assert pl.read_parquet(salida / "kev.parquet").height == 1
     assert pl.read_parquet(salida / "epss.parquet").height == 1
-    enriquecido = pl.read_parquet(salida / "cve_enriquecido.parquet")
-    assert enriquecido["en_kev"][0] is True
-    assert enriquecido["epss"][0] == 0.5
+    assert not (salida / "cve_enriquecido.parquet").exists()
     assert "INVALIDO" in (rechazados / "kev.jsonl").read_text(encoding="utf-8")
     assert "CVE-2024-00002" in (rechazados / "epss.jsonl").read_text(
         encoding="utf-8")
@@ -278,3 +301,132 @@ def test_main_solo_kev_no_recalcula_nvd(tmp_path, monkeypatch):
 
     n.main()
     assert llamadas == ["kev"]
+
+
+def test_fila_cvelistv5_extrae_metricas_cwe_y_referencias():
+    r = n.fila_cvelistv5(CVE5, 2024)
+    assert r["cve_id"] == "CVE-2024-12345"
+    assert r["fuente"] == "cvelistv5"
+    assert r["modificado"] == "2024-05-01T10:00:00.000Z"
+    assert r["descripcion"] == "English description"
+    assert r["cvss_v31_puntuacion"] == 9.8
+    assert r["cvss_v31_gravedad"] == "CRITICAL"
+    assert r["cwe"] == ["CWE-79"]
+    assert r["referencias"] == [{
+        "url": "https://a.example", "tags": ["Patch", "Vendor Advisory"]}]
+    assert n.validar_cve_fila(r) == []
+
+
+def test_normalizar_cvelistv5_dedup_y_rechazos(tmp_path, monkeypatch):
+    raw = tmp_path / "raw" / "cvelistv5"
+    salida = tmp_path / "clean"
+    temporales = tmp_path / "tmp"
+    rechazados = tmp_path / "rechazados"
+    raw.mkdir(parents=True)
+    monkeypatch.setattr(n, "DIR_CVELISTV5", raw)
+    monkeypatch.setattr(n, "DIR_OUT", salida)
+    monkeypatch.setattr(n, "DIR_TMP", temporales)
+    monkeypatch.setattr(n, "DIR_RECHAZADOS", rechazados)
+
+    viejo = {**CVE5, "cveMetadata": {
+        **CVE5["cveMetadata"], "dateUpdated": "2024-01-01T00:00:00.000Z"}}
+    interno = io.BytesIO()
+    with zipfile.ZipFile(interno, "w") as z:
+        z.writestr("cves/2024/12xxx/CVE-2024-12345.json", json.dumps(viejo))
+        z.writestr("cves/2024/12xxx/CVE-2024-12345-dup.json",
+                   json.dumps(CVE5))
+        z.writestr("cves/2024/12xxx/NO-CVE.json",
+                   json.dumps({**CVE5, "cveMetadata": {"cveId": "NO-CVE"}}))
+        z.writestr("cves/delta.json", json.dumps([{"cveMetadata": {}}]))
+    with zipfile.ZipFile(raw / "2024-06-01_all_CVEs_at_midnight.zip", "w") as z:
+        z.writestr("cves.zip", interno.getvalue())
+
+    n.normalizar_cvelistv5(logging.getLogger("test.cve.normalizar"))
+
+    df = pl.read_parquet(salida / "cvelistv5.parquet")
+    assert df.height == 1
+    assert df["modificado"][0] == "2024-05-01T10:00:00.000Z"
+    assert df["fuente"][0] == "cvelistv5"
+    assert "NO-CVE" in (rechazados / "cvelistv5.jsonl").read_text(
+        encoding="utf-8")
+    assert not list(salida.glob("*.tmp"))
+
+
+def test_combinar_prefiere_nvd_en_empate(tmp_path, monkeypatch):
+    salida = tmp_path / "clean"
+    salida.mkdir()
+    monkeypatch.setattr(n, "DIR_OUT", salida)
+    nvd = {**_fila_valida(), "modificado": "2024-05-01T00:00:00.000",
+           "descripcion": "NVD"}
+    cve5 = {**n.fila_cvelistv5(CVE5, 2024),
+            "modificado": "2024-05-01T00:00:00.000", "descripcion": "CVE5"}
+    pl.DataFrame([nvd], schema=n.SCHEMA_CVE).write_parquet(
+        salida / "cve-2024.parquet")
+    pl.DataFrame([cve5], schema=n.SCHEMA_CVE).write_parquet(
+        salida / "cvelistv5.parquet")
+
+    n.combinar(logging.getLogger("test.cve.normalizar"))
+
+    df = pl.read_parquet(salida / "cve.parquet")
+    assert df.height == 1
+    assert df["fuente"][0] == "nvd"
+    assert df["descripcion"][0] == "NVD"
+
+
+def test_combinar_conserva_cpe_si_gana_cvelistv5(tmp_path, monkeypatch):
+    salida = tmp_path / "clean"
+    salida.mkdir()
+    monkeypatch.setattr(n, "DIR_OUT", salida)
+    nvd = {**_fila_valida(), "modificado": "2024-04-01T00:00:00.000"}
+    cve5 = {**n.fila_cvelistv5(CVE5, 2024),
+            "modificado": "2024-05-01T00:00:00.000"}
+    pl.DataFrame([nvd], schema=n.SCHEMA_CVE).write_parquet(
+        salida / "cve-2024.parquet")
+    pl.DataFrame([cve5], schema=n.SCHEMA_CVE).write_parquet(
+        salida / "cvelistv5.parquet")
+    pl.DataFrame([{
+        "cve_id": "CVE-2024-12345", "anio": 2024,
+        "criteria": "cpe:2.3:a:acme:product:*:*:*:*:*:*:*:*",
+        "match_criteria_id": "ABC", "vulnerable": True,
+        "inicio_incluido": "1.0", "inicio_excluido": None,
+        "fin_incluido": None, "fin_excluido": "2.0", "operador": "OR",
+        "negado": False, "config_idx": 0, "node_id": "0",
+        "modificado": "2024-04-01T00:00:00.000",
+    }], schema=n.SCHEMA_CPE).write_parquet(salida / "cpe-2024.parquet")
+
+    n.combinar(logging.getLogger("test.cve.normalizar"))
+
+    assert pl.read_parquet(salida / "cve.parquet")["fuente"][0] == "cvelistv5"
+    assert pl.read_parquet(salida / "cve_cpe.parquet").height == 1
+
+
+def test_normalizar_cwe_con_jerarquia(tmp_path, monkeypatch):
+    raw = tmp_path / "raw" / "cwe"
+    salida = tmp_path / "clean"
+    raw.mkdir(parents=True)
+    monkeypatch.setattr(n, "DIR_CWE", raw)
+    monkeypatch.setattr(n, "DIR_OUT", salida)
+
+    xml = """<Weakness_Catalog xmlns="http://cwe.mitre.org/cwe-8">
+      <Weaknesses>
+        <Weakness ID="79" Name="XSS" Abstraction="Base" Structure="Simple"
+                  Status="Draft">
+          <Description>Cross-site scripting</Description>
+          <Related_Weaknesses>
+            <Related_Weakness Nature="ChildOf" CWE_ID="20" Ordinal="Primary"/>
+            <Related_Weakness Nature="PeerOf" CWE_ID="116"/>
+          </Related_Weaknesses>
+        </Weakness>
+      </Weaknesses>
+    </Weakness_Catalog>"""
+    with zipfile.ZipFile(raw / "cwec-2024-01-01.xml.zip", "w") as z:
+        z.writestr("cwec_v5.0.xml", xml)
+
+    n.normalizar_cwe(logging.getLogger("test.cve.normalizar"))
+
+    df = pl.read_parquet(salida / "cwe.parquet")
+    assert df.height == 1
+    assert df["cwe_id"][0] == "CWE-79"
+    assert df["nombre"][0] == "XSS"
+    assert df["descripcion"][0] == "Cross-site scripting"
+    assert df["padres"].to_list()[0] == ["CWE-20"]
