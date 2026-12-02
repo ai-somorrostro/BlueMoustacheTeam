@@ -41,7 +41,9 @@ python -m ingesta.cve.descargar --nvd --forzar
 ```
 
 La descarga es **reanudable**: si el fichero existe se omite. Los feeds del NVD
-se verifican con el `sha256` de su `.meta`; KEV y EPSS se validan al parsear.
+se verifican con el `sha256` de su `.meta` sobre el `.part` antes de renombrarlo;
+KEV y EPSS se validan (JSON/CSV) antes de darlos por buenos. Se respeta
+`pausa_segundos` entre peticiones HTTP.
 
 ## Qué genera
 
@@ -63,6 +65,11 @@ data/clean/cve/
   epss.parquet                      EPSS del día
   cve_enriquecido.parquet           CVE + KEV + EPSS
   _manifest.json                    recuentos y ficheros usados
+
+data/rechazados/
+  cve.jsonl                         filas del NVD descartadas por calidad
+  kev.jsonl                         entradas KEV inválidas
+  epss.jsonl                        puntuaciones EPSS inválidas
 ```
 
 El esquema completo está en [`contrato-salida-cve.md`](contrato-salida-cve.md).
@@ -86,8 +93,13 @@ La carga inicial usa los ficheros anuales. Para el día a día:
 - NVD: `nvdcve-2.0-modified.json.gz` y `nvdcve-2.0-recent.json.gz`.
 - KEV y EPSS: se descargan enteros cada día (son pequeños).
 
-La deduplicación se hace por `cve_id` quedándose con `modificado` más reciente.
-El JSONL de INCIBE sigue siendo append-only y se resuelve por `scraped_at`.
+La deduplicación se hace por `cve_id` quedándose con `modificado` más reciente;
+los rangos CPE del CVE actualizado sustituyen a los anteriores. El JSONL de
+INCIBE sigue siendo append-only y se resuelve por `scraped_at`.
+
+Antes de escribir cada fila se valida de forma determinista: `CVE-YYYY-NNNN`,
+CVSS en `0..10`, EPSS/percentil en `0..1` (sin `NaN`/`inf`/booleanos) y fechas
+ISO no futuras. Los descartes se guardan en `data/rechazados/`.
 
 ## Volumen orientativo
 

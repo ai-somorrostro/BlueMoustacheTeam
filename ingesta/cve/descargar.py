@@ -23,6 +23,7 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -36,6 +37,22 @@ from ingesta.scrapers.base import RAIZ
 CONFIG = RAIZ / "ingesta" / "config" / "cve.yml"
 DIR_RAW = RAIZ / "data" / "raw"
 MANIFIESTO = DIR_RAW / "cve" / "_descargas.json"
+RUN_ID = uuid.uuid4().hex[:12]
+
+
+class _FormateadorISO(logging.Formatter):
+    """Timestamp ISO 8601 con zona horaria para el grok + kv de Logstash."""
+
+    def formatTime(self, record, datefmt=None):
+        return (datetime.fromtimestamp(record.created)
+                .astimezone()
+                .isoformat(timespec="seconds"))
+
+
+class _RunIdFilter(logging.Filter):
+    def filter(self, record):
+        record.run_id = RUN_ID
+        return True
 
 
 def configurar_log():
@@ -43,13 +60,14 @@ def configurar_log():
     if log.handlers:
         return log
     log.setLevel(logging.INFO)
-    formato = logging.Formatter("%(asctime)s %(levelname)s %(message)s",
-                                datefmt="%Y-%m-%dT%H:%M:%S")
+    formato = _FormateadorISO(
+        "%(asctime)s %(levelname)s run_id=%(run_id)s %(message)s")
     carpeta = RAIZ / "data" / "logs"
     carpeta.mkdir(parents=True, exist_ok=True)
     for h in (logging.FileHandler(carpeta / "cve-descarga.log", encoding="utf-8"),
               logging.StreamHandler()):
         h.setFormatter(formato)
+        h.addFilter(_RunIdFilter())
         log.addHandler(h)
     return log
 
@@ -73,6 +91,26 @@ def crear_sesion(cfg):
     return s
 
 
+def _pausar(sesion, cfg):
+    """Espera lo que falte para respetar pausa_segundos entre peticiones."""
+    pausa = float(cfg.get("pausa_segundos", 0) or 0)
+    ultima = getattr(sesion, "_cve_ultima_peticion", None)
+    if pausa <= 0 or ultima is None:
+        return
+    espera = pausa - (time.monotonic() - ultima)
+    if espera > 0:
+        time.sleep(espera)
+
+
+def _get(sesion, cfg, url, **kwargs):
+    """GET respetando la pausa configurada y registrando la última petición."""
+    _pausar(sesion, cfg)
+    try:
+        return sesion.get(url, **kwargs)
+    finally:
+        sesion._cve_ultima_peticion = time.monotonic()
+
+
 def sha256(ruta):
     h = hashlib.sha256()
     with open(ruta, "rb") as f:
@@ -88,6 +126,36 @@ def sha256_json(ruta):
         for bloque in iter(lambda: f.read(1 << 20), b""):
             h.update(bloque)
     return h.hexdigest().upper()
+
+
+def validar_kev(ruta):
+    """Comprueba que el JSON de KEV descargado tiene la estructura esperada."""
+    try:
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"KEV inválido: {exc}") from exc
+    vulnerabilidades = datos.get("vulnerabilities") if isinstance(datos, dict) else None
+    if not isinstance(vulnerabilidades, list) or not vulnerabilidades:
+        raise ValueError("KEV inválido: falta la lista vulnerabilities")
+    if not all(isinstance(v, dict) and v.get("cveID") for v in vulnerabilidades):
+        raise ValueError("KEV inválido: hay entradas sin cveID")
+
+
+def validar_epss(ruta):
+    """Comprueba que el CSV.GZ de EPSS tiene cabecera y filas válidas."""
+    try:
+        with gzip.open(ruta, "rt", encoding="utf-8") as f:
+            lineas = [linea for linea in f
+                      if linea.strip() and not linea.lstrip().startswith("#")]
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"EPSS inválido: {exc}") from exc
+    if len(lineas) < 2:
+        raise ValueError("EPSS inválido: no hay datos además de la cabecera")
+    columnas = [c.strip() for c in lineas[0].split(",")]
+    if not {"cve", "epss", "percentile"}.issubset(columnas):
+        raise ValueError(f"EPSS inválido: cabecera inesperada {columnas}")
+    if len(lineas[1].split(",")) != len(columnas):
+        raise ValueError("EPSS inválido: primera fila con columnas incorrectas")
 
 
 def _anotar_descarga(url, ruta, cfg, log):
@@ -110,33 +178,52 @@ def _anotar_descarga(url, ruta, cfg, log):
     })
     MANIFIESTO.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8")
-    log.info("descargado url=%s ruta=%s bytes=%d", url, ruta.relative_to(RAIZ),
+    log.info("evento=descarga url=%s ruta=%s bytes=%d", url, ruta.relative_to(RAIZ),
              ruta.stat().st_size)
 
 
-def descargar(sesion, cfg, url, destino, forzar=False, log=None):
-    """Descarga url en destino de forma atómica. Devuelve True si bajó algo."""
+def descargar(sesion, cfg, url, destino, forzar=False, log=None,
+              sha_esperado=None, validador=None):
+    """Descarga url en destino de forma atómica.
+
+    `sha_esperado` (NVD) se verifica sobre el JSON descomprimido y `validador`
+    (KEV/EPSS) es una función que lanza ValueError si el contenido no es válido.
+    La verificación ocurre siempre sobre el `.part`, antes de renombrarlo.
+    """
     log = log or logging.getLogger("cve.descarga")
     if destino.exists() and not forzar:
-        log.info("ya existe, se omite ruta=%s", destino.relative_to(RAIZ))
+        log.info("evento=descarga_omitida ruta=%s", destino.relative_to(RAIZ))
         return False
     destino.parent.mkdir(parents=True, exist_ok=True)
-    parcial = destino.with_suffix(destino.suffix + ".part")
-    log.info("descargando url=%s -> %s", url, destino.relative_to(RAIZ))
-    with sesion.get(url, stream=True, timeout=float(cfg["timeout_segundos"])) as r:
-        r.raise_for_status()
-        with open(parcial, "wb") as f:
-            for bloque in r.iter_content(chunk_size=1 << 20):
-                if bloque:
-                    f.write(bloque)
-    parcial.replace(destino)
+    parcial = destino.with_name(destino.name + ".part")
+    log.info("evento=descarga_inicio url=%s ruta=%s", url, destino.relative_to(RAIZ))
+    try:
+        with _get(sesion, cfg, url, stream=True,
+                  timeout=float(cfg["timeout_segundos"])) as r:
+            r.raise_for_status()
+            with open(parcial, "wb") as f:
+                for bloque in r.iter_content(chunk_size=1 << 20):
+                    if bloque:
+                        f.write(bloque)
+        if sha_esperado:
+            obtenido = sha256_json(parcial)
+            if obtenido != sha_esperado:
+                raise RuntimeError(
+                    f"sha256 de {destino.name} no coincide (esperado "
+                    f"{sha_esperado}, obtenido {obtenido})")
+        if validador:
+            validador(parcial)
+        parcial.replace(destino)
+    except Exception:
+        parcial.unlink(missing_ok=True)
+        raise
     _anotar_descarga(url, destino, cfg, log)
     return True
 
 
 def _sha256_meta(sesion, cfg, url_meta, log):
     """sha256 publicado en el .meta del NVD (en mayúsculas), o None."""
-    r = sesion.get(url_meta, timeout=float(cfg["timeout_segundos"]))
+    r = _get(sesion, cfg, url_meta, timeout=float(cfg["timeout_segundos"]))
     if r.status_code == 404:
         return None
     r.raise_for_status()
@@ -158,31 +245,33 @@ def descargar_nvd(sesion, cfg, desde_anio, hasta_anio, forzar, log):
         destino = DIR_RAW / "nvd" / f"nvdcve-2.0-{nombre}.json.gz"
         url = f"{base}/nvdcve-2.0-{nombre}.json.gz"
         esperado = _sha256_meta(sesion, cfg, f"{base}/nvdcve-2.0-{nombre}.meta", log)
-        if destino.exists() and not forzar and esperado:
-            if sha256_json(destino) == esperado:
-                log.info("NVD %s ya presente y verificado", nombre)
+        if destino.exists() and not forzar:
+            if not esperado:
+                log.info("evento=nvd_sin_meta_se_reutiliza nombre=%s", nombre)
                 continue
-            log.warning("NVD %s con sha256 distinto: se vuelve a descargar", nombre)
-        descargar(sesion, cfg, url, destino, forzar=True, log=log)
+            if sha256_json(destino) == esperado:
+                log.info("evento=nvd_ya_presente nombre=%s", nombre)
+                continue
+            log.warning("evento=nvd_sha_distinto nombre=%s", nombre)
+        descargar(sesion, cfg, url, destino, forzar=True, log=log,
+                  sha_esperado=esperado)
         if esperado:
-            obtenido = sha256_json(destino)
-            if obtenido != esperado:
-                raise RuntimeError(
-                    f"sha256 de {destino.name} no coincide (esperado {esperado}, "
-                    f"obtenido {obtenido})")
-            log.info("NVD %s verificado (sha256 %s...)", nombre, obtenido[:12])
+            log.info("evento=nvd_verificado nombre=%s sha256=%s",
+                     nombre, esperado[:12])
 
 
 def descargar_kev(sesion, cfg, forzar, log):
     hoy = date.today().isoformat()
     destino = DIR_RAW / "kev" / f"known_exploited_vulnerabilities-{hoy}.json"
-    descargar(sesion, cfg, cfg["kev"]["url"], destino, forzar=forzar, log=log)
+    descargar(sesion, cfg, cfg["kev"]["url"], destino, forzar=forzar, log=log,
+              validador=validar_kev)
 
 
 def descargar_epss(sesion, cfg, forzar, log):
     hoy = date.today().isoformat()
     destino = DIR_RAW / "epss" / f"epss_scores-{hoy}.csv.gz"
-    descargar(sesion, cfg, cfg["epss"]["url"], destino, forzar=forzar, log=log)
+    descargar(sesion, cfg, cfg["epss"]["url"], destino, forzar=forzar, log=log,
+              validador=validar_epss)
 
 
 def main():
@@ -205,6 +294,7 @@ def main():
     log = configurar_log()
     sesion = crear_sesion(config)
     inicio = time.monotonic()
+    log.info("evento=inicio")
     try:
         if args.todo or args.nvd:
             descargar_nvd(sesion, config, args.desde_anio, args.hasta_anio,
@@ -214,7 +304,7 @@ def main():
         if args.todo or args.epss:
             descargar_epss(sesion, config, args.forzar, log)
     finally:
-        log.info("fin descarga duracion=%.1fs", time.monotonic() - inicio)
+        log.info("evento=fin duracion=%.1fs", time.monotonic() - inicio)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 Carga masiva inicial de CVE, KEV y EPSS
 Fecha: 2026-12-01
-Rama: featura/cve-carga-masiva
+Rama: feature/cve-carga-masiva
 
 Comandos:
   python -m ingesta.cve.descargar --todo

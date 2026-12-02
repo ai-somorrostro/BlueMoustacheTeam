@@ -13,7 +13,6 @@ kev:
 
 epss:
   url: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
-  url_api: "https://api.first.org/data/v1/epss"
 
 user_agent: "BlueMustacheTeam-Educativo/1.0 (proyecto formativo, CIFP Somorrostro)"
 timeout_segundos: 60
