@@ -1,0 +1,14 @@
+path.data: /var/lib/logstash
+path.logs: /var/log/logstash
+
+api.http.host: 127.0.0.1
+api.http.port: 9600
+pipeline.ecs_compatibility: disabled
+
+queue.type: persisted
+queue.max_bytes: 512mb
+dead_letter_queue.enable: true
+dead_letter_queue.max_bytes: 1gb
+
+config.reload.automatic: false
+xpack.monitoring.enabled: false
