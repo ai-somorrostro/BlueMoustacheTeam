@@ -48,11 +48,22 @@ SERVICE_KEYS=(
 # Pruebas de mínimo privilegio: API key | índice de prueba | DEBE tener | NO debe tener
 PRIVILEGE_CHECKS=(
   "bmt-api-reader|vigilante-cves|read|write,index,delete,delete_index,manage"
-  "bmt-api-reader|logs-nginx.access-bmt||read"
+  "bmt-api-reader|scraping-log-2026.12.02||read"
+  "bmt-api-reader|proxy-access-2026.12.02||read"
   "bmt-ingest|vigilante-cves|read,index,create_index|delete,delete_index,manage"
-  "bmt-ingest|logs-nginx.access-bmt||read"
-  "bmt-logstash|vigilante-cves|index,create_index|read,delete,delete_index,manage"
-  "bmt-logstash|logs-nginx.access-bmt|create_doc|read,index,delete"
+  "bmt-ingest|proxy-access-2026.12.02||read"
+  # Logstash: solo los 4 índices de datos que carga (con external_gte necesita index) ...
+  "bmt-logstash|vigilante-cves|index,create_index,auto_configure|read,delete,delete_index,manage"
+  "bmt-logstash|vigilante-cve-cpe|index,create_index|read,delete"
+  "bmt-logstash|vigilante-incibe-avisos|index,create_index|read,delete"
+  "bmt-logstash|vigilante-incibe-vulnerabilidades|index,create_index|read,delete"
+  # ... ni embeddings ni historial (los escriben la ingesta y la API) ...
+  "bmt-logstash|vigilante-fragmentos||create_doc,index,read"
+  "bmt-logstash|vigilante-historial-000001||create_doc,index,read"
+  # ... y logs solo en modo append: puede añadir, no reescribir, leer ni borrar
+  "bmt-logstash|scraping-log-2026.12.02|create_doc,create_index,auto_configure|read,index,delete,delete_index,manage"
+  "bmt-logstash|proxy-access-2026.12.02|create_doc,create_index,auto_configure|read,index,delete,delete_index"
+  "bmt-logstash|logs-nginx.access-bmt||create_doc"
 )
 
 # Metricbeat: una API key por máquina (si una máquina se ve comprometida se revoca solo la suya).

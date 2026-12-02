@@ -9,8 +9,8 @@ aplicando el **principio de mínimo privilegio**: cada persona y cada servicio s
 |---|---|---|---|---|
 | `elastic` | superusuario | `superuser` | todo | se usa solo para emergencias y para este script |
 | `inigo` | usuario personal | `bmt_admin` + `kibana_admin` | administrar el clúster, índices del proyecto y Kibana | gestionar seguridad (`manage_security`) |
-| `diego`, `sendoa` | usuarios personales | `bmt_developer` | gestionar `vigilante-*`, plantillas, leer logs y métricas, Kibana (espacio default) | tocar seguridad ni otros índices |
-| `bmt-logstash` | API key | `bmt_logstash_writer` | indexar en `vigilante-*`, añadir logs a `logs-*-bmt` | leer, borrar, gestionar plantillas |
+| `diego`, `sendoa` | usuarios personales | `bmt_developer` | gestionar `vigilante-*`, plantillas, leer logs (`scraping-log-*`, `proxy-access-*`) y métricas, Kibana (espacio default) | tocar seguridad ni otros índices |
+| `bmt-logstash` | API key | `bmt_logstash_writer` | indexar en `vigilante-cves`, `vigilante-cve-cpe`, `vigilante-incibe-avisos` y `vigilante-incibe-vulnerabilidades`; añadir logs a `scraping-log-*` y `proxy-access-*` | leer, borrar, reescribir logs, tocar `vigilante-fragmentos` o `vigilante-historial`, gestionar plantillas |
 | `bmt-api-reader` | API key | `bmt_api_reader` | leer `vigilante-*` | escribir, borrar, leer logs |
 | `bmt-ingest` | API key | `bmt_ingest_writer` | leer, crear índices e indexar en `vigilante-*` | borrar documentos o índices, cambiar mappings |
 | `bmt-metricbeat-<máquina>` | API key (una por máquina, 5) | `bmt_metricbeat_writer` | añadir métricas a `metricbeat-*`, leer stats del nodo (`monitor`) | leer documentos, borrar, gestionar plantillas/ILM/dashboards |
@@ -20,13 +20,16 @@ Decisiones:
 - **Usuarios personales** para tener trazabilidad (quién hizo qué) y dejar de compartir `elastic`.
 - **API keys para servicios**, no contraseñas: se revocan sin afectar a nadie, caducan (60 días por defecto) y sus privilegios se definen en el propio JSON del rol.
 - **El agente RAG solo lee**: aunque el LLM sufriera una prompt injection a través de un aviso scrapeado, la API key no permite modificar ni borrar datos.
-- **Logs solo en modo append** (`create_doc`): Logstash puede añadir logs pero no reescribirlos ni borrarlos.
+- **Logs solo en modo append** (`create_doc`): Logstash puede añadir logs pero no reescribirlos ni borrarlos. Funciona porque los logs se indexan sin `_id` y Elasticsearch trata esa petición como `create`.
+- **Logstash por índice exacto, no por patrón**: solo puede escribir en los 4 índices de datos que carga. `vigilante-fragmentos` (embeddings) y `vigilante-historial` (consultas al asistente) quedan fuera aunque empiecen por `vigilante-`. Lo necesita `index` (y no solo `create_doc`) porque los CVE e INCIBE se actualizan con `document_id` y `version_type => external_gte`.
 - `inigo` no tiene `manage_security`: los cambios de seguridad pasan por este script (revisado por PR), no por clics en Kibana.
 - Datos mínimos: los usuarios solo llevan nombre de pila, sin correo.
 
-Convención de índices: datos del vigilante en `vigilante-*` (p. ej. `vigilante-cves`, `vigilante-avisos`,
-`vigilante-inventario`), logs en data streams `logs-<dataset>-bmt` (p. ej. `logs-nginx.access-bmt`)
-y métricas en `metricbeat-*`. Cambiar la convención implica editar `roles/*.json`.
+Convención de índices: datos del vigilante en `vigilante-*` (`vigilante-cves`, `vigilante-cve-cpe`,
+`vigilante-incibe-avisos`, `vigilante-incibe-vulnerabilidades`, `vigilante-fragmentos`, `vigilante-historial`),
+logs en índices diarios `scraping-log-AAAA.MM.dd` y `proxy-access-AAAA.MM.dd` (plantillas e ILM en
+`infra/elasticsearch/templates`, PR #13) y métricas en `metricbeat-*`. Cambiar la convención implica editar `roles/*.json`.
+La convención anterior de data streams `logs-*-bmt` se retiró el 2/12/2026; una comprobación asegura que Logstash ya no puede escribir ahí.
 
 ## Ficheros
 

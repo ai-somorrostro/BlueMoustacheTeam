@@ -1,14 +1,14 @@
 {
-  "description": "Logstash: indexa datos en vigilante-* y añade logs (solo append) a los data streams logs-*-bmt. No lee ni borra. No gestiona plantillas ni ILM (manage_template => false).",
+  "description": "Logstash: indexa en los 4 índices de datos que carga (CVE, rangos CPE y los dos de INCIBE) y añade logs (solo append) a scraping-log-* y proxy-access-*. No lee, no borra, no toca vigilante-fragmentos ni vigilante-historial. No gestiona plantillas ni ILM (manage_template => false, ilm_enabled => false).",
   "cluster": ["monitor"],
   "indices": [
     {
-      "names": ["vigilante-*"],
+      "names": ["vigilante-cves", "vigilante-cve-cpe", "vigilante-incibe-avisos", "vigilante-incibe-vulnerabilidades"],
       "privileges": ["create_index", "index", "auto_configure"]
     },
     {
-      "names": ["logs-*-bmt"],
-      "privileges": ["create_doc", "auto_configure"]
+      "names": ["scraping-log-*", "proxy-access-*"],
+      "privileges": ["create_doc", "create_index", "auto_configure"]
     }
   ],
   "metadata": {
