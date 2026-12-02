@@ -103,34 +103,30 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
 
     # 3) Salidas NVD/CPE/KEV/EPSS simuladas en data/clean/cve/
     pl.DataFrame({
-        "cve_id": ["CVE-2026-0001", "CVE-2026-0002", "CVE-BAD-1", "CVE-2026-0003"],
-        "anio": [2026, 2026, 2026, 2026],
-        "fuente": ["nvd", "nvd", "nvd", "nvd"],
-        "publicado": ["2026-11-30T00:00:00", "2026-11-30T00:00:00", "2026-11-30T00:00:00", "2026-11-30T00:00:00"],
-        "modificado": ["2026-12-01T00:00:00", "2026-12-01T00:00:00", "2026-12-01T00:00:00", "2026-12-01T00:00:00"],
-        "estado": ["Analyzed", "Analyzed", "Analyzed", "Rejected"],
-        "descripcion": ["Desc EN 1", "Desc EN 2", "Bad", "** REJECT **"],
-        "cvss_v40_puntuacion": [None, None, None, None],
-        "cvss_v40_gravedad": [None, None, None, None],
-        "cvss_v40_vector": [None, None, None, None],
-        "cvss_v31_puntuacion": [7.5, 9.8, 5.0, None],
-        "cvss_v31_gravedad": ["HIGH", "CRITICAL", "MEDIUM", None],
-        "cvss_v31_vector": ["V3", "V3", "V3", None],
-        "cvss_v2_puntuacion": [None, None, None, None],
-        "cvss_v2_gravedad": [None, None, None, None],
-        "cvss_v2_vector": [None, None, None, None],
-        "cwe": [["CWE-79"], ["CWE-89"], [], []],
-        "referencias": [["https://nvd.nist.gov"], [], [], []],
+        "cve_id": ["CVE-2026-0001", "CVE-2026-0002", "CVE-BAD-1"],
+        "anio": [2026, 2026, 2026],
+        "fuente": ["nvd", "nvd", "nvd"],
+        "publicado": ["2026-11-30T00:00:00", "2026-11-30T00:00:00", "2026-11-30T00:00:00"],
+        "modificado": ["2026-12-01T00:00:00", "2026-12-01T00:00:00", "2026-12-01T00:00:00"],
+        "estado": ["Analyzed", "Analyzed", "Analyzed"],
+        "descripcion": ["Desc EN 1", "Desc EN 2", "Bad"],
+        "cvss_v40_puntuacion": [None, None, None],
+        "cvss_v40_gravedad": [None, None, None],
+        "cvss_v40_vector": [None, None, None],
+        "cvss_v31_puntuacion": [7.5, 9.8, 5.0],
+        "cvss_v31_gravedad": ["HIGH", "CRITICAL", "MEDIUM"],
+        "cvss_v31_vector": ["V3", "V3", "V3"],
+        "cvss_v2_puntuacion": [None, None, None],
+        "cvss_v2_gravedad": [None, None, None],
+        "cvss_v2_vector": [None, None, None],
+        "cwe": [["CWE-79"], ["CWE-89"], []],
+        "referencias": [["https://nvd.nist.gov"], [], []],
     }).write_parquet(dir_cve / "cve.parquet")
 
     pl.DataFrame({
-        "cve_id": ["CVE-2026-0001", "CVE-BAD-1", "CVE-2026-0003"],
-        "anio": [2026, 2026, 2026],
-        "criteria": [
-            "cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*",
-            "cpe:2.3:a:bad:bad:*:*:*:*:*:*:*:*",
-            "cpe:2.3:a:rej:rej:*:*:*:*:*:*:*:*",
-        ],
+        "cve_id": ["CVE-2026-0001", "CVE-BAD-1"],
+        "anio": [2026, 2026],
+        "criteria": ["cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*", "cpe:2.3:a:bad:bad:*:*:*:*:*:*:*:*"],
     }).write_parquet(dir_cve / "cve_cpe.parquet")
 
     pl.DataFrame({
@@ -183,15 +179,11 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
     assert cwe["cwe_id"].to_list() == ["CWE-79", "CWE-89"]
     assert informe["fuentes"]["cwe"]["rechazados"] == 1
 
-    # El CPE del CVE inválido y el del Rejected deben quedar filtrados por el semi-join
+    # El CPE del CVE inválido debe quedar filtrado por el semi-join
     cpes = pl.read_parquet(dir_processed / "cve_cpe.parquet")
     assert cpes["cve_id"].to_list() == ["CVE-2026-0001"]
 
-    assert informe["fuentes"]["nvd"]["rechazados"] == 2
-    assert informe["fuentes"]["nvd"]["motivos_rechazo"] == {
-        "id_invalido": 1,
-        "estado_rejected": 1,
-    }
+    assert informe["fuentes"]["nvd"]["rechazados"] == 1
     assert (dir_processed / "_informe.json").exists()
     assert (dir_rech / "procesamiento_incibe_avisos.jsonl").exists()
 

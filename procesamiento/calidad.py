@@ -8,7 +8,6 @@ import polars as pl
 PATRON_CVE = r"^CVE-\d{4}-\d{4,}$"
 PATRON_CWE = r"^CWE-\d+$"
 PATRON_FECHA_ISO = r"^\d{4}-\d{2}-\d{2}"
-ESTADOS_CVE_RECHAZADOS = ("rejected", "reject")
 
 
 def _fecha_iso_expr(col_nombre):
@@ -88,7 +87,7 @@ def resumir_calidad(df, nombre):
 
 
 def validar_cves(df, hoy=None):
-    """Valida CVEs (NVD o INCIBE): formato CVE, estado no Rejected, CVSS 0-10 y fechas no futuras."""
+    """Valida CVEs (NVD o INCIBE): formato CVE, CVSS 0-10 y fechas no futuras."""
     limite = (hoy or date.today()) + timedelta(days=1)
     reglas = [
         (
@@ -101,16 +100,6 @@ def validar_cves(df, hoy=None):
             ~pl.col("cve_id").cast(pl.String).str.contains(PATRON_CVE),
         ),
     ]
-    if "estado" in df.columns:
-        reglas.append((
-            "estado_rejected",
-            pl.col("estado").is_not_null()
-            & pl.col("estado")
-            .cast(pl.String)
-            .str.strip_chars()
-            .str.to_lowercase()
-            .is_in(ESTADOS_CVE_RECHAZADOS),
-        ))
     for col in ("publicado", "modificado"):
         if col in df.columns:
             reglas.extend(_reglas_fecha(col, limite))
