@@ -89,7 +89,9 @@ Los contadores son la prueba de que esas conexiones las paró el firewall y no o
 
 ### Prueba con el script en los 3 nodos
 
-Pendiente de lanzar (`deploy_firewall.sh` + `--verify`).
+`deploy_firewall.sh` aplicó las reglas nodo a nodo (208, 191, 222). En cada uno comprobó dos lecturas seguidas del clúster en green con 3 nodos antes de confirmar. Verificación final: **16 OK, 0 FALLO** (servicio enabled y sin marcha atrás pendiente en los 3; g4-lk y la GPU llegan al 9200; g4-lk no llega al 9300). Desde el portátil (VPN), `Test-NetConnection 192.168.136.208 -Port 9200` da **False**.
+
+Log completo: [2026-12-02-firewall-aplicar.log](../../docs/evidencias/2026-12-02-firewall-aplicar.log)
 
 ## Limitaciones
 
