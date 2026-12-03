@@ -20,7 +20,7 @@ Decisiones:
 - **Usuarios personales** para tener trazabilidad (quién hizo qué) y dejar de compartir `elastic`.
 - **API keys para servicios**, no contraseñas: se revocan sin afectar a nadie, caducan (60 días por defecto) y sus privilegios se definen en el propio JSON del rol.
 - **El agente RAG solo lee**: aunque el LLM sufriera una prompt injection a través de un aviso scrapeado, la API key no permite modificar ni borrar datos.
-- **Logs solo en modo append** (`create_doc`): Logstash puede añadir logs pero no reescribirlos ni borrarlos. Funciona porque los logs se indexan sin `_id` y Elasticsearch trata esa petición como `create`.
+- **Logs solo en modo append** (`create_doc`): Logstash puede añadir logs pero no reescribirlos ni borrarlos. Por eso los pipelines de logs usan `action => "create"`: con `action => "index"` Elasticsearch exige el permiso `index` aunque no haya `_id` y responde 403 (lo detectó Diego en la carga de prueba del 3/12).
 - **Logstash por índice exacto, no por patrón**: solo puede escribir en los 4 índices de datos que carga. `vigilante-fragmentos` (embeddings) y `vigilante-historial` (consultas al asistente) quedan fuera aunque empiecen por `vigilante-`. Lo necesita `index` (y no solo `create_doc`) porque los CVE e INCIBE se actualizan con `document_id` y `version_type => external_gte`.
 - `inigo` no tiene `manage_security`: los cambios de seguridad pasan por este script (revisado por PR), no por clics en Kibana.
 - Datos mínimos: los usuarios solo llevan nombre de pila, sin correo.

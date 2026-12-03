@@ -4,6 +4,7 @@
 server {
     listen 80;
     server_name 192.168.136.231 g4-logstash-kibana g4-lk;
+    access_log /var/log/nginx/access.log vigilante;
     return 301 https://192.168.136.231$request_uri;
 }
 
@@ -11,6 +12,7 @@ server {
 server {
     listen 443 ssl http2 default_server;
     server_name 192.168.136.231 g4-logstash-kibana g4-lk;
+    access_log /var/log/nginx/access.log vigilante;
 
     ssl_certificate     /etc/nginx/tls/bmt-proxy.crt;
     ssl_certificate_key /etc/nginx/tls/bmt-proxy.key;

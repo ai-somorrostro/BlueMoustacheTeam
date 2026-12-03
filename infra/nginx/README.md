@@ -21,7 +21,7 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
 - **`X-Forwarded-For` con la IP real** que ve Nginx (se sustituye, no se añade a lo que mande el cliente).
 - **Límite de tamaño**: 1 MB en general, 20 MB en `/kibana/` (importar dashboards).
 - **Reinicio automático**: `Restart=on-failure` (drop-in de systemd) y arranca con la máquina.
-- **Logs**: `/var/log/nginx/access.log` (`www-data:adm 640`); el usuario `logstash` entra en el grupo `adm` para poder leerlo y mandarlo a `proxy-access-*`.
+- **Logs**: `/var/log/nginx/access.log` (`www-data:adm 640`); el usuario `logstash` entra en el grupo `adm` para poder leerlo y mandarlo a `proxy-access-*`. Se escribe con el formato `vigilante` (IP, usuario, fecha, petición, código, bytes y tiempo de respuesta), que es el que entiende el pipeline de Diego.
 
 Separación de privilegios: el proceso *master* de Nginx es root solo para abrir 80/443 y leer la clave (`root 600`); las peticiones las atienden los *workers* como `www-data`.
 
@@ -31,6 +31,7 @@ Separación de privilegios: el proceso *master* de Nginx es root solo para abrir
 install_nginx.sh            instala, aplica y comprueba (idempotente)
 conf/bmt-endurecimiento.conf  -> /etc/nginx/conf.d/      (server_tokens off)
 conf/bmt-cabeceras.conf       -> /etc/nginx/snippets/    (cabeceras de seguridad)
+conf/bmt-logformat.conf       -> /etc/nginx/conf.d/      (formato del access.log para Logstash)
 conf/bmt-proxy.ext            extensiones del certificado
 sites/bmt-default             -> sites-available + enlace (80 por defecto -> 444)
 sites/bmt-proxy               -> sites-available + enlace (80 -> 301, 443 con /kibana)
@@ -53,7 +54,7 @@ En **g4-lk**, como `g4` (sin sudo):
 ```bash
 cd ~/bmt-infra/nginx && sed -i 's/\r$//' install_nginx.sh conf/* sites/* systemd/* && bash -n install_nginx.sh
 bash install_nginx.sh             # instala / actualiza y comprueba
-bash install_nginx.sh --verify    # solo las 12 comprobaciones
+bash install_nginx.sh --verify    # solo las 14 comprobaciones
 ```
 
 Relanzarlo sin cambios no reinicia nada (`sin cambios: nginx intacto`). Si el certificado caduca en menos de

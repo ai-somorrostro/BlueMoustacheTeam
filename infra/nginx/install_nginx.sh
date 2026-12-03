@@ -67,6 +67,7 @@ instalar() {
 
   info "== 3. Configuración =="
   copiar "$DIR/conf/bmt-endurecimiento.conf" /etc/nginx/conf.d/bmt-endurecimiento.conf 644
+  copiar "$DIR/conf/bmt-logformat.conf"      /etc/nginx/conf.d/bmt-logformat.conf      644
   copiar "$DIR/conf/bmt-cabeceras.conf"      /etc/nginx/snippets/bmt-cabeceras.conf    644
   copiar "$DIR/sites/bmt-default"            /etc/nginx/sites-available/bmt-default    644
   copiar "$DIR/sites/bmt-proxy"              /etc/nginx/sites-available/bmt-proxy      644
@@ -92,7 +93,8 @@ instalar() {
       info "logstash ya está en el grupo adm"
     else
       sudo usermod -aG adm logstash
-      info "logstash añadido al grupo adm (reinicia Logstash para que lo note)"
+      info "logstash añadido al grupo adm"
+      if systemctl is-active --quiet logstash; then sudo systemctl restart logstash; info "logstash reiniciado para que lo note"; fi
     fi
   else
     info "Logstash aún no está instalado: relanza este script después de instalarlo"
@@ -130,6 +132,11 @@ verificar() {
   comprobar "TLS 1.3 aceptado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_3 2>/dev/null | grep -q 'TLSv1.3'"
   comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
   comprobar "Kibana (5601) solo escucha en 127.0.0.1" bash -c "ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -q . && ! ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
+  comprobar "access.log en el formato de Logstash (log_format vigilante)" bash -c \
+    "curl -s -o /dev/null --cacert '$CA_CRT' https://$IP/otra; sleep 1; sudo tail -n 1 /var/log/nginx/access.log | grep -qE '^[0-9.]+ [^ ]+ \\[[^]]+\\] \"GET /otra HTTP/[0-9.]+\" 404 [0-9]+ [0-9.]+$'"
+  if id logstash >/dev/null 2>&1; then
+    comprobar "logstash puede leer el access.log" sudo -u logstash test -r /var/log/nginx/access.log
+  fi
   comprobar "clave del proxy root:root 600" test "$(sudo stat -c '%U:%G %a' "$TLS/bmt-proxy.key")" = "root:root 600"
   comprobar "certificado válido más de 30 días" openssl x509 -in "$CERTS/bmt-proxy.crt" -noout -checkend 2592000
   echo
