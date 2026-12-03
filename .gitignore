@@ -50,3 +50,8 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Almacenes de claves y contraseñas (Kafka, Java): nunca en Git
+*.p12
+*.jks
+*.pass

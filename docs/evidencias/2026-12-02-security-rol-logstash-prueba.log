@@ -1,0 +1,6 @@
+1. añadir un log sin _id                     esperado 201 -> 201
+2. sobrescribir un log con _id                esperado 403 -> 403
+3. leer logs                                  esperado 403 -> 403
+4. escribir en vigilante-fragmentos           esperado 403 -> 403
+5. borrar el índice de logs                  esperado 403 -> 403
+6. limpieza con elastic                       esperado 200 -> 200

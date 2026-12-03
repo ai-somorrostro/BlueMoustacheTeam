@@ -1,0 +1,51 @@
+# infra/postgres · base de datos en g4-gpu
+
+PostgreSQL 16 (paquete de Ubuntu) **solo dentro de la GPU** (`127.0.0.1:5432`): todo lo que lo usa (ingesta,
+Prefect y la API del asistente) corre en la misma máquina, así que no se abre a la red.
+
+## Un armario con dos bases y tres llaves
+
+| Base | Para qué | Usuario | Puede |
+|---|---|---|---|
+| `vigilante` | inventario de la empresa ficticia, activos, historial | `bmt_ingesta` (Sendoa) | es el dueño: crea tablas y escribe |
+| | | `bmt_api` (agente y API) | **solo leer** (también las tablas que se creen en el futuro) |
+| `prefect` | estado del Prefect server | `bmt_prefect` | es el dueño de su base; no entra en `vigilante` |
+
+- `REVOKE CONNECT ... FROM PUBLIC`: a cada base solo entra quien tiene permiso expreso.
+- `ALTER DEFAULT PRIVILEGES`: cada tabla nueva de `bmt_ingesta` es legible (solo legible) por `bmt_api`, sin dar permisos tabla a tabla.
+- El administrador (`postgres`) solo se usa desde la GPU con `sudo -u postgres`: no tiene contraseña ni entra por red.
+- Por TCP, PostgreSQL pide contraseña cifrada con SCRAM-SHA-256 (configuración de serie de Ubuntu).
+- `Restart=on-failure` con un drop-in de systemd.
+
+El esquema (tablas, índices) lo diseña Sendoa. Este script solo deja las bases vacías con sus permisos.
+
+## Secretos (nunca en Git)
+
+En g4-gpu, `~/bmt-secrets/postgres/<usuario>.pass` (600) y las credenciales listas para usar, con los nombres
+estándar de PostgreSQL (`psql` y Python los leen solos):
+
+| Fichero | Para |
+|---|---|
+| `postgres-ingesta.env` | ingesta de Sendoa (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`) |
+| `postgres-api.env` | API del asistente (solo lectura) |
+| `postgres-prefect.env` | Prefect server (`PREFECT_API_DATABASE_CONNECTION_URL`) |
+
+Si existe el usuario `sendoa` en la GPU, se le copian `postgres-ingesta.env`, `kafka-ingesta.env` y la CA en
+`/home/sendoa/bmt-secrets/` (carpeta 700).
+
+## Uso
+
+Desde **PowerShell en el portátil**: `scp -r infra/postgres infra/prefect g4-gpu:~/bmt-infra/`
+
+En **g4-gpu**, como `g4` (sin sudo):
+
+```bash
+cd ~/bmt-infra/postgres && sed -i 's/\r$//' install_postgres.sh sql/* systemd/* && bash -n install_postgres.sh
+bash install_postgres.sh             # instala / actualiza y comprueba
+bash install_postgres.sh --verify    # solo las 14 comprobaciones
+```
+
+Incluye 8 pruebas reales de permisos (crear y escribir, leer, no escribir, no crear, no entrar en otra base,
+contraseña incorrecta). Usar a mano: `set -a; . ~/bmt-secrets/postgres-api.env; set +a; psql -c 'SELECT 1'`.
+
+Autor: Íñigo Guzmán.

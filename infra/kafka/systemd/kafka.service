@@ -1,0 +1,24 @@
+[Unit]
+Description=Apache Kafka 4.3.2 (KRaft) · Blue Mustache Team
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kafka
+Group=kafka
+Environment="KAFKA_HEAP_OPTS=-Xms512m -Xmx512m"
+Environment="LOG_DIR=/var/log/kafka"
+ExecStart=/opt/kafka/bin/kafka-server-start.sh /etc/kafka/server.properties
+Restart=on-failure
+RestartSec=10s
+LimitNOFILE=100000
+
+# Endurecimiento: no puede ganar privilegios ni escribir fuera de sus carpetas
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/kafka /var/log/kafka
+
+[Install]
+WantedBy=multi-user.target

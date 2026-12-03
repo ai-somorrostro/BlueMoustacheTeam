@@ -106,7 +106,7 @@ http() {
   fi
 }
 es()  { http "$ES_URL" "$@"; }
-kbn() { http "$KIBANA_URL" "$@"; }
+kbn() { http "$KIBANA_URL${KIBANA_BASEPATH:-}" "$@"; }
 resp() { cat "$RESP" 2>/dev/null || true; }
 
 pick_host() {
@@ -262,6 +262,7 @@ run_setup() {
     echo "  ssl.certificate_authorities: [\"$CA_CERT\"]"
     echo "setup.kibana:"
     echo "  host: \"$KIBANA_URL\""
+    echo "  path: \"${KIBANA_BASEPATH:-}\""
     echo "  username: \"elastic\""
     echo "  password: $(quote "$ES_PASS")"
     echo "  ssl.certificate_authorities: [\"$CA_CERT\"]"

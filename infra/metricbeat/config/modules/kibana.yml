@@ -3,6 +3,7 @@
   metricsets: ["status"]
   period: 30s
   hosts: ["https://localhost:5601"]
+  basepath: "/kibana"
   xpack.enabled: false
   api_key: "${ES_API_KEY}"
   ssl.certificate_authorities: ["/etc/metricbeat/certs/ca.crt"]
