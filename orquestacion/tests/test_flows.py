@@ -133,3 +133,17 @@ def test_tarea_publicar_kafka_falla_si_quedan_pendientes(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="sin confirmar"):
         flows.tarea_publicar_kafka.fn(["cves"])
+
+
+def test_tarea_scrapear_incibe_usa_timeout_largo_en_completa(monkeypatch):
+    timeouts = []
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda _mod, _args=None, timeout_s=None: timeouts.append(timeout_s) or "ok",
+    )
+
+    flows.tarea_scrapear_incibe.fn("incibe_avisos", completa=False)
+    flows.tarea_scrapear_incibe.fn("incibe_avisos", completa=True)
+    assert timeouts == [1800, 10800]

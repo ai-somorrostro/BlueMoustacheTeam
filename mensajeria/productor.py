@@ -113,6 +113,7 @@ def publicar_cves(
     enviados = 0
     dlq = 0
     offset = 0
+    ultimo_hito = 0
     lf = pl.scan_parquet(ruta)
 
     while True:
@@ -149,11 +150,20 @@ def publicar_cves(
             enviados += 1
 
         productor.poll(0)
+        hito_actual = enviados // 50000
+        if hito_actual > ultimo_hito:
+            ultimo_hito = hito_actual
+            log.info(
+                "Progreso CVEs: enviados=%d confirmados=%d errores=%d",
+                enviados,
+                contador.confirmados,
+                contador.errores_entrega,
+            )
         offset += lote.height
         if lote.height < pendiente:
             break
 
-    pendientes = int(productor.flush(30) or 0)
+    pendientes = int(productor.flush(60) or 0)
     return {
         "enviados": enviados,
         "confirmados": contador.confirmados,

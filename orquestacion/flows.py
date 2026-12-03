@@ -82,8 +82,9 @@ def tarea_scrapear_incibe(
         args.append("--refrescar")
     if forzar:
         args.append("--forzar")
-    log.info("Lanzando scraper %s con args=%s", fuente, args)
-    return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=1800)
+    timeout_s = 10800 if completa else 1800
+    log.info("Lanzando scraper %s con args=%s (timeout=%ss)", fuente, args, timeout_s)
+    return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=timeout_s)
 
 
 @task(
@@ -317,8 +318,15 @@ def main():
         ],
         required=True,
     )
-    ap.add_argument("--max-paginas", type=int, default=2)
+    ap.add_argument(
+        "--max-paginas",
+        type=int,
+        default=None,
+        help="Máximo de páginas en scrapers (por defecto 2, salvo --completa)",
+    )
     ap.add_argument("--dias", type=int, default=2)
+    ap.add_argument("--completa", action="store_true", help="Carga completa en incibe-avisos")
+    ap.add_argument("--refrescar", action="store_true", help="Re-descarga URLs ya guardadas en incibe-avisos")
     ap.add_argument("--fallos-simulados", type=int, default=2)
     ap.add_argument("--sin-kafka", action="store_true")
     ap.add_argument("--limite-kafka", type=int, default=None)
@@ -332,17 +340,20 @@ def main():
     if args.api_url:
         os.environ["PREFECT_API_URL"] = args.api_url
 
+    max_paginas = args.max_paginas if args.max_paginas is not None else (None if args.completa else 2)
     publicar = not args.sin_kafka
     if args.flow == "incibe-avisos":
         salida = flow_incibe_avisos(
-            max_paginas=args.max_paginas,
+            max_paginas=max_paginas,
+            completa=args.completa,
+            refrescar=args.refrescar,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
         )
     elif args.flow == "incibe-vulnerabilidades":
         salida = flow_incibe_vulnerabilidades(
             dias=args.dias,
-            max_paginas=args.max_paginas,
+            max_paginas=max_paginas,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
         )
@@ -353,7 +364,7 @@ def main():
         )
     elif args.flow == "completo":
         salida = flow_pipeline_completo(
-            max_paginas_avisos=args.max_paginas,
+            max_paginas_avisos=max_paginas,
             dias_vulns=args.dias,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
