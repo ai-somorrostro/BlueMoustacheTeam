@@ -1,0 +1,40 @@
+09:19:04 [INFO]  install_prefect.sh modo=instalar prefect=3.9.6
+09:19:04 [INFO]  == 1. Usuario y carpetas ==
+09:19:04 [INFO]  == 2. Prefect 3.9.6 en un venv de root (el servicio no puede modificarlo) ==
+09:19:05 [INFO]  prefect 3.9.6 ya instalado
+09:19:05 [INFO]  == 3. Configuración (solo 127.0.0.1, sin telemetría) ==
+09:19:05 [INFO]  == 4. Servicio ==
+09:19:05 [INFO]  sin cambios: prefect-server intacto
+09:19:05 [INFO]  == Comprobaciones ==
+  [OK]    prefect-server activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    corre como el usuario prefect
+  [OK]    versión 3.9.6
+  [OK]    venv propiedad de root (prefect no puede modificarlo)
+  [OK]    4200 solo dentro de la GPU (127.0.0.1)
+  [OK]    la API responde (/api/health = true)
+  [OK]    guarda su estado en PostgreSQL (tablas en la base prefect)
+  [OK]    telemetría desactivada
+  [OK]    configuración root:prefect 640
+
+09:19:06 [INFO]  Resultado: 10 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-prefect-instalar.log
+09:19:06 [INFO]  install_prefect.sh modo=instalar prefect=3.9.6
+09:19:06 [INFO]  == 1. Usuario y carpetas ==
+09:19:06 [INFO]  == 2. Prefect 3.9.6 en un venv de root (el servicio no puede modificarlo) ==
+09:19:07 [INFO]  prefect 3.9.6 ya instalado
+09:19:07 [INFO]  == 3. Configuración (solo 127.0.0.1, sin telemetría) ==
+09:19:07 [INFO]  == 4. Servicio ==
+09:19:07 [INFO]  sin cambios: prefect-server intacto
+09:19:07 [INFO]  == Comprobaciones ==
+  [OK]    prefect-server activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    corre como el usuario prefect
+  [OK]    versión 3.9.6
+  [OK]    venv propiedad de root (prefect no puede modificarlo)
+  [OK]    4200 solo dentro de la GPU (127.0.0.1)
+  [OK]    la API responde (/api/health = true)
+  [OK]    guarda su estado en PostgreSQL (tablas en la base prefect)
+  [OK]    telemetría desactivada
+  [OK]    configuración root:prefect 640
+
+09:19:08 [INFO]  Resultado: 10 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-prefect-instalar.log

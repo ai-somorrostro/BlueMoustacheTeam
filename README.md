@@ -116,7 +116,7 @@ Para priorizar usamos cuatro señales:
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
-| Prefect y PostgreSQL | Pendiente (jueves 3) |
+| PostgreSQL 16 (bases vigilante y prefect, usuario de solo lectura para la API) y Prefect server 3.9.6, solo en la GPU | Hecho — [infra/postgres](infra/postgres/README.md), [infra/prefect](infra/prefect/README.md) |
 | Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
@@ -139,6 +139,8 @@ infra/
   kibana/           instalación con TLS
   nginx/            proxy inverso HTTPS (única entrada)
   kafka/            cola de mensajes entre la ingesta y Logstash
+  postgres/         base de datos en la GPU (inventario, historial, estado de Prefect)
+  prefect/          servidor de Prefect (orquestación de los flows)
   security/         roles, usuarios y API keys
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
   firewall/         nftables en los nodos de Elasticsearch
