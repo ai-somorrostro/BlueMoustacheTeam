@@ -16,6 +16,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+os.environ.setdefault("DO_NOT_TRACK", "1")
+os.environ.setdefault("PREFECT_SERVER_ANALYTICS_ENABLED", "false")
+
 from prefect import flow, get_run_logger, task
 from prefect.tasks import exponential_backoff
 

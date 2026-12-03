@@ -140,6 +140,8 @@ def test_config_sasl_ssl_y_secreto_desde_fichero(monkeypatch, tmp_path):
     assert conf_p["enable.idempotence"] is True
     assert conf_c["enable.auto.commit"] is False
     assert conf_c["group.id"] == "bmt-ingesta-consumidor"
+    assert "secreto-local" not in repr(cfg)
+    assert "password=" not in repr(cfg)
 
 
 def test_config_falla_si_falta_password_en_sasl(monkeypatch, tmp_path):
