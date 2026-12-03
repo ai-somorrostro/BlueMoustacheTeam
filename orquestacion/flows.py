@@ -29,16 +29,22 @@ from mensajeria.productor import (
 from procesamiento.pipeline import ejecutar_pipeline
 
 
-def _ejecutar_modulo(modulo, argumentos=None):
-    """Ejecuta un módulo Python del repo y falla con RuntimeError si devuelve error."""
+def _ejecutar_modulo(modulo, argumentos=None, timeout_s=3600):
+    """Ejecuta un módulo Python del repo con timeout y falla con RuntimeError si hay error."""
     cmd = [sys.executable, "-m", modulo, *(argumentos or [])]
-    res = subprocess.run(
-        cmd,
-        cwd=str(RAIZ),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        res = subprocess.run(
+            cmd,
+            cwd=str(RAIZ),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout_s,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"Timeout ({timeout_s}s) ejecutando `{' '.join(cmd)}`"
+        ) from exc
     if res.returncode != 0:
         detalle = (res.stderr or res.stdout or "").strip()
         raise RuntimeError(
@@ -74,7 +80,7 @@ def tarea_scrapear_incibe(
     if forzar:
         args.append("--forzar")
     log.info("Lanzando scraper %s con args=%s", fuente, args)
-    return _ejecutar_modulo("ingesta.ejecutar", args)
+    return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=1800)
 
 
 @task(
@@ -93,7 +99,7 @@ def tarea_descargar_cve(fuentes=None, desde_anio=None, hasta_anio=None, forzar=F
     if forzar:
         args.append("--forzar")
     log.info("Descargando CVE masiva con args=%s", args)
-    return _ejecutar_modulo("ingesta.cve.descargar", args)
+    return _ejecutar_modulo("ingesta.cve.descargar", args, timeout_s=3600)
 
 
 @task(
@@ -106,7 +112,7 @@ def tarea_normalizar_cve(fuentes=None):
     log = get_run_logger()
     args = ["--todo"] if not fuentes else [f"--{f}" for f in fuentes]
     log.info("Normalizando CVE masiva con args=%s", args)
-    return _ejecutar_modulo("ingesta.cve.normalizar", args)
+    return _ejecutar_modulo("ingesta.cve.normalizar", args, timeout_s=3600)
 
 
 @task(
@@ -161,9 +167,14 @@ def tarea_publicar_kafka(fuentes, limite=None):
     if "logs" in fuentes or "todo" in fuentes:
         resumen["logs"] = publicar_logs(productor, cfg, limite=limite)
 
-    hay_errores = any(v.get("errores", 0) > 0 for v in resumen.values())
+    hay_errores = any(
+        v.get("errores", 0) > 0
+        or v.get("pendientes", 0) > 0
+        or v.get("confirmados", 0) < v.get("enviados", 0) + v.get("dlq", 0)
+        for v in resumen.values()
+    )
     if hay_errores:
-        raise RuntimeError(f"Errores publicando a Kafka: {resumen}")
+        raise RuntimeError(f"Errores o entregas sin confirmar en Kafka: {resumen}")
     log.info("Publicación Kafka completada: %s", resumen)
     return resumen
 

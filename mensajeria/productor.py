@@ -153,12 +153,13 @@ def publicar_cves(
         if lote.height < pendiente:
             break
 
-    productor.flush(30)
+    pendientes = int(productor.flush(30) or 0)
     return {
         "enviados": enviados,
         "confirmados": contador.confirmados,
         "dlq": dlq,
         "errores": contador.errores_entrega,
+        "pendientes": pendientes,
     }
 
 
@@ -243,13 +244,37 @@ def publicar_jsonl(
             if enviados % 500 == 0:
                 productor.poll(0)
 
-    productor.flush(30)
+    pendientes = int(productor.flush(30) or 0)
     return {
         "enviados": enviados,
         "confirmados": contador.confirmados,
         "dlq": dlq,
         "errores": contador.errores_entrega,
+        "pendientes": pendientes,
     }
+
+
+def _confirmar_bloque_logs(
+    productor,
+    bloque_offsets,
+    offsets_confirmados,
+    estado_path,
+    desde_inicio,
+):
+    """Hace flush del bloque actual y persiste solo los offsets confirmados sin fallo."""
+    if not bloque_offsets:
+        return 0
+    pendientes = int(productor.flush(30) or 0)
+    hubo_cambio = False
+    for item in bloque_offsets:
+        if item["estado"] != "ok":
+            break
+        offsets_confirmados[item["fichero"]] = item["offset"]
+        hubo_cambio = True
+    bloque_offsets.clear()
+    if hubo_cambio and not desde_inicio:
+        _guardar_offsets_logs(estado_path, offsets_confirmados)
+    return pendientes
 
 
 def _cargar_offsets_logs(ruta_estado):
@@ -278,21 +303,23 @@ def publicar_logs(
     ruta_estado=None,
     desde_inicio=False,
     limite=None,
+    tamano_lote=100,
 ):
-    """Publica líneas nuevas de logs en `vigilante.scraping.log` en formato JSON."""
+    """Publica líneas nuevas de logs en `vigilante.scraping.log` con guardado incremental."""
     rutas = [Path(r) for r in (rutas_log or RUTAS_LOG_DEFECTO)]
     estado_path = Path(ruta_estado or (RAIZ / "data" / "state" / "kafka_logs_offsets.json"))
 
-    offsets = {} if desde_inicio else _cargar_offsets_logs(estado_path)
-    nuevos_offsets = dict(offsets)
+    offsets_confirmados = {} if desde_inicio else _cargar_offsets_logs(estado_path)
     contador = _ContadorEntregas()
     enviados = 0
+    pendientes_total = 0
+    bloque_offsets = []
 
     for ruta in rutas:
         if not ruta.is_file():
             continue
         tamano = ruta.stat().st_size
-        offset_inicial = 0 if desde_inicio else offsets.get(ruta.name, 0)
+        offset_inicial = 0 if desde_inicio else offsets_confirmados.get(ruta.name, 0)
         if offset_inicial > tamano:
             offset_inicial = 0
 
@@ -304,30 +331,50 @@ def publicar_logs(
                 linea_bytes = f.readline()
                 if not linea_bytes:
                     break
+                pos_fin = f.tell()
                 linea = linea_bytes.decode("utf-8", errors="replace").rstrip("\r\n")
                 if not linea.strip():
-                    nuevos_offsets[ruta.name] = f.tell()
                     continue
 
-                valor = serializar_json({"log_origen": ruta.name, "mensaje": linea})
+                registro = {"fichero": ruta.name, "offset": pos_fin, "estado": "pendiente"}
 
+                def _al_entregar(err, msg, reg=registro):
+                    contador.callback(err, msg)
+                    reg["estado"] = "ok" if err is None else "error"
+
+                valor = serializar_json({"log_origen": ruta.name, "mensaje": linea})
                 _enviar_con_reintento(
                     productor,
                     cfg.topic_scraping_log,
                     valor,
                     clave_bytes=ruta.name.encode("utf-8"),
-                    on_delivery=contador.callback,
+                    on_delivery=_al_entregar,
                 )
+                bloque_offsets.append(registro)
                 enviados += 1
-                nuevos_offsets[ruta.name] = f.tell()
 
-    productor.flush(30)
-    if contador.errores_entrega == 0 and not desde_inicio:
-        _guardar_offsets_logs(estado_path, nuevos_offsets)
+                if len(bloque_offsets) >= tamano_lote:
+                    pendientes_total += _confirmar_bloque_logs(
+                        productor,
+                        bloque_offsets,
+                        offsets_confirmados,
+                        estado_path,
+                        desde_inicio,
+                    )
+
+        pendientes_total += _confirmar_bloque_logs(
+            productor,
+            bloque_offsets,
+            offsets_confirmados,
+            estado_path,
+            desde_inicio,
+        )
+
     return {
         "enviados": enviados,
         "confirmados": contador.confirmados,
         "errores": contador.errores_entrega,
+        "pendientes": pendientes_total,
     }
 
 
@@ -380,7 +427,12 @@ def main():
         )
 
     print(json.dumps(resumen, ensure_ascii=False, indent=2))
-    hay_errores = any(v.get("errores", 0) > 0 for v in resumen.values())
+    hay_errores = any(
+        v.get("errores", 0) > 0
+        or v.get("pendientes", 0) > 0
+        or v.get("confirmados", 0) < v.get("enviados", 0) + v.get("dlq", 0)
+        for v in resumen.values()
+    )
     if hay_errores:
         raise SystemExit(1)
 

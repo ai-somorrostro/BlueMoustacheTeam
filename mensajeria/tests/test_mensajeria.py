@@ -171,7 +171,13 @@ def test_publicar_cves_y_jsonl_con_keys_y_dlq(monkeypatch, tmp_path):
     }).write_parquet(ruta_parquet)
 
     res_cve = publicar_cves(prod, cfg, ruta_parquet=ruta_parquet, tamano_lote=1)
-    assert res_cve == {"enviados": 1, "confirmados": 2, "dlq": 1, "errores": 0}
+    assert res_cve == {
+        "enviados": 1,
+        "confirmados": 2,
+        "dlq": 1,
+        "errores": 0,
+        "pendientes": 0,
+    }
     msg_cve = [m for m in prod.mensajes if m["topic"] == "vigilante.cves"]
     assert len(msg_cve) == 1
     assert msg_cve[0]["key"] == b"CVE-2026-0001"
@@ -314,3 +320,75 @@ def test_reprocesar_dlq_reenvia_valido(monkeypatch, tmp_path):
     assert res == {"leidos": 2, "reencolados": 1, "descartados": 1}
     assert prod.mensajes[0]["topic"] == "vigilante.cves"
     assert prod.mensajes[0]["key"] == b"CVE-2026-0010"
+
+
+def test_publicar_logs_guarda_offsets_solo_hasta_ultimo_confirmado(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    log_path = tmp_path / "scraping.log"
+    lineas = [
+        "2026-12-01T10:00:01+00:00 INFO evento=uno\n",
+        "2026-12-01T10:00:02+00:00 INFO evento=dos\n",
+        "2026-12-01T10:00:03+00:00 INFO evento=tres\n",
+    ]
+    log_path.write_text("".join(lineas), encoding="utf-8")
+    estado = tmp_path / "offsets.json"
+
+    class ProductorFallaEnTercero:
+        def __init__(self):
+            self.intentos = 0
+
+        def produce(self, topic, value, key=None, on_delivery=None):
+            self.intentos += 1
+            if on_delivery is not None:
+                err = "broker error" if self.intentos == 3 else None
+                on_delivery(err, {"topic": topic, "value": value, "key": key})
+
+        def poll(self, _timeout=0):
+            return 0
+
+        def flush(self, _timeout=None):
+            return 0
+
+    res = publicar_logs(
+        ProductorFallaEnTercero(),
+        cfg,
+        rutas_log=[log_path],
+        ruta_estado=estado,
+        tamano_lote=2,
+    )
+    assert res["enviados"] == 3
+    assert res["confirmados"] == 2
+    assert res["errores"] == 1
+    offsets = json.loads(estado.read_text(encoding="utf-8"))
+    # Las 2 primeras líneas (primer bloque confirmado) quedan persistidas; la 3ª fallida no.
+    assert offsets["scraping.log"] == len((lineas[0] + lineas[1]).encode("utf-8"))
+
+
+def test_consumidor_no_hace_commit_si_falla_entrega_dlq(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+
+    class ProductorDLQFalla:
+        def produce(self, topic, value, key=None, on_delivery=None):
+            if on_delivery is not None:
+                on_delivery("dlq delivery failed", None)
+
+        def poll(self, _timeout=0):
+            return 0
+
+        def flush(self, _timeout=None):
+            return 0
+
+    cons = ConsumidorFalso([
+        MensajeFalso("vigilante.cves", b"{json_roto", key=b"k1", offset=0),
+    ])
+    with pytest.raises(RuntimeError, match="DLQ"):
+        consumir_mensajes(
+            cons,
+            ProductorDLQFalla(),
+            cfg,
+            tamano_lote=5,
+            max_vueltas_vacias=1,
+            ruta_rechazados=tmp_path / "rechazados.jsonl",
+        )
+    assert cons.commits == 0
+    assert cons.cerrado is True

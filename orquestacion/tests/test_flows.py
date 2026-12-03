@@ -1,6 +1,8 @@
 """Pruebas unitarias de los flows de Prefect y recuperación tras fallo."""
+import logging
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 
@@ -26,7 +28,7 @@ def test_flow_incibe_avisos_encadena_tareas(monkeypatch):
     monkeypatch.setattr(
         flows,
         "_ejecutar_modulo",
-        lambda modulo, args=None: llamadas.append((modulo, list(args or []))) or "ok",
+        lambda modulo, args=None, timeout_s=None: llamadas.append((modulo, list(args or []))) or "ok",
     )
     monkeypatch.setattr(
         flows,
@@ -79,7 +81,7 @@ def test_flow_cve_masiva_sin_kafka(monkeypatch):
     monkeypatch.setattr(
         flows,
         "_ejecutar_modulo",
-        lambda modulo, args=None: llamadas.append((modulo, list(args or []))) or "ok",
+        lambda modulo, args=None, timeout_s=None: llamadas.append((modulo, list(args or []))) or "ok",
     )
     monkeypatch.setattr(
         flows,
@@ -99,3 +101,35 @@ def test_flow_cve_masiva_sin_kafka(monkeypatch):
 def test_demo_fallo_recuperacion_reintenta_y_recupera():
     res = flows.flow_demo_fallo_recuperacion(fallos_simulados=2)
     assert res == {"intentos_totales": 3, "estado": "recuperado"}
+
+
+def test_ejecutar_modulo_lanza_runtime_error_en_timeout(monkeypatch):
+    def _timeout(*_args, **_kwargs):
+        raise subprocess.TimeoutExpired(cmd=["python", "-m", "ingesta.ejecutar"], timeout=5)
+
+    monkeypatch.setattr(flows.subprocess, "run", _timeout)
+    with pytest.raises(RuntimeError, match="Timeout"):
+        flows._ejecutar_modulo("ingesta.ejecutar", ["incibe_avisos"], timeout_s=5)
+
+
+def test_tarea_publicar_kafka_falla_si_quedan_pendientes(monkeypatch):
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows.ConfigKafka,
+        "desde_entorno",
+        classmethod(lambda cls: SimpleNamespace(topic_cves="vigilante.cves")),
+    )
+    monkeypatch.setattr(flows, "crear_productor", lambda _cfg: object())
+    monkeypatch.setattr(
+        flows,
+        "publicar_cves",
+        lambda *_args, **_kwargs: {
+            "enviados": 10,
+            "confirmados": 8,
+            "dlq": 0,
+            "errores": 0,
+            "pendientes": 2,
+        },
+    )
+    with pytest.raises(RuntimeError, match="sin confirmar"):
+        flows.tarea_publicar_kafka.fn(["cves"])

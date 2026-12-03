@@ -8,7 +8,7 @@ from pathlib import Path
 import polars as pl
 
 from mensajeria.config import ConfigKafka, RAIZ, conf_librdkafka_consumidor
-from mensajeria.productor import crear_productor, serializar_json
+from mensajeria.productor import _ContadorEntregas, crear_productor, serializar_json
 from procesamiento.calidad import validar_avisos, validar_cves
 
 log = logging.getLogger("mensajeria.consumidor")
@@ -32,6 +32,7 @@ def _registrar_dlq(
     motivo,
     error,
     ruta_rechazados=None,
+    on_delivery=None,
 ):
     """Envía un mensaje inválido/corrupto a `vigilante.dlq` y lo audita en JSONL."""
     sobre = {
@@ -48,6 +49,7 @@ def _registrar_dlq(
         topic=cfg.topic_dlq,
         value=serializar_json(sobre),
         key=clave.encode("utf-8") if isinstance(clave, str) else clave,
+        on_delivery=on_delivery,
     )
     if ruta_rechazados is not None:
         ruta = Path(ruta_rechazados)
@@ -181,14 +183,28 @@ def _procesar_lote(
     por_topic = {}
     rechazados = 0
     validos_total = 0
+    contador_dlq = _ContadorEntregas()
+
+    def _enviar_a_dlq(topic_orig, partition, offset, clave, payload, motivo, err):
+        _registrar_dlq(
+            productor_dlq,
+            cfg,
+            topic_orig,
+            partition,
+            offset,
+            clave,
+            payload,
+            motivo,
+            err,
+            ruta_rechazados=ruta_rechazados,
+            on_delivery=contador_dlq.callback,
+        )
 
     for msg in lote_crudo:
         meta = _extraer_meta_mensaje(msg)
         raw = meta["raw"]
         if raw is None:
-            _registrar_dlq(
-                productor_dlq,
-                cfg,
+            _enviar_a_dlq(
                 meta["topic"],
                 meta["partition"],
                 meta["offset"],
@@ -196,7 +212,6 @@ def _procesar_lote(
                 "",
                 "payload_vacio",
                 "Mensaje sin cuerpo",
-                ruta_rechazados=ruta_rechazados,
             )
             rechazados += 1
             continue
@@ -205,9 +220,7 @@ def _procesar_lote(
             try:
                 texto = raw.decode("utf-8")
             except UnicodeDecodeError as exc:
-                _registrar_dlq(
-                    productor_dlq,
-                    cfg,
+                _enviar_a_dlq(
                     meta["topic"],
                     meta["partition"],
                     meta["offset"],
@@ -215,7 +228,6 @@ def _procesar_lote(
                     raw.decode("utf-8", errors="replace"),
                     "utf8_invalido",
                     exc,
-                    ruta_rechazados=ruta_rechazados,
                 )
                 rechazados += 1
                 continue
@@ -226,9 +238,7 @@ def _procesar_lote(
         try:
             obj = json.loads(texto)
         except json.JSONDecodeError as exc:
-            _registrar_dlq(
-                productor_dlq,
-                cfg,
+            _enviar_a_dlq(
                 meta["topic"],
                 meta["partition"],
                 meta["offset"],
@@ -236,15 +246,12 @@ def _procesar_lote(
                 texto,
                 "json_invalido",
                 exc,
-                ruta_rechazados=ruta_rechazados,
             )
             rechazados += 1
             continue
 
         if not isinstance(obj, dict):
-            _registrar_dlq(
-                productor_dlq,
-                cfg,
+            _enviar_a_dlq(
                 meta["topic"],
                 meta["partition"],
                 meta["offset"],
@@ -252,7 +259,6 @@ def _procesar_lote(
                 texto,
                 "payload_no_objeto",
                 "El mensaje JSON no es un objeto",
-                ruta_rechazados=ruta_rechazados,
             )
             rechazados += 1
             continue
@@ -262,9 +268,7 @@ def _procesar_lote(
     for topic, items in por_topic.items():
         df_val, lista_rech = _validar_registros_topic(topic, cfg, items, hoy=hoy)
         for meta, motivo, err in lista_rech:
-            _registrar_dlq(
-                productor_dlq,
-                cfg,
+            _enviar_a_dlq(
                 meta["topic"],
                 meta["partition"],
                 meta["offset"],
@@ -272,7 +276,6 @@ def _procesar_lote(
                 meta["texto"],
                 motivo,
                 err,
-                ruta_rechazados=ruta_rechazados,
             )
             rechazados += 1
 
@@ -281,7 +284,18 @@ def _procesar_lote(
                 manejador(topic, df_val)
             validos_total += df_val.height
 
-    productor_dlq.flush(15)
+    if rechazados > 0:
+        pendientes = int(productor_dlq.flush(15) or 0)
+        if (
+            pendientes > 0
+            or contador_dlq.errores_entrega > 0
+            or contador_dlq.confirmados < rechazados
+        ):
+            raise RuntimeError(
+                "No se confirmó la entrega completa a DLQ antes de commit "
+                f"(confirmados={contador_dlq.confirmados}, esperados={rechazados}, "
+                f"pendientes={pendientes}, errores={contador_dlq.errores_entrega})."
+            )
     return validos_total, rechazados
 
 
@@ -412,17 +426,25 @@ def reprocesar_dlq(
                     descartados += 1
                 else:
                     clave = sobre.get("key")
+                    contador = _ContadorEntregas()
                     productor.produce(
                         topic=topic_orig,
                         value=serializar_json(obj),
                         key=clave.encode("utf-8") if isinstance(clave, str) else clave,
+                        on_delivery=contador.callback,
                     )
+                    pendientes = int(productor.flush(15) or 0)
+                    if pendientes > 0 or contador.errores_entrega > 0 or contador.confirmados < 1:
+                        raise RuntimeError(
+                            f"No se confirmó el reencolado desde DLQ hacia {topic_orig}."
+                        )
                     reencolados += 1
+            except RuntimeError:
+                raise
             except Exception:
                 descartados += 1
 
             consumidor.commit(asynchronous=False)
-        productor.flush(15)
     finally:
         consumidor.close()
 
