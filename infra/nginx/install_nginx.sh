@@ -131,6 +131,14 @@ verificar() {
   comprobar "TLS 1.1 rechazado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' 2>/dev/null | grep -q 'Cipher is (NONE)'"
   comprobar "TLS 1.3 aceptado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_3 2>/dev/null | grep -q 'TLSv1.3'"
   comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
+  comprobar "/api sin barra -> 301 a /api/" test "$(codigo "https://$IP/api")" = 301
+  comprobar "/api/ pasa al túnel de la GPU (no es el 404 de Nginx)" test "$(codigo "https://$IP/api/")" != 404
+  # Estado de la API (informativo, no cuenta como fallo: la API real llega el Ma 8). Revisión de Diego.
+  local api; api="$(codigo "https://$IP/api/salud")"
+  if ! ss -ltnH 'sport = :8080' | grep -q .; then echo "  [INFO]  /api/salud -> $api: túnel CAÍDO (nada escucha en 127.0.0.1:8080 de g4-lk)"
+  elif [[ "$api" == 200 ]]; then echo "  [INFO]  /api/salud -> 200: túnel y API funcionando"
+  else echo "  [INFO]  /api/salud -> $api: el túnel está arriba pero la API de la GPU no responde"; fi
+  comprobar "8080 (túnel) no está abierto a la red, solo en 127.0.0.1" bash -c "! ss -ltnH 'sport = :8080' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "Kibana (5601) solo escucha en 127.0.0.1" bash -c "ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -q . && ! ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "access.log en el formato de Logstash (log_format vigilante)" bash -c \
     "curl -s -o /dev/null --cacert '$CA_CRT' https://$IP/otra; sleep 1; sudo tail -n 1 /var/log/nginx/access.log | grep -qE '^[0-9.]+ [^ ]+ \\[[^]]+\\] \"GET /otra HTTP/[0-9.]+\" 404 [0-9]+ [0-9.]+$'"
