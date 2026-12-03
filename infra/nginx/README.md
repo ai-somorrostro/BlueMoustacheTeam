@@ -20,7 +20,8 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
 - **Nginx → Kibana también cifrado y verificado** (`proxy_ssl_verify on` contra la CA). Kibana pasa a escuchar solo en `127.0.0.1`: ya no se entra por el 5601.
 - **`X-Forwarded-For` con la IP real** que ve Nginx (se sustituye, no se añade a lo que mande el cliente).
 - **Límite de tamaño**: 1 MB en general, 20 MB en `/kibana/` (importar dashboards).
-- **`/api/`**: quita el prefijo (`/api/preguntar` llega a la API como `/preguntar`), espera hasta 180 s a la respuesta (el LLM tarda) y falla en 5 s con 502 si el túnel está caído. Ese tramo va en HTTP porque viaja dentro del túnel SSH, que ya está cifrado.
+- **`/api/`**: quita el prefijo (`/api/preguntar` llega a la API como `/preguntar`), espera hasta 180 s a la respuesta (el LLM tarda) y falla en 5 s con 502 si el túnel está caído. Ese tramo va en HTTP porque viaja dentro del túnel SSH, que ya está cifrado. `--verify` informa del estado de `/api/salud` y distingue túnel caído de API caída (revisión de Diego).
+- **Redirecciones a URL fija** (`https://192.168.136.231/...`), nunca con `$host`: la cabecera Host la pone el cliente y se podría usar para redirigir a otro sitio (*open redirect* / *Host header injection*).
 - **Reinicio automático**: `Restart=on-failure` (drop-in de systemd) y arranca con la máquina.
 - **Logs**: `/var/log/nginx/access.log` (`www-data:adm 640`); el usuario `logstash` entra en el grupo `adm` para poder leerlo y mandarlo a `proxy-access-*`. Se escribe con el formato `vigilante` (IP, usuario, fecha, petición, código, bytes y tiempo de respuesta), que es el que entiende el pipeline de Diego.
 

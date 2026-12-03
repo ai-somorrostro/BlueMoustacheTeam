@@ -40,7 +40,18 @@ info()  { echo "$(date +%T) [INFO]  $*"; }
 error() { echo "$(date +%T) [ERROR] $*"; exit 1; }
 
 usuario_tunel() {  # mismo usuario en las dos máquinas: sin shell y con la contraseña bloqueada
-  id "$U" >/dev/null 2>&1 || sudo adduser --system --group --home "$HOME_U" --shell /usr/sbin/nologin "$U"
+  if ! id "$U" >/dev/null 2>&1; then
+    sudo adduser --system --group --home "$HOME_U" --shell /usr/sbin/nologin "$U"
+  else
+    # La cuenta ya existía: si alguien la cambió, se corrige (solo si hace falta: usermod
+    # se niega a cambiar el home mientras el túnel está conectado). Mejora de la revisión de Diego.
+    local actual; actual="$(getent passwd "$U" | cut -d: -f6,7)"
+    if [[ "$actual" != "$HOME_U:/usr/sbin/nologin" ]]; then
+      sudo usermod --home "$HOME_U" --shell /usr/sbin/nologin "$U"; info "corregidos home y shell de $U (eran $actual)"
+    fi
+  fi
+  [[ "$(sudo passwd -S "$U" | awk '{print $2}')" == L ]] || { sudo passwd -q -l "$U"; info "contraseña de $U bloqueada"; }
+  sudo install -d -m 750 -o "$U" -g "$U" "$HOME_U"
   sudo install -d -m 700 -o "$U" -g "$U" "$HOME_U/.ssh"
 }
 
@@ -132,9 +143,13 @@ verificar_lk() {
   info "== Comprobaciones (g4-lk) =="
   comunes
   comprobar "authorized_keys: $U 600" test "$(sudo stat -c '%U %a' "$HOME_U/.ssh/authorized_keys")" = "$U 600"
-  comprobar "authorized_keys: una sola clave" test "$(sudo grep -c . "$HOME_U/.ssh/authorized_keys")" = 1
-  comprobar "la clave lleva restrict, permitlisten 127.0.0.1:$PUERTO y from=$GPU_SALIDA_IP" \
-    sudo grep -qF "$OPCIONES ssh-ed25519 " "$HOME_U/.ssh/authorized_keys"
+  # Tres comprobaciones separadas para saber qué falla (mejora de la revisión de Diego)
+  local linea; linea="$(sudo cat "$HOME_U/.ssh/authorized_keys" 2>/dev/null || true)"
+  comprobar "authorized_keys: una sola entrada" test "$(sudo grep -c . "$HOME_U/.ssh/authorized_keys")" = 1
+  comprobar "authorized_keys: opciones exactas (restrict, port-forwarding, permitlisten 127.0.0.1:$PUERTO, from=$GPU_SALIDA_IP)" \
+    test "${linea%% *}" = "$OPCIONES"
+  comprobar "authorized_keys: clave de tipo ssh-ed25519 de $U@g4-gpu" \
+    bash -c '[[ "$1" =~ ^[^\ ]+\ ssh-ed25519\ [A-Za-z0-9+/=]+\ bmt-tunel@g4-gpu$ ]]' _ "$linea"
   comprobar "sshd: gatewayports no (el túnel no se publica en la red)" bash -c "sudo sshd -T | grep -qx 'gatewayports no'"
   comprobar "$PUERTO escucha solo en 127.0.0.1 y lo abre sshd (el túnel)" bash -c \
     "sudo ss -ltnpH 'sport = :$PUERTO' | grep -q '127.0.0.1:$PUERTO .*sshd' && ! sudo ss -ltnH 'sport = :$PUERTO' | awk '{print \$4}' | grep -vqx '127.0.0.1:$PUERTO'"

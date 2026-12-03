@@ -51,4 +51,5 @@ bash install_tunel.sh lk --verify     # solo comprueba
 
 Ver el túnel: `systemctl status bmt-tunel` (GPU) · `sudo ss -ltnp 'sport = :8080'` (g4-lk).
 
-Autor: Íñigo Guzmán.
+Autor: Íñigo Guzmán. Mejoras de la revisión de Diego (PR #21): corregir home, shell y contraseña si la cuenta ya
+existía, y comprobar por separado el número de entradas, las opciones y el tipo de clave de `authorized_keys`.
