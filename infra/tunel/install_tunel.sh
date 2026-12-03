@@ -107,7 +107,7 @@ instalar_lk() {
   rm -f "$tmp"
   info "esperando a que el servicio de la GPU reconecte (hasta 30 s)"
   local _
-  for _ in $(seq 1 15); do sudo ss -ltnH "sport = :$PUERTO" | grep -q sshd 2>/dev/null && break; sleep 2; done
+  for _ in $(seq 1 15); do sudo ss -ltnpH "sport = :$PUERTO" | grep -q sshd && break; sleep 2; done
 }
 
 # ------------------------------------------------------------ comprobaciones ---
