@@ -136,9 +136,9 @@ verify_template vigilante-incibe vigilante-incibe-avisos
 verify_template vigilante-incibe vigilante-incibe-vulnerabilidades
 verify_template vigilante-cve-cpe vigilante-cve-cpe
 verify_template vigilante-fragmentos vigilante-fragmentos
-verify_template scraping-log scraping-log-*
-verify_template proxy-access proxy-access-*
-verify_template vigilante-historial vigilante-historial-*
+verify_template scraping-log 'scraping-log-*'
+verify_template proxy-access 'proxy-access-*'
+verify_template vigilante-historial 'vigilante-historial-*'
 verify_policy bmt-scraping-log-delete-30d
 verify_policy bmt-proxy-access-delete-30d
 verify_policy bmt-vigilante-historial-rollover-90d
