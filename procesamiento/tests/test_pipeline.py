@@ -194,6 +194,18 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
     }
     assert (dir_processed / "_informe.json").exists()
     assert (dir_rech / "procesamiento_incibe_avisos.jsonl").exists()
+    ruta_rech_nvd = dir_rech / "procesamiento_nvd.jsonl"
+    assert ruta_rech_nvd.exists()
+    rech_nvd = [
+        json.loads(linea)
+        for linea in ruta_rech_nvd.read_text(encoding="utf-8").splitlines()
+        if linea.strip()
+    ]
+    motivos_por_id = {fila["cve_id"]: fila["motivo"] for fila in rech_nvd}
+    assert motivos_por_id == {
+        "CVE-BAD-1": "id_invalido",
+        "CVE-2026-0003": "estado_rejected",
+    }
 
 
 def test_hash_contenido_excluye_epss_diario():
