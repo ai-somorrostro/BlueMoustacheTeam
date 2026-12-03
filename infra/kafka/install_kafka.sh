@@ -73,8 +73,11 @@ instalar() {
     for base in https://downloads.apache.org/kafka https://archive.apache.org/dist/kafka; do
       curl -fsSLO "$base/$VERSION/$PAQUETE.tgz" && curl -fsSLO "$base/$VERSION/$PAQUETE.tgz.sha512" && break
     done
-    diff <(gpg --print-md SHA512 "$PAQUETE.tgz" | tr -d ' \n') <(tr -d ' \n' < "$PAQUETE.tgz.sha512") >/dev/null \
-      || error "la huella SHA-512 de $PAQUETE.tgz no coincide"
+    # Huella publicada por Apache (se quitan nombre, espacios y mayúsculas) contra la calculada con sha512sum
+    local esperado calculado
+    esperado="$(sed "s/$PAQUETE\.tgz//; s/[*:]//g" "$PAQUETE.tgz.sha512" | tr -d ' \t\r\n' | tr 'A-F' 'a-f')"
+    calculado="$(sha512sum "$PAQUETE.tgz" | cut -d' ' -f1)"
+    [[ "$esperado" == "$calculado" ]] || error "la huella SHA-512 de $PAQUETE.tgz no coincide"
     sudo tar -xzf "$PAQUETE.tgz" -C /opt
     sudo chown -R root:root "/opt/$PAQUETE"
     sudo ln -sfn "/opt/$PAQUETE" /opt/kafka
@@ -153,7 +156,11 @@ instalar() {
   done
   # Las ACL se pueden volver a añadir sin duplicarse
   acl() { "$K/kafka-acls.sh" --bootstrap-server $B --add "$@" >/dev/null; }
-  acl --allow-principal User:bmt-ingesta --operation Write --operation Describe --topic vigilante. --resource-pattern-type prefixed
+  # Permiso antiguo por prefijo (vigilante.*): se retira en favor de la lista exacta (revisión de Diego, PR #15)
+  "$K/kafka-acls.sh" --bootstrap-server $B --remove --force --allow-principal User:bmt-ingesta \
+    --operation Write --operation Describe --topic vigilante. --resource-pattern-type prefixed >/dev/null 2>&1 || true
+  local topics_args=(); for t in $TOPICS; do topics_args+=(--topic "$t"); done
+  acl --allow-principal User:bmt-ingesta --operation Write --operation Describe "${topics_args[@]}"
   acl --allow-principal User:bmt-ingesta --operation Read --topic vigilante.cves --topic vigilante.incibe.avisos --topic vigilante.incibe.vulnerabilidades --topic vigilante.dlq
   acl --allow-principal User:bmt-ingesta --operation Read --group bmt-ingesta- --resource-pattern-type prefixed
   acl --allow-principal User:bmt-logstash --operation Read --operation Describe --topic vigilante.cves --topic vigilante.incibe.avisos --topic vigilante.incibe.vulnerabilidades --topic vigilante.scraping.log
@@ -221,6 +228,8 @@ verificar() {
     "test \"\$(stat -c %a $USERS/bmt-ingesta.pass $USERS/bmt-logstash.pass $CERTS/keystore.pass $CERTS/truststore.pass | sort -u)\" = 600 && test \"\$(sudo stat -c '%U:%G %a' /etc/kafka/server.properties)\" = 'root:kafka 640'"
   permiso "ingesta deja un mensaje en la DLQ" permitido bash -c "echo '{\"prueba\":\"permisos\"}' | $K/kafka-console-producer.sh --bootstrap-server $C --topic vigilante.dlq --producer.config $I"
   permiso "ingesta lee la DLQ" permitido "$K/kafka-console-consumer.sh" --bootstrap-server $C --topic vigilante.dlq --group bmt-ingesta-prueba --from-beginning --max-messages 1 --timeout-ms 20000 --consumer.config "$I"
+  permiso "ingesta NO puede escribir en un topic que no está en la lista" denegado bash -c "echo '{\"prueba\":\"no\"}' | $K/kafka-console-producer.sh --bootstrap-server $C --topic vigilante.otro --producer.config $I"
+  permiso "logstash lee vigilante.scraping.log" permitido "$K/kafka-console-consumer.sh" --bootstrap-server $C --topic vigilante.scraping.log --group logstash-vigilante-prueba --from-beginning --max-messages 1 --timeout-ms 15000 --consumer.config "$L"
   permiso "logstash lee vigilante.cves" permitido "$K/kafka-console-consumer.sh" --bootstrap-server $C --topic vigilante.cves --group logstash-vigilante-prueba --from-beginning --max-messages 1 --timeout-ms 15000 --consumer.config "$L"
   permiso "logstash NO puede escribir en vigilante.cves" denegado bash -c "echo '{\"prueba\":\"no\"}' | $K/kafka-console-producer.sh --bootstrap-server $C --topic vigilante.cves --producer.config $L"
   permiso "logstash NO puede usar un grupo ajeno" denegado "$K/kafka-console-consumer.sh" --bootstrap-server $C --topic vigilante.cves --group otro-grupo --max-messages 1 --timeout-ms 15000 --consumer.config "$L"

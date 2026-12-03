@@ -22,11 +22,17 @@ Topics (1 partición, 1 réplica porque hay un solo nodo; `auto.create.topics.en
 
 | Usuario | Programa | Puede | No puede |
 |---|---|---|---|
-| `bmt-ingesta` | ingesta y productor de Sendoa (GPU) | escribir en `vigilante.*`; leer cves, los 2 de INCIBE y la DLQ; grupos `bmt-ingesta-*` | crear o borrar topics, tocar permisos |
+| `bmt-ingesta` | ingesta y productor de Sendoa (GPU) | escribir en los 5 topics (lista exacta, no por prefijo); leer cves, los 2 de INCIBE y la DLQ; grupos `bmt-ingesta-*` | crear o borrar topics, tocar permisos |
 | `bmt-logstash` | Logstash de Diego (g4-lk) | leer los 4 buzones de datos; escribir solo en la DLQ; grupos `logstash-vigilante-*` | escribir datos, usar grupos ajenos |
 
 `allow.everyone.if.no.acl.found=false`: lo que no está permitido expresamente, está prohibido.
 Kafka guarda solo el *hash* SCRAM de las contraseñas, nunca la contraseña.
+
+**`super.users=User:ANONYMOUS`, por qué.** "Anónimo" es quien entra sin usuario, y eso solo es posible por las
+puertas INTERNO y CONTROLLER, que escuchan únicamente en `127.0.0.1`: las usa el propio broker (KRaft) y la
+administración desde g4-lk. Desde la red (CLIENTES) siempre hace falta usuario y contraseña. Quitarlo obligaría a
+un usuario administrador SCRAM más para el broker, sin ganar seguridad real: quien ya está dentro de g4-lk como `g4`
+tiene sudo y puede leer los secretos igualmente.
 
 ## Secretos (nunca en Git)
 
@@ -48,10 +54,10 @@ En **g4-lk**, como `g4` (sin sudo):
 ```bash
 cd ~/bmt-infra/kafka && sed -i 's/\r$//' install_kafka.sh config/* systemd/* firewall/* && bash -n install_kafka.sh
 bash install_kafka.sh             # instala / actualiza y comprueba
-bash install_kafka.sh --verify    # solo las 21 comprobaciones
+bash install_kafka.sh --verify    # solo las 23 comprobaciones
 ```
 
-Las comprobaciones incluyen 6 pruebas reales por la puerta CLIENTES (lo que cada usuario puede y lo que no) y
+Las comprobaciones incluyen 8 pruebas reales por la puerta CLIENTES (lo que cada usuario puede y lo que no) y
 que la GPU llega al 9093 con TLS verificado. Relanzarlo sin cambios no reinicia Kafka. Las pruebas dejan un
 mensaje `{"prueba":"permisos"}` en `vigilante.dlq`: se ignora.
 
@@ -61,4 +67,4 @@ mensaje `{"prueba":"permisos"}` en `vigilante.dlq`: se ignora.
 - Logs: `sudo journalctl -u kafka -f`. Datos en `/var/lib/kafka/datos` (retención 7 días).
 - Ver mensajes de un buzón (desde g4-lk): `LOG_DIR=/tmp/kafka-cli /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server 127.0.0.1:9092 --topic vigilante.dlq --from-beginning --max-messages 5`
 
-Autor: Íñigo Guzmán.
+Autor: Íñigo Guzmán. Mejoras de la revisión de Diego (PR #15): permisos de la ingesta por lista exacta de topics, prueba de lectura de `vigilante.scraping.log`, huella SHA-512 con `sha512sum` y justificación de `super.users`.

@@ -1,0 +1,83 @@
+08:05:07 [INFO]  install_kafka.sh modo=instalar kafka=4.3.2
+08:05:07 [INFO]  == 1. Java y usuario kafka ==
+08:05:07 [INFO]  == 2. Kafka 4.3.2 (descarga verificada con SHA-512) ==
+08:05:08 [INFO]  Kafka 4.3.2 ya instalado
+08:05:25 [INFO]  == 3. Certificado (CA del equipo) y almacenes de claves ==
+08:05:25 [INFO]  certificado válido más de 30 días: se mantiene
+08:05:25 [INFO]  == 4. Configuración ==
+08:05:25 [INFO]  actualizado /etc/kafka/server.properties
+08:05:25 [INFO]  == 5. Firewall (al 9093 solo la GPU y la propia máquina) ==
+08:05:25 [INFO]  == 6. Servicio systemd ==
+08:05:28 [INFO]  kafka reiniciado (hay cambios)
+08:05:34 [INFO]  == 7. Topics, usuarios y permisos ==
+08:05:49 [INFO]  permisos (ACL) aplicados
+08:05:49 [INFO]  == 8. Credenciales para cada programa (ficheros 600, nunca en Git) ==
+08:05:49 [INFO]  Logstash (Diego): ~/bmt-secrets/kafka-logstash.env en g4-lk
+08:05:49 [INFO]  ingesta (Sendoa): ~/bmt-secrets/kafka-ingesta.env en g4-gpu
+08:05:49 [INFO]  == Comprobaciones ==
+  [OK]    kafka activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    corre como el usuario kafka
+  [OK]    versión 4.3.2
+  [OK]    9093 (CLIENTES) solo en 192.168.136.231
+  [OK]    9092 (INTERNO) solo en 127.0.0.1
+  [OK]    9094 (CONTROLLER) solo en 127.0.0.1
+  [OK]    topic vigilante.cves
+  [OK]    topic vigilante.incibe.avisos
+  [OK]    topic vigilante.incibe.vulnerabilidades
+  [OK]    topic vigilante.scraping.log
+  [OK]    topic vigilante.dlq
+  [OK]    firewall: al 9093 solo la GPU y la propia máquina
+  [OK]    secretos en 600 y server.properties root:kafka 640
+  [OK]    ingesta deja un mensaje en la DLQ -> permitido
+  [OK]    ingesta lee la DLQ -> permitido
+  [OK]    ingesta NO puede escribir en un topic que no está en la lista -> denegado
+  [OK]    logstash lee vigilante.scraping.log -> permitido
+  [OK]    logstash lee vigilante.cves -> permitido
+  [OK]    logstash NO puede escribir en vigilante.cves -> denegado
+  [OK]    logstash NO puede usar un grupo ajeno -> denegado
+  [OK]    contraseña incorrecta: no entra -> denegado
+  [OK]    la GPU llega al 9093 con TLS verificado por la CA
+
+08:06:41 [INFO]  Resultado: 23 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-kafka-instalar.log
+08:06:41 [INFO]  install_kafka.sh modo=instalar kafka=4.3.2
+08:06:41 [INFO]  == 1. Java y usuario kafka ==
+08:06:41 [INFO]  == 2. Kafka 4.3.2 (descarga verificada con SHA-512) ==
+08:06:42 [INFO]  Kafka 4.3.2 ya instalado
+08:06:42 [INFO]  == 3. Certificado (CA del equipo) y almacenes de claves ==
+08:06:42 [INFO]  certificado válido más de 30 días: se mantiene
+08:06:42 [INFO]  == 4. Configuración ==
+08:06:43 [INFO]  == 5. Firewall (al 9093 solo la GPU y la propia máquina) ==
+08:06:43 [INFO]  == 6. Servicio systemd ==
+08:06:43 [INFO]  sin cambios: kafka intacto
+08:06:44 [INFO]  == 7. Topics, usuarios y permisos ==
+08:06:58 [INFO]  permisos (ACL) aplicados
+08:06:58 [INFO]  == 8. Credenciales para cada programa (ficheros 600, nunca en Git) ==
+08:06:58 [INFO]  Logstash (Diego): ~/bmt-secrets/kafka-logstash.env en g4-lk
+08:06:58 [INFO]  ingesta (Sendoa): ~/bmt-secrets/kafka-ingesta.env en g4-gpu
+08:06:58 [INFO]  == Comprobaciones ==
+  [OK]    kafka activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    corre como el usuario kafka
+  [OK]    versión 4.3.2
+  [OK]    9093 (CLIENTES) solo en 192.168.136.231
+  [OK]    9092 (INTERNO) solo en 127.0.0.1
+  [OK]    9094 (CONTROLLER) solo en 127.0.0.1
+  [OK]    topic vigilante.cves
+  [OK]    topic vigilante.incibe.avisos
+  [OK]    topic vigilante.incibe.vulnerabilidades
+  [OK]    topic vigilante.scraping.log
+  [OK]    topic vigilante.dlq
+  [OK]    firewall: al 9093 solo la GPU y la propia máquina
+  [OK]    secretos en 600 y server.properties root:kafka 640
+  [OK]    ingesta deja un mensaje en la DLQ -> permitido
+  [OK]    ingesta lee la DLQ -> permitido
+  [OK]    ingesta NO puede escribir en un topic que no está en la lista -> denegado
+  [OK]    logstash lee vigilante.scraping.log -> permitido
+  [OK]    logstash lee vigilante.cves -> permitido
+  [OK]    logstash NO puede escribir en vigilante.cves -> denegado
+  [OK]    logstash NO puede usar un grupo ajeno -> denegado
+  [OK]    contraseña incorrecta: no entra -> denegado
+  [OK]    la GPU llega al 9093 con TLS verificado por la CA
+
+08:07:49 [INFO]  Resultado: 23 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-kafka-instalar.log
