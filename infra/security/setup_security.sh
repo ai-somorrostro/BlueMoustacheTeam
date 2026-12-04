@@ -51,6 +51,8 @@ PRIVILEGE_CHECKS=(
   "bmt-api-reader|scraping-log-2026.12.02||read"
   "bmt-api-reader|proxy-access-2026.12.02||read"
   "bmt-ingest|vigilante-cves|read,index,create_index|delete,delete_index,manage"
+  # ... y solo puede borrar documentos en vigilante-fragmentos (trozos sobrantes), nunca el índice
+  "bmt-ingest|vigilante-fragmentos|read,index,delete|delete_index,manage"
   "bmt-ingest|proxy-access-2026.12.02||read"
   # Logstash: solo los 4 índices de datos que carga (con external_gte necesita index) ...
   "bmt-logstash|vigilante-cves|index,create_index,auto_configure|read,delete,delete_index,manage"

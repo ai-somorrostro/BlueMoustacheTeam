@@ -1,10 +1,14 @@
 {
-  "description": "Flujos Prefect (Python): cargan documentos y embeddings en vigilante-*. Pueden crear índices e indexar/actualizar, pero no borrar ni cambiar mappings.",
+  "description": "Flujos Prefect (Python): cargan documentos y embeddings en vigilante-*. Pueden crear índices e indexar/actualizar, pero no cambiar mappings. Solo pueden borrar documentos en vigilante-fragmentos (trozos sobrantes al reindexar).",
   "cluster": [],
   "indices": [
     {
       "names": ["vigilante-*"],
       "privileges": ["read", "view_index_metadata", "create_index", "index", "auto_configure"]
+    },
+    {
+      "names": ["vigilante-fragmentos"],
+      "privileges": ["delete"]
     }
   ],
   "metadata": {
