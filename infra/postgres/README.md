@@ -17,7 +17,11 @@ Prefect y la API del asistente) corre en la misma máquina, así que no se abre 
 - Por TCP, PostgreSQL pide contraseña cifrada con SCRAM-SHA-256 (configuración de serie de Ubuntu).
 - `Restart=on-failure` con un drop-in de systemd.
 
-El esquema (tablas, índices) lo diseña Sendoa. Este script solo deja las bases vacías con sus permisos.
+El esquema inicial en `sql/estructura.sql` se ejecuta como `bmt_ingesta` (`SET ROLE bmt_ingesta`) para que `bmt_api` reciba `SELECT` automático sobre todas las tablas:
+
+- `activos`: máquinas del laboratorio (`ip` PK, `nombre`, `criticidad`, `entorno`, `notas`, marcas temporales).
+- `inventario`: servicios detectados en escaneos (`escaneo_id`, `fecha_escaneo`, `ip` sin FK estricta, `hostname`, `puerto`, `protocolo`, `servicio`, `producto`, `version_raw`, `version`, `estado_version`, `confianza`, `cpe23` con índice `GIN`).
+- `cves_publicados`: control incremental en PostgreSQL (`cve_id` PK, `hash_contenido`, `publicado_at`) para publicar en Kafka solo CVEs nuevos o modificados.
 
 ## Secretos (nunca en Git)
 
@@ -48,4 +52,4 @@ bash install_postgres.sh --verify    # solo las 14 comprobaciones
 Incluye 8 pruebas reales de permisos (crear y escribir, leer, no escribir, no crear, no entrar en otra base,
 contraseña incorrecta). Usar a mano: `set -a; . ~/bmt-secrets/postgres-api.env; set +a; psql -c 'SELECT 1'`.
 
-Autor: Íñigo Guzmán.
+Autores: Íñigo Guzmán (infraestructura y permisos) y Sendoa (borrador del esquema inicial: `activos`, `inventario`, `cves_publicados`).
