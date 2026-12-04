@@ -70,3 +70,44 @@ def test_main_flujo_completo_sin_red(monkeypatch, tmp_path):
     assert m.main(["--fuentes", "cves,avisos", "--cves", "todos", "--pausa", "0"]) == 0
     assert len(guardados) == 100 and all(len(f["embedding"]) == 1024 for f in guardados)
     assert len({f["fragmento_id"] for f in guardados}) == 100
+
+
+def test_cabecera_muy_larga_no_pierde_el_cuerpo():
+    d = {"titulo": "T" * 2000, "descripcion": "cuerpo importante. " * 50}
+    frags = fragmentos_de("avisos", "x", d)
+    assert frags and all(len(f["texto"]) <= MAX_CARACTERES for f in frags)
+    assert any("cuerpo importante" in f["texto"] for f in frags)
+
+
+def test_gravedad_nula_no_escribe_none():
+    d = {"cve_id": "CVE-2024-1", "descripcion": "x", "cvss_v31_puntuacion": 7.5, "cvss_v31_gravedad": None}
+    [f] = fragmentos_de("cves", "CVE-2024-1", d)
+    assert "None" not in f["texto"]
+
+
+def test_borrar_sobrantes_solo_mira_lo_necesario(monkeypatch):
+    import rag.fragmentos as m
+    monkeypatch.setenv("ES_API_KEY_ENCODED", "x")
+    es = m.ES()
+    llamadas = []
+    monkeypatch.setattr(es, "pedir", lambda metodo, ruta, json=None, **kw: llamadas.append(json) or {"deleted": 1})
+    es.borrar_sobrantes([{"fragmento_id": "cves:CVE-1:0"}])            # CVE de un trozo: no consulta
+    assert llamadas == []
+    es.borrar_sobrantes([{"fragmento_id": "avisos:a:0"}, {"fragmento_id": "avisos:a:1"}])
+    q = llamadas[0]["query"]["bool"]
+    assert q["should"] == [{"prefix": {"fragmento_id": "avisos:a:"}}]
+    assert q["must_not"][0]["ids"]["values"] == ["avisos:a:0", "avisos:a:1"]
+
+
+def test_reintenta_si_es_esta_saturado(monkeypatch):
+    import rag.fragmentos as m
+    monkeypatch.setenv("ES_API_KEY_ENCODED", "x")
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    es = m.ES()
+    respuestas = iter([429, 503, 200])
+
+    class R:
+        def __init__(self, c): self.status_code, self.text = c, ""
+        def json(self): return {"ok": True}
+    monkeypatch.setattr(es.s, "request", lambda *a, **k: R(next(respuestas)))
+    assert es.pedir("GET", "/") == {"ok": True}

@@ -48,6 +48,7 @@ FUENTES = {
     "avisos": "vigilante-incibe-avisos",
     "vulnerabilidades": "vigilante-incibe-vulnerabilidades",
 }
+ESPERAR_Y_REINTENTAR = {429, 502, 503, 504}   # ES saturado o reiniciándose: no es un error del documento
 PATRON_CVE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
 
 log = logging.getLogger("fragmentos")
@@ -122,7 +123,7 @@ def texto_cve(d: dict) -> tuple[str, str]:
     for version in ("v40", "v31", "v30", "v2"):
         if d.get(f"cvss_{version}_puntuacion") is not None:
             partes.append(f"Gravedad CVSS {version[1]}.{version[2:] or '0'}: "
-                          f"{d.get(f'cvss_{version}_gravedad', '')} ({d[f'cvss_{version}_puntuacion']}).")
+                          f"{d.get(f'cvss_{version}_gravedad') or ''} ({d[f'cvss_{version}_puntuacion']}).")
             break
     if d.get("gravedad_incibe"):
         partes.append(f"Gravedad según INCIBE: {d['gravedad_incibe']}.")
@@ -169,7 +170,9 @@ def fragmentos_de(fuente: str, doc_id: str, d: dict) -> list[dict]:
         fecha = d.get("fecha") or d.get("publicado")
     url = d.get("url_incibe") or d.get("url")
     salida = []
-    # Cada trozo lleva la cabecera (CVE o título del aviso) para que no pierda de qué habla
+    # Cada trozo lleva la cabecera (CVE o título del aviso) para que no pierda de qué habla.
+    # La cabecera se acota a 300 caracteres para que siempre quede sitio para el cuerpo (revisión de Sendoa).
+    cabecera = cabecera[:300]
     for n, trozo in enumerate(trocear(cuerpo, MAX_CARACTERES - len(cabecera) - 2)):
         salida.append({
             "fragmento_id": f"{fuente}:{doc_id}:{n}",
@@ -186,23 +189,34 @@ def fragmentos_de(fuente: str, doc_id: str, d: dict) -> list[dict]:
 class ES:
     """Cliente mínimo con API key, CA del equipo y cambio de nodo si uno no responde."""
 
-    def __init__(self):
+    def __init__(self, limpiar: bool = False):
+        self.limpiar = limpiar
         self.s = requests.Session()
         self.s.headers["Authorization"] = f"ApiKey {os.environ['ES_API_KEY_ENCODED']}"
         self.s.verify = str(CA)
 
     def pedir(self, metodo: str, ruta: str, **kw) -> dict:
+        """Prueba los 3 nodos. Si ES está saturado (429/502/503/504) espera y reintenta, hasta 3 vueltas
+        (revisión de Sendoa): así una carga larga no se corta por un momento de presión."""
         ultimo = None
-        for host in ES_HOSTS:
-            try:
-                r = self.s.request(metodo, host + ruta, timeout=120, **kw)
-            except requests.RequestException as e:
-                ultimo = e
-                log.warning("nodo %s sin respuesta (%s), pruebo el siguiente", host, type(e).__name__)
-                continue
-            if r.status_code >= 400:
-                raise RuntimeError(f"{metodo} {ruta}: HTTP {r.status_code} {r.text[:300]}")
-            return r.json()
+        for vuelta in range(3):
+            for host in ES_HOSTS:
+                try:
+                    r = self.s.request(metodo, host + ruta, timeout=120, **kw)
+                except requests.RequestException as e:
+                    ultimo = e
+                    log.warning("nodo %s sin respuesta (%s), pruebo el siguiente", host, type(e).__name__)
+                    continue
+                if r.status_code in ESPERAR_Y_REINTENTAR:
+                    ultimo = f"HTTP {r.status_code}"
+                    log.warning("nodo %s saturado (HTTP %s), pruebo el siguiente", host, r.status_code)
+                    continue
+                if r.status_code >= 400:
+                    raise RuntimeError(f"{metodo} {ruta}: HTTP {r.status_code} {r.text[:300]}")
+                return r.json()
+            if vuelta < 2:
+                log.warning("ES no acepta la petición (%s): espero %d s y reintento", ultimo, 15 * (vuelta + 1))
+                time.sleep(15 * (vuelta + 1))
         raise RuntimeError(f"ningún nodo de ES responde: {ultimo}")
 
     def leer(self, indice: str, consulta: dict, limite: int | None):
@@ -238,7 +252,29 @@ class ES:
         errores = [i["index"]["error"] for i in resp["items"] if "error" in i["index"]]
         for e in errores[:3]:
             log.error("ES rechazó un fragmento: %s", str(e)[:300])
+        self.borrar_sobrantes(fragmentos)
         return len(errores)
+
+    def borrar_sobrantes(self, fragmentos: list[dict]) -> None:
+        """Si un documento ahora tiene menos trozos que antes, borra los que sobran (revisión de Diego).
+        Ejemplo: un aviso pasa de 3 trozos a 2 -> se borra avisos:id:2. Solo mira documentos de varios
+        trozos o de INCIBE (los CVE de un trozo no pueden dejar sobrantes salvo que antes tuvieran más,
+        caso raro que se arregla con --limpiar). Necesita el privilegio delete solo en vigilante-fragmentos."""
+        por_doc: dict[str, list[str]] = {}
+        for f in fragmentos:
+            doc = f["fragmento_id"].rsplit(":", 1)[0]
+            por_doc.setdefault(doc, []).append(f["fragmento_id"])
+        revisar = {d: ids for d, ids in por_doc.items() if len(ids) > 1 or not d.startswith("cves:") or self.limpiar}
+        if not revisar:
+            return
+        consulta = {"bool": {
+            "should": [{"prefix": {"fragmento_id": d + ":"}} for d in revisar],
+            "minimum_should_match": 1,
+            "must_not": [{"ids": {"values": [i for ids in revisar.values() for i in ids]}}]}}
+        resp = self.pedir("POST", f"/{INDICE_DESTINO}/_delete_by_query?conflicts=proceed&refresh=false",
+                          json={"query": consulta})
+        if resp.get("deleted"):
+            log.info("  borrados %d trozos sobrantes de versiones anteriores", resp["deleted"])
 
 
 def consulta_cves(modo: str) -> dict:
@@ -287,13 +323,14 @@ def main(argv=None) -> int:
     ap.add_argument("--cves-extra", type=Path, help="fichero con un CVE por línea (p. ej. los del inventario)")
     ap.add_argument("--limite", type=int, help="máximo de documentos por fuente (pruebas)")
     ap.add_argument("--pausa", type=float, default=PAUSA_DEFECTO, help="segundos de pausa tras cada lote escrito en ES (no saturar los nodos)")
+    ap.add_argument("--limpiar", action="store_true", help="busca trozos sobrantes también en los CVE de un solo trozo (más lento)")
     ap.add_argument("--prueba", action="store_true", help="3 documentos por fuente, enseña los fragmentos y no escribe")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
     cargar_env(ENV_ES)
     cargar_env(ENV_VLLM)
-    es, emb = ES(), Embeddings()
+    es, emb = ES(limpiar=args.limpiar), Embeddings()
     limite = 3 if args.prueba else args.limite
 
     total_docs = total_frag = total_err = 0
