@@ -111,3 +111,16 @@ def test_reintenta_si_es_esta_saturado(monkeypatch):
         def json(self): return {"ok": True}
     monkeypatch.setattr(es.s, "request", lambda *a, **k: R(next(respuestas)))
     assert es.pedir("GET", "/") == {"ok": True}
+
+
+def test_aviso_saca_los_cve_del_texto():
+    d = {"titulo": "Múltiples vulnerabilidades en productos Fortinet",
+         "descripcion": "Se han corregido CVE-2024-21762 y cve-2024-23113.", "solucion": "Ver CVE-2024-21762."}
+    [f] = fragmentos_de("avisos", "x", d)
+    assert f["cve_ids"] == ["CVE-2024-21762", "CVE-2024-23113"]
+
+
+def test_nunca_vectoriza_cve_rechazados():
+    from rag.fragmentos import consulta_cves, NO_RECHAZADOS
+    for modo in ("seleccion", "todos"):
+        assert NO_RECHAZADOS in consulta_cves(modo)["bool"]["must_not"]

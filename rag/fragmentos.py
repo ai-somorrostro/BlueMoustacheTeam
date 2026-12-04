@@ -166,7 +166,9 @@ def fragmentos_de(fuente: str, doc_id: str, d: dict) -> list[dict]:
         fecha = d.get("publicado")
     else:
         cabecera, cuerpo = texto_incibe(d)
-        cve_ids = cves_en(d.get("cve_id"), d.get("id"), d.get("cves"), d.get("titulo"))
+        # Los CVE también se buscan en el texto: muchos avisos solo los nombran en la descripción o el detalle
+        cve_ids = cves_en(d.get("cve_id"), d.get("id"), d.get("cves"), d.get("titulo"), d.get("descripcion"),
+                          d.get("descripcion_es"), d.get("detalle"), d.get("solucion"), d.get("recursos_afectados"))
         fecha = d.get("fecha") or d.get("publicado")
     url = d.get("url_incibe") or d.get("url")
     salida = []
@@ -277,17 +279,21 @@ class ES:
             log.info("  borrados %d trozos sobrantes de versiones anteriores", resp["deleted"])
 
 
+NO_RECHAZADOS = {"term": {"estado": "Rejected"}}
+
+
 def consulta_cves(modo: str) -> dict:
     """Qué CVE se vectorizan. 'seleccion' = KEV + recientes + los que cita INCIBE
     (los del inventario se añaden con --cves-extra). 'todos' = sin filtro."""
+    # Los CVE rechazados (estado Rejected) no son vulnerabilidades reales: nunca se vectorizan
     if modo == "todos":
-        return {"match_all": {}}
+        return {"bool": {"must_not": [NO_RECHAZADOS]}}
     desde = (datetime.now(timezone.utc) - timedelta(days=365 * ANIOS_RECIENTES)).date().isoformat()
     return {"bool": {"should": [
         {"term": {"en_kev": True}},
         {"range": {"publicado": {"gte": desde}}},
         {"exists": {"field": "url_incibe"}},
-    ], "minimum_should_match": 1}}
+    ], "minimum_should_match": 1, "must_not": [NO_RECHAZADOS]}}
 
 
 # ------------------------------------------------------------------ embeddings ---
@@ -341,7 +347,8 @@ def main(argv=None) -> int:
         consulta = consulta_cves(args.cves) if fuente == "cves" else {"match_all": {}}
         if fuente == "cves" and args.cves_extra:
             extra = [l.strip().upper() for l in args.cves_extra.read_text().splitlines() if l.strip()]
-            consulta = {"bool": {"should": [consulta, {"terms": {"cve_id": extra}}], "minimum_should_match": 1}}
+            consulta = {"bool": {"should": [consulta, {"terms": {"cve_id": extra}}], "minimum_should_match": 1,
+                                 "must_not": [NO_RECHAZADOS]}}
         pendientes, docs = [], 0
 
         def vaciar():
