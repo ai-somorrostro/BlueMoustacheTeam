@@ -140,6 +140,8 @@ def test_config_sasl_ssl_y_secreto_desde_fichero(monkeypatch, tmp_path):
     assert conf_p["enable.idempotence"] is True
     assert conf_c["enable.auto.commit"] is False
     assert conf_c["group.id"] == "bmt-ingesta-consumidor"
+    assert "secreto-local" not in repr(cfg)
+    assert "password=" not in repr(cfg)
 
 
 def test_config_falla_si_falta_password_en_sasl(monkeypatch, tmp_path):
@@ -392,3 +394,74 @@ def test_consumidor_no_hace_commit_si_falla_entrega_dlq(monkeypatch, tmp_path):
         )
     assert cons.commits == 0
     assert cons.cerrado is True
+
+
+def test_publicar_cves_solo_modificados_filtra_y_registra(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    prod = ProductorFalso()
+
+    ruta_parquet = tmp_path / "cves.parquet"
+    pl.DataFrame({
+        "cve_id": ["CVE-2026-0001", "CVE-2026-0002", "CVE-2026-0003"],
+        "hash_contenido": ["hash-igual", "hash-nuevo", "hash-recien-creado"],
+    }).write_parquet(ruta_parquet)
+
+    class _CurPgFalso:
+        def __init__(self):
+            self.registrados = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return False
+
+        def execute(self, _sql, _params=None):
+            pass
+
+        def executemany(self, _sql, seq):
+            self.registrados.extend(list(seq))
+
+        def fetchall(self):
+            return [
+                ("CVE-2026-0001", "hash-igual"),
+                ("CVE-2026-0002", "hash-viejo"),
+            ]
+
+    class _ConnPgFalsa:
+        def __init__(self):
+            self.cur = _CurPgFalso()
+            self.commits = 0
+
+        def cursor(self):
+            return self.cur
+
+        def commit(self):
+            self.commits += 1
+
+    conn_pg = _ConnPgFalsa()
+    res = publicar_cves(
+        prod,
+        cfg,
+        ruta_parquet=ruta_parquet,
+        tamano_lote=2,
+        solo_modificados=True,
+        conn_pg=conn_pg,
+    )
+
+    assert res == {
+        "enviados": 2,
+        "confirmados": 2,
+        "dlq": 0,
+        "errores": 0,
+        "pendientes": 0,
+        "omitidos": 1,
+        "registrados": 2,
+    }
+    claves = [m["key"] for m in prod.mensajes]
+    assert claves == [b"CVE-2026-0002", b"CVE-2026-0003"]
+    assert conn_pg.commits >= 1
+    assert conn_pg.cur.registrados == [
+        ("CVE-2026-0002", "hash-nuevo"),
+        ("CVE-2026-0003", "hash-recien-creado"),
+    ]

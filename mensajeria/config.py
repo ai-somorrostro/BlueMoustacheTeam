@@ -1,5 +1,5 @@
 """Carga de configuración y credenciales de Kafka desde entorno y ficheros .env."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 
@@ -45,7 +45,7 @@ class ConfigKafka:
     security_protocol: str
     sasl_mechanism: str
     usuario: str
-    password: str
+    password: str = field(repr=False)
     ca: str
     topic_cves: str
     topic_incibe_avisos: str
