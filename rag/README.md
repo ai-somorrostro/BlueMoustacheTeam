@@ -50,9 +50,9 @@ las mismas métricas (`recall@5`, `recall@10`, `MRR@10`, latencia p50/p95, recal
 ```bash
 ~/venv-rag/bin/python -m rag.benchmark corpus
 ~/venv-rag/bin/python -m rag.benchmark preguntas
-~/venv-rag/bin/python -m rag.benchmark evaluar --version V0 --tecnica denso
-~/venv-rag/bin/python -m rag.benchmark evaluar --version V2 --tecnica bm25
-~/venv-rag/bin/python -m rag.benchmark evaluar --version V3 --tecnica hibrido
+~/venv-rag/bin/python -m rag.benchmark evaluar --version V0 --tecnica denso --solo-revisadas
+~/venv-rag/bin/python -m rag.benchmark evaluar --version V2 --tecnica bm25 --solo-revisadas
+~/venv-rag/bin/python -m rag.benchmark evaluar --version V3 --tecnica hibrido --solo-revisadas
 ```
 
 ### Resultados del 4/12 (24 preguntas revisadas, corpus de 4.240 fragmentos)
@@ -72,5 +72,7 @@ manual (demasiado genéricas o repetidas, motivo en `preguntas.jsonl`). La q01 (
 falla con todos los modelos. Matiz: las preguntas las generó un LLM a partir de los textos, lo que favorece un poco la
 búsqueda densa; el set grande del Vi 11 llevará preguntas escritas a mano.
 
-Los modelos candidatos se sirvieron temporalmente con vLLM en `127.0.0.1:8002` (8 % de la GPU, misma API key, sin
+`--solo-revisadas` usa solo las 24 preguntas válidas (las filas de `results.csv`). Los vectores del corpus se guardan en
+caché con una huella de su contenido: si se regenera el corpus se recalculan solos (`--recalcular` para forzarlo).
+Mejoras de la revisión de Sendoa (PR #24). Los modelos candidatos se sirvieron temporalmente con vLLM en `127.0.0.1:8002` (8 % de la GPU, misma API key, sin
 internet) y se pararon al acabar.

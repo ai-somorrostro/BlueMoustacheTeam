@@ -40,7 +40,7 @@ def test_evaluar_de_punta_a_punta_sin_red(monkeypatch, tmp_path):
         return m / np.linalg.norm(m, axis=1, keepdims=True)
     monkeypatch.setattr(b, "embeddings", falso)
     for tecnica in ("denso", "bm25", "hibrido"):
-        b.evaluar(b.argparse.Namespace(version="T", tecnica=tecnica, modelo="bge-m3", url=None, k=10, solo_revisadas=False))
+        b.evaluar(b.argparse.Namespace(version="T", tecnica=tecnica, modelo="bge-m3", url=None, candidatos=50, recalcular=False, solo_revisadas=False))
     filas = (tmp_path / "r.csv").read_text().splitlines()
     assert filas[0].startswith("version,tecnica") and len(filas) == 4
     assert all(",1.0,1.0,1.0," in f for f in filas[1:])   # las 3 técnicas aciertan las 2 preguntas

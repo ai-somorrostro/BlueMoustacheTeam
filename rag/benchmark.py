@@ -4,15 +4,16 @@ Todo en memoria en g4-gpu: NO escribe en Elasticsearch (solo lee los documentos 
 
   1. python -m rag.benchmark corpus      # ~/bmt-data/eval/corpus.jsonl (INCIBE + CVE de KEV + CVE recientes)
   2. python -m rag.benchmark preguntas   # rag/eval/preguntas.jsonl generadas por el LLM local (revisar a mano)
-  3. python -m rag.benchmark evaluar --version V0 --tecnica denso      # bge-m3 (bmt-embed)
-     python -m rag.benchmark evaluar --version V2 --tecnica bm25
-     python -m rag.benchmark evaluar --version V3 --tecnica hibrido
-     python -m rag.benchmark evaluar --version E1 --tecnica denso --modelo qwen3-embedding --url http://127.0.0.1:8002/v1
+  3. python -m rag.benchmark evaluar --version V0 --tecnica denso --solo-revisadas   # bge-m3 (bmt-embed)
+     python -m rag.benchmark evaluar --version V2 --tecnica bm25 --solo-revisadas
+     python -m rag.benchmark evaluar --version V3 --tecnica hibrido --solo-revisadas
+     python -m rag.benchmark evaluar --version E1 --tecnica denso --modelo qwen3-embedding --url http://127.0.0.1:8002/v1 --solo-revisadas
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import logging
 import os
@@ -181,14 +182,16 @@ def evaluar(args) -> None:
     if args.solo_revisadas:
         preguntas = [p for p in preguntas if not p.get("revisar_manual")]
     cfg = MODELOS[args.modelo]
-    url = args.url or os.environ["VLLM_EMBED_URL"]
+    url = args.url or os.environ.get("VLLM_EMBED_URL", "")
     textos = [fr["texto"] for fr in corpus]
-    candidatos = min(max(50, args.k * 5), len(corpus))
+    candidatos = min(args.candidatos, len(corpus))   # cuántos pide cada técnica antes de fusionar
 
     matriz = None
     if args.tecnica in ("denso", "hibrido"):
-        cache = DIR_DATOS / f"emb-{args.modelo}-{len(corpus)}.npy"
-        if cache.exists():
+        # La caché lleva la huella del corpus: si se regenera corpus.jsonl, se recalcula sola (revisión de Sendoa)
+        huella = hashlib.sha256("\n".join(textos).encode("utf-8")).hexdigest()[:12]
+        cache = DIR_DATOS / f"emb-{args.modelo}-{huella}.npy"
+        if cache.exists() and not args.recalcular:
             matriz = np.load(cache)
         else:
             t0 = time.time()
@@ -231,11 +234,11 @@ def evaluar(args) -> None:
         if nuevo:
             w.writeheader()
         w.writerow(fila)
-    fallos = [r for r in resultados if r["correctos"][0] not in r["recuperados"][:5]]
+    fallos = [r for r in resultados if not set(r["correctos"]) & set(r["recuperados"][:5])]
     log.info("%s %s %s: recall@5=%.2f recall@10=%.2f MRR@10=%.2f p50=%.0f ms -> %s", args.version, args.tecnica,
              fila["modelo_embeddings"], m["recall@5"], m["recall@10"], m["MRR@10"], m["latencia_p50_ms"], RESULTADOS)
     for r in fallos:
-        log.info("  fallo %s (%s): esperado %s, top-3 %s", r["id"], r["tipo"], r["correctos"][0], r["recuperados"][:3])
+        log.info("  fallo %s (%s): esperado %s, top-3 %s", r["id"], r["tipo"], r["correctos"], r["recuperados"][:3])
 
 
 def main(argv=None) -> int:
@@ -251,12 +254,16 @@ def main(argv=None) -> int:
     pe.add_argument("--tecnica", choices=["denso", "bm25", "hibrido"], required=True)
     pe.add_argument("--modelo", choices=list(MODELOS), default="bge-m3")
     pe.add_argument("--url", help="URL /v1 del modelo de embeddings (por defecto bmt-embed)")
-    pe.add_argument("-k", type=int, default=10)
+    pe.add_argument("--candidatos", type=int, default=50, help="resultados que pide cada técnica antes de fusionar (las métricas son siempre @5 y @10)")
+    pe.add_argument("--recalcular", action="store_true", help="ignora la caché de vectores del corpus")
     pe.add_argument("--solo-revisadas", action="store_true", help="solo preguntas con revisar_manual=false")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
-    cargar_env(ENV_ES)
-    cargar_env(ENV_VLLM)
+    # Cada paso carga solo los secretos que usa (revisión de Sendoa): BM25 no necesita ninguno
+    if args.paso == "corpus":
+        cargar_env(ENV_ES)
+    if args.paso == "preguntas" or (args.paso == "evaluar" and args.tecnica != "bm25"):
+        cargar_env(ENV_VLLM)
     {"corpus": crear_corpus, "preguntas": crear_preguntas, "evaluar": evaluar}[args.paso](args)
     return 0
 
