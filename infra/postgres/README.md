@@ -22,6 +22,8 @@ El esquema inicial en `sql/estructura.sql` se ejecuta como `bmt_ingesta` (`SET R
 - `activos`: máquinas del laboratorio (`ip` PK, `nombre`, `criticidad`, `entorno`, `notas`, marcas temporales).
 - `inventario`: servicios detectados en escaneos (`escaneo_id`, `fecha_escaneo`, `ip` sin FK estricta, `hostname`, `puerto`, `protocolo`, `servicio`, `producto`, `version_raw`, `version`, `estado_version`, `confianza`, `cpe23` con índice `GIN`).
 - `cves_publicados`: control incremental en PostgreSQL (`cve_id` PK, `hash_contenido`, `publicado_at`) para publicar en Kafka solo CVEs nuevos o modificados.
+- `coincidencias`: resultados del comprobador de versiones (`id` PK, `ip`, `puerto`, `producto`, `version`, `cve_id`, `metodo`, `en_kev`, `calculado_at`, `UNIQUE (ip, puerto, cve_id)`).
+- `alertas_kev`: alertas por CVEs en KEV que afectan al inventario (`cve_id`, `ip`, `detectada_at`, PK compuesta).
 
 ## Secretos (nunca en Git)
 
@@ -52,4 +54,4 @@ bash install_postgres.sh --verify    # solo las 14 comprobaciones
 Incluye 8 pruebas reales de permisos (crear y escribir, leer, no escribir, no crear, no entrar en otra base,
 contraseña incorrecta). Usar a mano: `set -a; . ~/bmt-secrets/postgres-api.env; set +a; psql -c 'SELECT 1'`.
 
-Autores: Íñigo Guzmán (infraestructura y permisos) y Sendoa (borrador del esquema inicial: `activos`, `inventario`, `cves_publicados`).
+Autores: Íñigo Guzmán (infraestructura y permisos) y Sendoa (esquema en `vigilante`: `activos`, `inventario`, `cves_publicados`, `coincidencias`, `alertas_kev`).

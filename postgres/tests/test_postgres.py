@@ -88,7 +88,11 @@ def test_extraer_bloque_tablas_estructura():
     assert "CREATE TABLE IF NOT EXISTS activos" in bloque
     assert "CREATE TABLE IF NOT EXISTS inventario" in bloque
     assert "CREATE TABLE IF NOT EXISTS cves_publicados" in bloque
+    assert "CREATE TABLE IF NOT EXISTS coincidencias" in bloque
+    assert "CREATE TABLE IF NOT EXISTS alertas_kev" in bloque
     assert "idx_inventario_cpe23_gin" in bloque
+    assert "idx_coincidencias_en_kev" in bloque
+    assert "idx_alertas_kev_detectada" in bloque
     assert "CREATE ROLE" not in bloque
 
     conn = _ConexionFalsa()

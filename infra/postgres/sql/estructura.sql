@@ -56,5 +56,33 @@ CREATE TABLE IF NOT EXISTS cves_publicados (
     publicado_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Coincidencias vulnerables entre servicios del inventario y CVEs/CPEs
+CREATE TABLE IF NOT EXISTS coincidencias (
+    id BIGSERIAL PRIMARY KEY,
+    ip INET NOT NULL,
+    puerto INTEGER NOT NULL CHECK (puerto BETWEEN 1 AND 65535),
+    producto TEXT,
+    version TEXT,
+    cve_id TEXT NOT NULL,
+    metodo TEXT NOT NULL CHECK (metodo IN ('cpe_exacto', 'rango_version')),
+    en_kev BOOLEAN NOT NULL DEFAULT false,
+    calculado_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_coincidencias_activo_cve UNIQUE (ip, puerto, cve_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_coincidencias_ip ON coincidencias (ip);
+CREATE INDEX IF NOT EXISTS idx_coincidencias_cve_id ON coincidencias (cve_id);
+CREATE INDEX IF NOT EXISTS idx_coincidencias_en_kev ON coincidencias (en_kev) WHERE en_kev;
+
+-- Alertas por CVEs en KEV que afectan al inventario del laboratorio
+CREATE TABLE IF NOT EXISTS alertas_kev (
+    cve_id TEXT NOT NULL,
+    ip INET NOT NULL,
+    detectada_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cve_id, ip)
+);
+
+CREATE INDEX IF NOT EXISTS idx_alertas_kev_detectada ON alertas_kev (detectada_at DESC);
+
 RESET ROLE;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO bmt_api;
