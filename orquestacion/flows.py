@@ -82,7 +82,8 @@ def tarea_scrapear_incibe(
         args.append("--refrescar")
     if forzar:
         args.append("--forzar")
-    timeout_s = 10800 if completa else 1800
+    carga_larga = completa or forzar or (max_paginas is not None and max_paginas > 10)
+    timeout_s = 10800 if carga_larga else 1800
     log.info("Lanzando scraper %s con args=%s (timeout=%ss)", fuente, args, timeout_s)
     return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=timeout_s)
 
@@ -344,6 +345,11 @@ def main():
     ap.add_argument("--dias", type=int, default=2)
     ap.add_argument("--completa", action="store_true", help="Carga completa en incibe-avisos")
     ap.add_argument("--refrescar", action="store_true", help="Re-descarga URLs ya guardadas en incibe-avisos")
+    ap.add_argument(
+        "--forzar",
+        action="store_true",
+        help="Ignora el techo de páginas/días en incibe-vulnerabilidades",
+    )
     ap.add_argument("--fallos-simulados", type=int, default=2)
     ap.add_argument("--sin-kafka", action="store_true")
     ap.add_argument("--limite-kafka", type=int, default=None)
@@ -376,6 +382,7 @@ def main():
         salida = flow_incibe_vulnerabilidades(
             dias=args.dias,
             max_paginas=max_paginas,
+            forzar=args.forzar,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
         )
