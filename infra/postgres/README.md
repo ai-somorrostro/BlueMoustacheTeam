@@ -43,13 +43,15 @@ Si existe el usuario `sendoa` en la GPU, se le copian `postgres-ingesta.env`, `k
 
 Desde **PowerShell en el portátil**: `scp -r infra/postgres infra/prefect g4-gpu:~/bmt-infra/`
 
-En **g4-gpu**, como `g4` (sin sudo):
+En **g4-gpu**, la vía **oficial** (ejecutada como `g4`, porque usa `sudo` y configura también bases, contraseñas y permisos) es `install_postgres.sh`:
 
 ```bash
 cd ~/bmt-infra/postgres && sed -i 's/\r$//' install_postgres.sh sql/* systemd/* && bash -n install_postgres.sh
 bash install_postgres.sh             # instala / actualiza y comprueba
 bash install_postgres.sh --verify    # solo las 14 comprobaciones
 ```
+
+Alternativa sin `sudo` (cuando las bases, usuarios y permisos ya existen en la máquina): `.venv/bin/python -m postgres.db --crear-tablas-base` ejecuta exactamente el mismo bloque SQL (`SET ROLE bmt_ingesta ...`) usando `~/bmt-secrets/postgres-ingesta.env`.
 
 Incluye 8 pruebas reales de permisos (crear y escribir, leer, no escribir, no crear, no entrar en otra base,
 contraseña incorrecta). Usar a mano: `set -a; . ~/bmt-secrets/postgres-api.env; set +a; psql -c 'SELECT 1'`.

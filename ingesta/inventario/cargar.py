@@ -5,6 +5,7 @@ Uso:
 """
 import argparse
 import csv
+from datetime import datetime
 import ipaddress
 import json
 import logging
@@ -56,6 +57,17 @@ def _validar_ip(valor):
     return str(ipaddress.ip_address(texto))
 
 
+def _validar_fecha_iso(valor):
+    texto = _texto_limpio(valor)
+    if not texto:
+        raise ValueError("fecha_escaneo vacía")
+    try:
+        datetime.fromisoformat(texto)
+    except ValueError as exc:
+        raise ValueError(f"fecha_escaneo inválida: {texto!r}") from exc
+    return texto
+
+
 def _entero_en_rango(valor, minimo, maximo, nombre, permitir_nulo=False):
     if valor is None or (isinstance(valor, str) and not valor.strip()):
         if permitir_nulo:
@@ -93,9 +105,7 @@ def normalizar_servicio(reg):
     escaneo_id = _texto_limpio(reg.get("escaneo_id"))
     if not escaneo_id:
         raise ValueError("escaneo_id vacío")
-    fecha_escaneo = _texto_limpio(reg.get("fecha_escaneo"))
-    if not fecha_escaneo:
-        raise ValueError("fecha_escaneo vacía")
+    fecha_escaneo = _validar_fecha_iso(reg.get("fecha_escaneo"))
     ip = _validar_ip(reg.get("ip"))
     puerto = _entero_en_rango(reg.get("puerto"), 1, 65535, "puerto")
 

@@ -106,6 +106,16 @@ def test_normalizar_servicio_con_campos_anulables():
             "estado_version": "confirmada",
         })
 
+    with pytest.raises(ValueError, match="fecha_escaneo"):
+        normalizar_servicio({
+            "escaneo_id": "scan-001",
+            "fecha_escaneo": "no-es-fecha",
+            "ip": "172.30.0.10",
+            "puerto": 80,
+            "protocolo": "tcp",
+            "estado_version": "confirmada",
+        })
+
 
 def test_cargar_activos_csv_aisla_filas_invalidas(tmp_path):
     csv_path = tmp_path / "activos.csv"

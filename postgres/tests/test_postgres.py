@@ -93,6 +93,9 @@ def test_extraer_bloque_tablas_estructura():
     assert "idx_inventario_cpe23_gin" in bloque
     assert "idx_coincidencias_en_kev" in bloque
     assert "idx_alertas_kev_detectada" in bloque
+    assert "chk_coincidencias_cve_id" in bloque
+    assert "chk_alertas_kev_cve_id" in bloque
+    assert "^CVE-[0-9]{4}-[0-9]{4,}$" in bloque
     assert "CREATE ROLE" not in bloque
 
     conn = _ConexionFalsa()

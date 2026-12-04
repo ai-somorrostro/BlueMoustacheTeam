@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS coincidencias (
     metodo TEXT NOT NULL CHECK (metodo IN ('cpe_exacto', 'rango_version')),
     en_kev BOOLEAN NOT NULL DEFAULT false,
     calculado_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_coincidencias_activo_cve UNIQUE (ip, puerto, cve_id)
+    CONSTRAINT uq_coincidencias_activo_cve UNIQUE (ip, puerto, cve_id),
+    CONSTRAINT chk_coincidencias_cve_id CHECK (cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$')
 );
 
 CREATE INDEX IF NOT EXISTS idx_coincidencias_ip ON coincidencias (ip);
@@ -79,8 +80,27 @@ CREATE TABLE IF NOT EXISTS alertas_kev (
     cve_id TEXT NOT NULL,
     ip INET NOT NULL,
     detectada_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (cve_id, ip)
+    PRIMARY KEY (cve_id, ip),
+    CONSTRAINT chk_alertas_kev_cve_id CHECK (cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$')
 );
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'chk_coincidencias_cve_id' AND conrelid = 'coincidencias'::regclass
+    ) THEN
+        ALTER TABLE coincidencias
+            ADD CONSTRAINT chk_coincidencias_cve_id CHECK (cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$');
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'chk_alertas_kev_cve_id' AND conrelid = 'alertas_kev'::regclass
+    ) THEN
+        ALTER TABLE alertas_kev
+            ADD CONSTRAINT chk_alertas_kev_cve_id CHECK (cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$');
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_alertas_kev_detectada ON alertas_kev (detectada_at DESC);
 
