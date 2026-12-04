@@ -147,3 +147,25 @@ def test_tarea_scrapear_incibe_usa_timeout_largo_en_completa(monkeypatch):
     flows.tarea_scrapear_incibe.fn("incibe_avisos", completa=False)
     flows.tarea_scrapear_incibe.fn("incibe_avisos", completa=True)
     assert timeouts == [1800, 10800]
+
+
+def test_tarea_publicar_kafka_propaga_solo_modificados(monkeypatch):
+    recibidos = []
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows.ConfigKafka,
+        "desde_entorno",
+        classmethod(lambda cls: SimpleNamespace(topic_cves="vigilante.cves")),
+    )
+    monkeypatch.setattr(flows, "crear_productor", lambda _cfg: object())
+    monkeypatch.setattr(
+        flows,
+        "publicar_cves",
+        lambda _p, _c, limite=None, solo_modificados=False: recibidos.append(
+            (limite, solo_modificados)
+        )
+        or {"enviados": 1, "confirmados": 1, "dlq": 0, "errores": 0, "pendientes": 0},
+    )
+
+    flows.tarea_publicar_kafka.fn(["cves"], limite=5, solo_modificados=True)
+    assert recibidos == [(5, True)]

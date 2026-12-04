@@ -141,7 +141,7 @@ def tarea_procesar_polars(dir_clean=None, dir_processed=None, dir_rechazados=Non
     retries=3,
     retry_delay_seconds=exponential_backoff(backoff_factor=5),
 )
-def tarea_publicar_kafka(fuentes, limite=None):
+def tarea_publicar_kafka(fuentes, limite=None, solo_modificados=False):
     """Publica las fuentes indicadas en sus topics Kafka (y logs a scraping.log)."""
     log = get_run_logger()
     cfg = ConfigKafka.desde_entorno()
@@ -167,7 +167,12 @@ def tarea_publicar_kafka(fuentes, limite=None):
             limite=limite,
         )
     if "cves" in fuentes or "todo" in fuentes:
-        resumen["cves"] = publicar_cves(productor, cfg, limite=limite)
+        resumen["cves"] = publicar_cves(
+            productor,
+            cfg,
+            limite=limite,
+            solo_modificados=solo_modificados,
+        )
     if "logs" in fuentes or "todo" in fuentes:
         resumen["logs"] = publicar_logs(productor, cfg, limite=limite)
 
@@ -261,6 +266,7 @@ def flow_cve_masiva(
     hasta_anio=None,
     publicar_kafka=True,
     limite_kafka=None,
+    solo_modificados=False,
 ):
     """Flow por fuente: descarga masiva -> normalización -> Polars -> Kafka."""
     desc = tarea_descargar_cve(
@@ -272,7 +278,12 @@ def flow_cve_masiva(
     informe = tarea_procesar_polars(wait_for=[norm])
     kafka_res = None
     if publicar_kafka:
-        kafka_res = tarea_publicar_kafka(["cves", "logs"], limite=limite_kafka, wait_for=[informe])
+        kafka_res = tarea_publicar_kafka(
+            ["cves", "logs"],
+            limite=limite_kafka,
+            solo_modificados=solo_modificados,
+            wait_for=[informe],
+        )
     return {"informe": informe, "kafka": kafka_res}
 
 
@@ -283,6 +294,7 @@ def flow_pipeline_completo(
     fuentes_cve=None,
     publicar_kafka=True,
     limite_kafka=None,
+    solo_modificados=False,
 ):
     """Flow maestro: actualiza todas las fuentes, integra en Polars y publica en Kafka."""
     t_av = tarea_scrapear_incibe("incibe_avisos", max_paginas=max_paginas_avisos)
@@ -292,7 +304,12 @@ def flow_pipeline_completo(
     informe = tarea_procesar_polars(wait_for=[t_av, t_vu, t_norm])
     kafka_res = None
     if publicar_kafka:
-        kafka_res = tarea_publicar_kafka(["todo"], limite=limite_kafka, wait_for=[informe])
+        kafka_res = tarea_publicar_kafka(
+            ["todo"],
+            limite=limite_kafka,
+            solo_modificados=solo_modificados,
+            wait_for=[informe],
+        )
     return {"informe": informe, "kafka": kafka_res}
 
 
@@ -331,6 +348,11 @@ def main():
     ap.add_argument("--sin-kafka", action="store_true")
     ap.add_argument("--limite-kafka", type=int, default=None)
     ap.add_argument(
+        "--solo-modificados",
+        action="store_true",
+        help="Publica solo CVEs nuevos o modificados frente a cves_publicados en PostgreSQL",
+    )
+    ap.add_argument(
         "--api-url",
         default=None,
         help="Sobreescribe PREFECT_API_URL (ej. http://127.0.0.1:4200/api)",
@@ -361,6 +383,7 @@ def main():
         salida = flow_cve_masiva(
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
+            solo_modificados=args.solo_modificados,
         )
     elif args.flow == "completo":
         salida = flow_pipeline_completo(
@@ -368,6 +391,7 @@ def main():
             dias_vulns=args.dias,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
+            solo_modificados=args.solo_modificados,
         )
     else:
         salida = flow_demo_fallo_recuperacion(fallos_simulados=args.fallos_simulados)
