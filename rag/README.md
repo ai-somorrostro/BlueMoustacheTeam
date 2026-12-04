@@ -19,6 +19,7 @@ trocea, calcula el embedding de cada trozo con `bmt-embed` (BAAI/bge-m3 en vLLM,
 - **Seguridad:** API key `bmt-ingest` (lee y escribe `vigilante-*`, no borra), CA del equipo, secretos fuera del repo
   (`~/bmt-secrets/es-ingest.env`, `~/bmt-secrets/vllm.env`). Corre en g4-gpu porque `bmt-embed` solo escucha en
   `127.0.0.1`.
+- **Sin saturar ES:** lee primero todos los documentos (un scroll abierto mientras se escribe caduca) y hace una pausa de 1 s tras cada lote (`--pausa`). Motivo: el 4/12, escribir 165.201 vectores sin pausa saturó el disco de los nodos y g4-es-node-2 salió del clúster (siguió funcionando con 2 nodos y réplicas). Para cargas grandes, además, se prepara el índice desde g4-lk con `elastic`: sin réplica ni refresco durante la carga, y se restauran al acabar.
 - **Limitación conocida:** si un aviso pasa a tener menos trozos, los sobrantes se quedan (la key no puede borrar).
 
 ## Uso (en g4-gpu)

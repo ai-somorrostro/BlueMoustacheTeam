@@ -67,6 +67,6 @@ def test_main_flujo_completo_sin_red(monkeypatch, tmp_path):
     guardados = []
     monkeypatch.setattr(m.ES, "guardar", lambda self, frags: guardados.extend(frags) or 0)
     monkeypatch.setattr(m.Embeddings, "calcular", lambda self, textos: [[0.1] * m.DIMENSIONES for _ in textos])
-    assert m.main(["--fuentes", "cves,avisos", "--cves", "todos"]) == 0
+    assert m.main(["--fuentes", "cves,avisos", "--cves", "todos", "--pausa", "0"]) == 0
     assert len(guardados) == 100 and all(len(f["embedding"]) == 1024 for f in guardados)
     assert len({f["fragmento_id"] for f in guardados}) == 100

@@ -40,6 +40,8 @@ SOLAPE = 200
 LOTE_EMBEDDINGS = 64
 LOTE_LECTURA = 500
 ANIOS_RECIENTES = 2
+# Pausa entre escrituras: los nodos de ES (2 vCPU, 4 GB) se saturaron el 4/12 escribiendo vectores sin parar
+PAUSA_DEFECTO = 1.0
 
 FUENTES = {
     "cves": "vigilante-cves",
@@ -206,7 +208,7 @@ class ES:
     def leer(self, indice: str, consulta: dict, limite: int | None):
         """Recorre el índice por páginas (scroll). Devuelve (id, _source)."""
         tam = min(LOTE_LECTURA, limite) if limite else LOTE_LECTURA
-        resp = self.pedir("POST", f"/{indice}/_search?scroll=2m", json={"size": tam, "query": consulta})
+        resp = self.pedir("POST", f"/{indice}/_search?scroll=5m", json={"size": tam, "query": consulta})
         leidos, scroll = 0, resp.get("_scroll_id")
         try:
             while resp["hits"]["hits"]:
@@ -215,7 +217,7 @@ class ES:
                     leidos += 1
                     if limite and leidos >= limite:
                         return
-                resp = self.pedir("POST", "/_search/scroll", json={"scroll": "2m", "scroll_id": scroll})
+                resp = self.pedir("POST", "/_search/scroll", json={"scroll": "5m", "scroll_id": scroll})
                 scroll = resp.get("_scroll_id")
         finally:
             if scroll:
@@ -284,6 +286,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cves", choices=["seleccion", "todos"], default="seleccion")
     ap.add_argument("--cves-extra", type=Path, help="fichero con un CVE por línea (p. ej. los del inventario)")
     ap.add_argument("--limite", type=int, help="máximo de documentos por fuente (pruebas)")
+    ap.add_argument("--pausa", type=float, default=PAUSA_DEFECTO, help="segundos de pausa tras cada lote escrito en ES (no saturar los nodos)")
     ap.add_argument("--prueba", action="store_true", help="3 documentos por fuente, enseña los fragmentos y no escribe")
     args = ap.parse_args(argv)
 
@@ -312,13 +315,23 @@ def main(argv=None) -> int:
             for p, v in zip(pendientes, vectores):
                 p["embedding"] = v
             err = 0 if args.prueba else es.guardar(pendientes)
+            if not args.prueba and args.pausa:
+                time.sleep(args.pausa)
             n = len(pendientes)
             pendientes = []
             return n, err
 
         frag = err = 0
-        for doc_id, d in es.leer(FUENTES[fuente], consulta, limite):
+        # Primero se leen todos los documentos y se cierra la lectura: si se calculan embeddings y se escribe
+        # mientras el scroll está abierto, ES lo da por caducado (404 search_context_missing, 4/12).
+        leidos = list(es.leer(FUENTES[fuente], consulta, limite))
+        log.info("%-16s %6d documentos leídos de %s", fuente, len(leidos), FUENTES[fuente])
+        t0, aviso = time.time(), 0
+        for doc_id, d in leidos:
             docs += 1
+            if docs - aviso >= 2000:          # progreso cada 2.000 documentos
+                aviso = docs
+                log.info("  %s: %d/%d documentos, %d fragmentos, %.0f s", fuente, docs, len(leidos), frag, time.time() - t0)
             nuevos = fragmentos_de(fuente, doc_id, d)
             if args.prueba:
                 for f in nuevos:
