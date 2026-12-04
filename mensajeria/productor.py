@@ -96,12 +96,25 @@ class _ContadorEntregas:
             self.confirmados += 1
 
 
+def _persistir_lote_publicados(conn_pg, pendientes_registro, registrar_fn):
+    """Guarda en PostgreSQL los CVEs cuya entrega ya confirmó Kafka."""
+    if conn_pg is None or not pendientes_registro:
+        return 0
+    total = registrar_fn(conn_pg, pendientes_registro)
+    conn_pg.commit()
+    pendientes_registro.clear()
+    return total
+
+
 def publicar_cves(
     productor,
     cfg,
     ruta_parquet=None,
     tamano_lote=5000,
     limite=None,
+    solo_modificados=False,
+    conn_pg=None,
+    hashes_publicados=None,
 ):
     """Publica `data/processed/cves.parquet` por lotes hacia `vigilante.cves`."""
     ruta = Path(ruta_parquet or (RAIZ / "data" / "processed" / "cves.parquet"))
@@ -109,68 +122,137 @@ def publicar_cves(
         log.warning("No existe %s; se omite publicación de CVEs.", ruta)
         return {"enviados": 0, "confirmados": 0, "dlq": 0, "errores": 0}
 
+    conectar_pg = None
+    leer_hashes_pg = None
+    registrar_pg = None
+    if solo_modificados or conn_pg is not None:
+        from postgres.db import (
+            conectar as conectar_pg,
+            leer_hashes_publicados as leer_hashes_pg,
+            registrar_cves_publicados as registrar_pg,
+        )
+
+    conn_activa = conn_pg
+    cerrar_conn = False
+    if solo_modificados and conn_activa is None and hashes_publicados is None:
+        conn_activa = conectar_pg()
+        cerrar_conn = True
+
     contador = _ContadorEntregas()
     enviados = 0
+    omitidos = 0
+    registrados = 0
     dlq = 0
     offset = 0
     ultimo_hito = 0
+    pendientes_registro = []
+    pendientes = 0
     lf = pl.scan_parquet(ruta)
 
-    while True:
-        pendiente = tamano_lote if limite is None else min(tamano_lote, limite - enviados)
-        if pendiente <= 0:
-            break
-        lote = lf.slice(offset, pendiente).collect()
-        if lote.is_empty():
-            break
+    try:
+        hashes_previos = {}
+        if solo_modificados:
+            if hashes_publicados is not None:
+                hashes_previos = hashes_publicados
+            elif conn_activa is not None:
+                hashes_previos = leer_hashes_pg(conn_activa)
 
-        for fila in lote.iter_rows(named=True):
-            cve_id = fila.get("cve_id")
-            if not isinstance(cve_id, str) or not cve_id.strip():
-                sobre = _construir_sobre_dlq(
-                    cfg.topic_cves,
-                    "clave_ausente",
-                    "Fila sin cve_id válido",
-                    json.dumps(_limpiar_valor(fila), ensure_ascii=False),
-                )
+        while True:
+            pendiente = tamano_lote if limite is None else min(tamano_lote, limite - enviados)
+            if pendiente <= 0:
+                break
+            lote = lf.slice(offset, pendiente).collect()
+            if lote.is_empty():
+                break
+
+            for fila in lote.iter_rows(named=True):
+                cve_id = fila.get("cve_id")
+                if not isinstance(cve_id, str) or not cve_id.strip():
+                    sobre = _construir_sobre_dlq(
+                        cfg.topic_cves,
+                        "clave_ausente",
+                        "Fila sin cve_id válido",
+                        json.dumps(_limpiar_valor(fila), ensure_ascii=False),
+                    )
+                    _enviar_con_reintento(
+                        productor,
+                        cfg.topic_dlq,
+                        serializar_json(sobre),
+                        on_delivery=contador.callback,
+                    )
+                    dlq += 1
+                    continue
+
+                cve_limpio = cve_id.strip()
+                hash_raw = fila.get("hash_contenido")
+                hash_str = hash_raw.strip() if isinstance(hash_raw, str) else ""
+                if (
+                    solo_modificados
+                    and cve_limpio in hashes_previos
+                    and hashes_previos[cve_limpio] == hash_str
+                ):
+                    omitidos += 1
+                    continue
+
+                if conn_activa is not None:
+
+                    def _al_entregar(err, msg, cve=cve_limpio, h=hash_str):
+                        contador.callback(err, msg)
+                        if err is None and h:
+                            pendientes_registro.append((cve, h))
+
+                    cb = _al_entregar
+                else:
+                    cb = contador.callback
+
+                payload = serializar_json(fila)
                 _enviar_con_reintento(
-                    productor, cfg.topic_dlq, serializar_json(sobre), on_delivery=contador.callback
+                    productor,
+                    cfg.topic_cves,
+                    payload,
+                    clave_bytes=cve_limpio.encode("utf-8"),
+                    on_delivery=cb,
                 )
-                dlq += 1
-                continue
+                enviados += 1
 
-            payload = serializar_json(fila)
-            _enviar_con_reintento(
-                productor,
-                cfg.topic_cves,
-                payload,
-                clave_bytes=cve_id.strip().encode("utf-8"),
-                on_delivery=contador.callback,
-            )
-            enviados += 1
+            productor.poll(0)
+            if conn_activa is not None and len(pendientes_registro) >= tamano_lote:
+                registrados += _persistir_lote_publicados(
+                    conn_activa, pendientes_registro, registrar_pg
+                )
 
-        productor.poll(0)
-        hito_actual = enviados // 50000
-        if hito_actual > ultimo_hito:
-            ultimo_hito = hito_actual
-            log.info(
-                "Progreso CVEs: enviados=%d confirmados=%d errores=%d",
-                enviados,
-                contador.confirmados,
-                contador.errores_entrega,
-            )
-        offset += lote.height
-        if lote.height < pendiente:
-            break
+            hito_actual = enviados // 50000
+            if hito_actual > ultimo_hito:
+                ultimo_hito = hito_actual
+                log.info(
+                    "Progreso CVEs: enviados=%d confirmados=%d errores=%d",
+                    enviados,
+                    contador.confirmados,
+                    contador.errores_entrega,
+                )
+            offset += lote.height
+            if lote.height < pendiente:
+                break
 
-    pendientes = int(productor.flush(60) or 0)
-    return {
+        pendientes = int(productor.flush(60) or 0)
+        registrados += _persistir_lote_publicados(
+            conn_activa, pendientes_registro, registrar_pg
+        )
+    finally:
+        if cerrar_conn and conn_activa is not None:
+            conn_activa.close()
+
+    res = {
         "enviados": enviados,
         "confirmados": contador.confirmados,
         "dlq": dlq,
         "errores": contador.errores_entrega,
         "pendientes": pendientes,
     }
+    if solo_modificados or conn_activa is not None:
+        res["omitidos"] = omitidos
+        res["registrados"] = registrados
+    return res
 
 
 def publicar_jsonl(
@@ -402,6 +484,11 @@ def main():
     )
     ap.add_argument("--limite", type=int, default=None, help="Máximo de mensajes por fuente")
     ap.add_argument("--desde-inicio", action="store_true", help="Relee logs desde el byte 0")
+    ap.add_argument(
+        "--solo-modificados",
+        action="store_true",
+        help="Publica solo CVEs nuevos o modificados frente a cves_publicados en PostgreSQL",
+    )
     args = ap.parse_args()
 
     cfg = ConfigKafka.desde_entorno()
@@ -427,7 +514,12 @@ def main():
             limite=args.limite,
         )
     if args.fuente in ("cves", "todo"):
-        resumen["cves"] = publicar_cves(productor, cfg, limite=args.limite)
+        resumen["cves"] = publicar_cves(
+            productor,
+            cfg,
+            limite=args.limite,
+            solo_modificados=args.solo_modificados,
+        )
     if args.fuente in ("logs", "todo"):
         resumen["logs"] = publicar_logs(
             productor,
