@@ -1,0 +1,7 @@
+version,modelo,n_preguntas,fidelidad,relevancia_respuesta,relevancia_contexto,abstenciones,latencia_p50_ms,latencia_p95_ms,tokens_s,tokens_salida_media,vram_pesos_gb,fecha
+L1,Qwen3-8B bf16,24,0.917,1.0,0.958,0,1010,1635,73.6,110.0,15.27,2026-12-06 18:49
+L2,Qwen3-8B fp8,24,0.917,1.0,0.958,0,794,1225,96.0,99.4,8.8,2026-12-06 18:51
+L3,Foundation-Sec-8B-Instruct bf16,24,0.917,1.0,0.958,0,1668,3698,72.8,135.2,15.01,2026-12-06 18:54
+L4,Foundation-Sec-8B-Instruct fp8,24,1.0,1.0,0.958,0,1123,1757,106.1,132.8,8.5,2026-12-06 18:56
+L5,Foundation-Sec-8B-Reasoning bf16,24,0.875,1.0,0.958,0,5549,7393,75.2,396.9,15.01,2026-12-06 18:58
+L6,Foundation-Sec-8B-Reasoning fp8,24,0.875,1.0,0.958,0,3732,6889,114.5,459.4,8.5,2026-12-06 19:01
