@@ -120,7 +120,7 @@ Para priorizar usamos cuatro señales:
 | Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
-| Laboratorio aislado e inventario con nmap | Pendiente |
+| Laboratorio aislado (Docker sin internet) e inventario con nmap, cargado en PostgreSQL | Hecho — [lab](lab/README.md) |
 | Agente, API y evaluación | Pendiente |
 
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
@@ -151,6 +151,7 @@ ingesta/
   config/           fuentes.yml: frecuencia, pausas y límites
   tests/            tests con páginas guardadas (sin red)
 procesamiento/      calidad, deduplicación e integración a data/processed/
+lab/                laboratorio aislado, escaneo nmap, parser e inventario ficticio
 docs/evidencias/    capturas y logs de las pruebas
 ```
 
