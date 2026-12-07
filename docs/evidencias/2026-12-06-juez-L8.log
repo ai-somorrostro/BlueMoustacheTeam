@@ -1,0 +1,25 @@
+22:26:07 [INFO] q01 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=0
+22:26:13 [INFO] q04 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:19 [INFO] q06 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:24 [INFO] q07 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:29 [INFO] q09 fidelidad=0 relevancia_respuesta=1 relevancia_contexto=1
+22:26:36 [INFO] q10 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:42 [INFO] q11 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:48 [INFO] q12 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:26:54 [INFO] q13 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:00 [INFO] q14 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:06 [INFO] q15 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:12 [INFO] q16 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:18 [INFO] q17 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:26 [INFO] q18 fidelidad=0 relevancia_respuesta=1 relevancia_contexto=1
+22:27:33 [INFO] q19 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:40 [INFO] q20 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:46 [INFO] q21 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:51 [INFO] q23 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:27:57 [INFO] q24 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:28:02 [INFO] q25 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:28:07 [INFO] q27 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:28:12 [INFO] q28 fidelidad=0 relevancia_respuesta=1 relevancia_contexto=1
+22:28:18 [INFO] q29 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:28:23 [INFO] q30 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+22:28:23 [INFO] L8: {'fidelidad': np.float64(0.88), 'relevancia_respuesta': np.float64(1.0), 'relevancia_contexto': np.float64(0.96)} -> /home/g4/bmt/rag/eval/llm/L8-juez.jsonl
