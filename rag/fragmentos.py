@@ -246,12 +246,14 @@ class ES:
         """Borra de vigilante-fragmentos los trozos de CVE que hoy están Rejected (revisión de Diego en #25):
         el filtro NO_RECHAZADOS evita vectorizarlos de nuevo, pero no quita los que ya se cargaron antes
         (o los que el NVD rechace después). Solo toca fragmentos de fuente cves: los avisos de INCIBE que
-        mencionen un CVE rechazado se quedan. Usa el privilegio delete que la key ya tiene en ese índice."""
+        mencionen un CVE rechazado se quedan. Usa el privilegio delete que la key ya tiene en ese índice.
+        Sin refresh=true: forzar el refresco pide el privilegio maintenance, que la key de ingesta no tiene
+        a propósito (ES devuelve 403); el índice refresca solo cada 30 s."""
         ids = [doc_id for doc_id, _ in self.leer(FUENTES["cves"], NO_RECHAZADOS, None)]
         borrados = 0
         for i in range(0, len(ids), 5000):
             consulta = {"bool": {"filter": [{"term": {"fuente": "cves"}}, {"terms": {"cve_ids": ids[i:i + 5000]}}]}}
-            resp = self.pedir("POST", f"/{INDICE_DESTINO}/_delete_by_query?conflicts=proceed&refresh=true",
+            resp = self.pedir("POST", f"/{INDICE_DESTINO}/_delete_by_query?conflicts=proceed&refresh=false",
                               json={"query": consulta})
             borrados += resp.get("deleted", 0)
         log.info("CVE rechazados: %d en %s, %d fragmentos suyos borrados de %s",

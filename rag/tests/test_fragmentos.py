@@ -142,6 +142,7 @@ def test_purgar_rechazados_borra_solo_fragmentos_de_cve_por_lotes(monkeypatch):
     assert es.purgar_rechazados() == 4
     assert leidas == [("vigilante-cves", {"term": {"estado": "Rejected"}})]
     assert len(llamadas) == 2 and all(r.startswith("/vigilante-fragmentos/_delete_by_query") for r, _ in llamadas)
+    assert all("refresh=true" not in r for r, _ in llamadas)  # refrescar pide maintenance (9/12: HTTP 403)
     filtro = llamadas[0][1]["query"]["bool"]["filter"]
     assert filtro[0] == {"term": {"fuente": "cves"}} and len(filtro[1]["terms"]["cve_ids"]) == 5000
     assert llamadas[1][1]["query"]["bool"]["filter"][1]["terms"]["cve_ids"] == ["CVE-2026-5000"]
