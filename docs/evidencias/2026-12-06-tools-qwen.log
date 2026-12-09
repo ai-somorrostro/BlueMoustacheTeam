@@ -1,0 +1,3 @@
+Qwen3-8B fp8 | ¿Estoy afectado por la CVE-2024-3400?         | tool_calls=[('buscar_cve', '{"cve_id": "CVE-2024-3400"}')] | texto="<think>\nOkay, the user is asking if they're affected by CVE-2024-3400. First, I need to figure out what that CVE is abou"
+Qwen3-8B fp8 | Dame los detalles de CVE-2021-44228 y dime si | tool_calls=[('buscar_cve', '{"cve_id": "CVE-2021-44228"}')] | texto="<think>\nOkay, the user is asking for details about CVE-2021-44228 and wants to know if it's critical. Let me start by re"
+RESULTADO Qwen3-8B fp8: 2/2 llamadas a herramienta correctas

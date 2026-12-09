@@ -1,0 +1,87 @@
+20:20:31 [INFO]  install_vllm.sh modo=instalar usuario=g4 vllm=0.34.0
+20:20:31 [INFO]  == 1. Entorno ==
+  GPU: NVIDIA A800 40GB Active, 580.159.03, 40960 MiB, 2023 MiB
+20:20:31 [INFO]  Python 3.12.3, 680 GB libres
+20:20:31 [INFO]  == 2. Usuario y carpetas ==
+20:20:31 [INFO]  == 3. venv con vllm==0.34.0 ==
+20:20:35 [INFO]  vllm 0.34.0 ya instalado: sin cambios
+20:20:38 [INFO]  probando torch + CUDA en la GPU
+  torch 2.14.0+cu130 · CUDA 13.0 · NVIDIA A800 40GB Active
+20:20:40 [INFO]  == 4. Configuración ==
+20:20:40 [INFO]  actualizado /etc/vllm/llm.env
+20:20:40 [INFO]  API key existente: se mantiene
+20:20:40 [INFO]  copia de la API key para g4 en /home/g4/bmt-secrets/vllm.env (600)
+20:20:40 [INFO]  == 5. Modelos (caché en /srv/vllm/hf) ==
+20:20:40 [INFO]  comprobando Qwen/Qwen3-8B (llm)
+Fetching 15 files:   0%|          | 0/15 [00:00<?, ?it/s]Fetching 15 files: 100%|██████████| 15/15 [00:00<00:00, 2633.29it/s]
+  listo en /srv/vllm/hf/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218
+20:20:41 [INFO]  comprobando BAAI/bge-m3 (embed)
+Fetching 14 files:   0%|          | 0/14 [00:00<?, ?it/s]Fetching 14 files: 100%|██████████| 14/14 [00:00<00:00, 2343.65it/s]
+  listo en /srv/vllm/hf/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181
+20:20:42 [INFO]  == 6. systemd ==
+20:20:42 [INFO]  == 7. Servicios ==
+20:20:42 [INFO]  arrancando vllm@llm (la primera vez tarda: compila y captura CUDA graphs)
+20:21:42 [INFO]  esperando a vllm@llm... 60s
+20:22:22 [INFO]  vllm@llm responde en /health (100s)
+20:22:22 [INFO]  vllm@embed sin cambios: servicio intacto
+20:22:22 [INFO]  == 8. Verificación ==
+-- vllm@llm · Qwen/Qwen3-8B · puerto 8000
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8000
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-llm
+  [OK]    chat/completions -> 200 con texto
+  respuesta: OK. | tokens: 23
+-- vllm@embed · BAAI/bge-m3 · puerto 8001
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8001
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-embed
+  [OK]    embeddings -> 200 con 2 vectores
+  dimensiones: 1024 | similitud es-en de la misma frase: 0.931
+-- seguridad y versiones
+  [OK]    secret.env root:vllm 640
+  [OK]    copia de la key del usuario en 600
+  [OK]    venv propiedad de root (vllm no puede modificarlo)
+  [OK]    vllm == 0.34.0
+  endurecimiento systemd: ACTIVO (strict, NoNewPrivileges=yes)
+  GPU (usada, total, uso): 19545 MiB, 40960 MiB, 0 %
+
+20:22:24 [INFO]  Resultado: 20 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-06-vllm-instalar.log
+20:22:24 [INFO]  install_vllm.sh modo=verificar usuario=g4 vllm=0.34.0
+20:22:24 [INFO]  == 8. Verificación ==
+-- vllm@llm · Qwen/Qwen3-8B · puerto 8000
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8000
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-llm
+  [OK]    chat/completions -> 200 con texto
+  respuesta: OK. | tokens: 23
+-- vllm@embed · BAAI/bge-m3 · puerto 8001
+  [OK]    servicio activo
+  [OK]    arranca con el sistema
+  [OK]    proceso como usuario vllm
+  [OK]    escucha solo en 127.0.0.1:8001
+  [OK]    /health sin key -> 200
+  [OK]    /v1/models sin key -> 401
+  [OK]    /v1/models con key -> 200 y sirve bmt-embed
+  [OK]    embeddings -> 200 con 2 vectores
+  dimensiones: 1024 | similitud es-en de la misma frase: 0.931
+-- seguridad y versiones
+  [OK]    secret.env root:vllm 640
+  [OK]    copia de la key del usuario en 600
+  [OK]    venv propiedad de root (vllm no puede modificarlo)
+  [OK]    vllm == 0.34.0
+  endurecimiento systemd: ACTIVO (strict, NoNewPrivileges=yes)
+  GPU (usada, total, uso): 19545 MiB, 40960 MiB, 0 %
+
+20:22:26 [INFO]  Resultado: 20 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-06-vllm-verificar.log
