@@ -242,6 +242,22 @@ class ES:
                 except RuntimeError:
                     pass
 
+    def purgar_rechazados(self) -> int:
+        """Borra de vigilante-fragmentos los trozos de CVE que hoy están Rejected (revisión de Diego en #25):
+        el filtro NO_RECHAZADOS evita vectorizarlos de nuevo, pero no quita los que ya se cargaron antes
+        (o los que el NVD rechace después). Solo toca fragmentos de fuente cves: los avisos de INCIBE que
+        mencionen un CVE rechazado se quedan. Usa el privilegio delete que la key ya tiene en ese índice."""
+        ids = [doc_id for doc_id, _ in self.leer(FUENTES["cves"], NO_RECHAZADOS, None)]
+        borrados = 0
+        for i in range(0, len(ids), 5000):
+            consulta = {"bool": {"filter": [{"term": {"fuente": "cves"}}, {"terms": {"cve_ids": ids[i:i + 5000]}}]}}
+            resp = self.pedir("POST", f"/{INDICE_DESTINO}/_delete_by_query?conflicts=proceed&refresh=true",
+                              json={"query": consulta})
+            borrados += resp.get("deleted", 0)
+        log.info("CVE rechazados: %d en %s, %d fragmentos suyos borrados de %s",
+                 len(ids), FUENTES["cves"], borrados, INDICE_DESTINO)
+        return borrados
+
     def guardar(self, fragmentos: list[dict]) -> int:
         """Escribe con _bulk (acción index: sobrescribe si ya existe). Devuelve los errores."""
         lineas = []
@@ -331,6 +347,8 @@ def main(argv=None) -> int:
     ap.add_argument("--pausa", type=float, default=PAUSA_DEFECTO, help="segundos de pausa tras cada lote escrito en ES (no saturar los nodos)")
     ap.add_argument("--limpiar", action="store_true", help="busca trozos sobrantes también en los CVE de un solo trozo (más lento)")
     ap.add_argument("--prueba", action="store_true", help="3 documentos por fuente, enseña los fragmentos y no escribe")
+    ap.add_argument("--purgar-rechazados", action="store_true",
+                    help="solo borra los fragmentos de CVE Rejected (sin vectorizar nada) y termina")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
@@ -338,12 +356,17 @@ def main(argv=None) -> int:
     cargar_env(ENV_VLLM)
     es, emb = ES(limpiar=args.limpiar), Embeddings()
     limite = 3 if args.prueba else args.limite
+    if args.purgar_rechazados:
+        es.purgar_rechazados()
+        return 0
 
     total_docs = total_frag = total_err = 0
     inicio = time.time()
     for fuente in [f.strip() for f in args.fuentes.split(",") if f.strip()]:
         if fuente not in FUENTES:
             sys.exit(f"fuente desconocida: {fuente} (válidas: {', '.join(FUENTES)})")
+        if fuente == "cves" and not args.prueba:
+            es.purgar_rechazados()  # cada carga de CVE deja el índice sin rechazados (también los nuevos del NVD)
         consulta = consulta_cves(args.cves) if fuente == "cves" else {"match_all": {}}
         if fuente == "cves" and args.cves_extra:
             extra = [l.strip().upper() for l in args.cves_extra.read_text().splitlines() if l.strip()]

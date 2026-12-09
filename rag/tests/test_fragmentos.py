@@ -67,7 +67,10 @@ def test_main_flujo_completo_sin_red(monkeypatch, tmp_path):
     guardados = []
     monkeypatch.setattr(m.ES, "guardar", lambda self, frags: guardados.extend(frags) or 0)
     monkeypatch.setattr(m.Embeddings, "calcular", lambda self, textos: [[0.1] * m.DIMENSIONES for _ in textos])
+    purgas = []
+    monkeypatch.setattr(m.ES, "purgar_rechazados", lambda self: purgas.append(1) or 0)
     assert m.main(["--fuentes", "cves,avisos", "--cves", "todos", "--pausa", "0"]) == 0
+    assert purgas == [1]  # la carga de CVE purga antes los rechazados
     assert len(guardados) == 100 and all(len(f["embedding"]) == 1024 for f in guardados)
     assert len({f["fragmento_id"] for f in guardados}) == 100
 
@@ -124,3 +127,33 @@ def test_nunca_vectoriza_cve_rechazados():
     from rag.fragmentos import consulta_cves, NO_RECHAZADOS
     for modo in ("seleccion", "todos"):
         assert NO_RECHAZADOS in consulta_cves(modo)["bool"]["must_not"]
+
+
+def test_purgar_rechazados_borra_solo_fragmentos_de_cve_por_lotes(monkeypatch):
+    """Revisión de Diego (#25): los fragmentos de CVE Rejected cargados antes del filtro también se borran."""
+    import rag.fragmentos as m
+    monkeypatch.setenv("ES_API_KEY_ENCODED", "x")
+    es = m.ES()
+    leidas = []
+    rechazados = [(f"CVE-2026-{i}", {}) for i in range(5001)]
+    monkeypatch.setattr(es, "leer", lambda indice, consulta, limite: leidas.append((indice, consulta)) or iter(rechazados))
+    llamadas = []
+    monkeypatch.setattr(es, "pedir", lambda metodo, ruta, json=None, **kw: llamadas.append((ruta, json)) or {"deleted": 2})
+    assert es.purgar_rechazados() == 4
+    assert leidas == [("vigilante-cves", {"term": {"estado": "Rejected"}})]
+    assert len(llamadas) == 2 and all(r.startswith("/vigilante-fragmentos/_delete_by_query") for r, _ in llamadas)
+    filtro = llamadas[0][1]["query"]["bool"]["filter"]
+    assert filtro[0] == {"term": {"fuente": "cves"}} and len(filtro[1]["terms"]["cve_ids"]) == 5000
+    assert llamadas[1][1]["query"]["bool"]["filter"][1]["terms"]["cve_ids"] == ["CVE-2026-5000"]
+
+
+def test_purgar_rechazados_solo_purga_y_termina(monkeypatch, tmp_path):
+    import rag.fragmentos as m
+    env = tmp_path / "x.env"
+    env.write_text("ES_API_KEY_ENCODED=abc\nVLLM_API_KEY=" "k\nVLLM_EMBED_URL=http://127.0.0.1:8001/v1\n")
+    monkeypatch.setattr(m, "ENV_ES", env)
+    monkeypatch.setattr(m, "ENV_VLLM", env)
+    purgas = []
+    monkeypatch.setattr(m.ES, "purgar_rechazados", lambda self: purgas.append(1) or 0)
+    monkeypatch.setattr(m.ES, "leer", lambda *a: (_ for _ in ()).throw(AssertionError("no debe leer")))
+    assert m.main(["--purgar-rechazados"]) == 0 and purgas == [1]

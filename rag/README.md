@@ -22,7 +22,7 @@ trocea, calcula el embedding de cada trozo con `bmt-embed` (BAAI/bge-m3 en vLLM,
 - **Sin saturar ES:** lee primero todos los documentos (un scroll abierto mientras se escribe caduca) y hace una pausa de 1 s tras cada lote (`--pausa`). Motivo: el 4/12, escribir 165.201 vectores sin pausa saturó el disco de los nodos y g4-es-node-2 salió del clúster (siguió funcionando con 2 nodos y réplicas). Para cargas grandes, además, se prepara el índice desde g4-lk con `elastic`: sin réplica ni refresco durante la carga, y se restauran al acabar.
 - **Trozos sobrantes:** si un documento pasa a tener menos trozos (un aviso de 3 a 2), se borran los que sobran con `_delete_by_query` (revisión de Diego). Para eso la key `bmt-ingest` tiene el privilegio `delete` **solo en `vigilante-fragmentos`** (índice derivado que se puede regenerar), nunca en los índices de datos ni `delete_index`.
 - **CVE de cada aviso:** se buscan también en el texto (descripción, detalle, solución, recursos afectados), no solo en los campos estructurados; así un aviso queda enlazado con sus CVE aunque INCIBE solo los nombre en el texto.
-- **Sin CVE rechazados:** los CVE con estado `Rejected` (retirados por su autor) nunca se vectorizan.
+- **Sin CVE rechazados:** los CVE con estado `Rejected` (retirados por su autor) nunca se vectorizan, y cada carga de CVE borra antes los fragmentos de los que ya estaban cargados o que el NVD ha rechazado después (revisión de Diego: el 9/12 había 1.178 en `vigilante-fragmentos`). Solo se borran fragmentos de fuente `cves`; los avisos de INCIBE que citen uno se quedan. Para purgar sin vectorizar nada: `--purgar-rechazados`.
 - **Robustez** (revisión de Sendoa): reintenta si ES responde 429/502/503/504, la cabecera se acota a 300 caracteres y no escribe `None` si falta la gravedad.
 
 ## Uso (en g4-gpu)
@@ -32,6 +32,7 @@ python3 -m venv ~/venv-rag && ~/venv-rag/bin/pip install -q -r rag/requirements.
 ~/venv-rag/bin/python -m pytest -q rag/tests          # pruebas sin red
 ~/venv-rag/bin/python -m rag.fragmentos --prueba      # 3 docs por fuente: enseña los fragmentos, no escribe
 ~/venv-rag/bin/python -m rag.fragmentos               # carga normal
+~/venv-rag/bin/python -m rag.fragmentos --purgar-rechazados   # solo borra fragmentos de CVE Rejected
 ~/venv-rag/bin/python -m rag.buscar "¿hay vulnerabilidades críticas en routers D-Link?"   # búsqueda kNN de prueba
 ```
 
