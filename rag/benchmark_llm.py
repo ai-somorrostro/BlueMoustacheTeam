@@ -195,7 +195,13 @@ def resumen(args) -> None:
     filas = []
     for ruta in sorted(DIR_LLM.glob("*-juez.jsonl")):
         version = ruta.name.removesuffix("-juez.jsonl")
-        resp, juicios = leer_jsonl(DIR_LLM / f"{version}.jsonl"), leer_jsonl(ruta)
+        respuestas = DIR_LLM / f"{version}.jsonl"
+        resp = leer_jsonl(respuestas) if respuestas.exists() else []
+        juicios = leer_jsonl(ruta)
+        if not resp or not juicios:
+            # Revisión de Sendoa: una versión a medias (sin respuestas o sin juicios) no rompe el resumen
+            log.warning("%s: sin respuestas o sin juicios, se salta (relanza generar/juzgar)", version)
+            continue
         lat = [r["latencia_ms"] for r in resp]
         fila = {"version": version, "modelo": resp[0]["modelo"], "n_preguntas": len(resp),
                 "abstenciones": sum(ABSTENCION.rstrip(".") in r["respuesta"] for r in resp),

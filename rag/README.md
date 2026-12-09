@@ -126,17 +126,21 @@ el esquema JSON del juez son los del profesor, sin cambios.
 | Phi-4-mini-instruct | 3-4 (dice "no" cuando el contexto dice que sí; XSS como "redirección") | 0/2 | 64 |
 
 **Cómo leerlo:**
-- Con 24 preguntas, cada fallo vale 0,04: las diferencias de fidelidad (0,88-1,00) son de 1 a 3 preguntas y **no son
-  significativas**. Relevancia de la respuesta = 1,00 en todos es un techo (preguntas generadas a partir de los textos);
-  el set del Vi 11, escrito a mano, lo romperá. Relevancia del contexto igual en los 6 = el juez es coherente (mismo
-  contexto para todos).
+- Con 24 preguntas, cada fallo vale 0,04: las diferencias de fidelidad (0,88-1,00) son de 1 a 3 preguntas. Con una
+  muestra tan pequeña y sin análisis estadístico (haría falta un análisis pareado con intervalos de confianza o más
+  preguntas), **estos números no permiten concluir** que un modelo sea más fiel que otro; por eso la decisión se apoya
+  también en la revisión manual de invenciones y en el uso de herramientas (revisión de Diego). Relevancia de la
+  respuesta = 1,00 en todos es un techo (preguntas generadas a partir de los textos); el set del Vi 11, escrito a mano,
+  lo romperá. Relevancia del contexto igual en los 6 es lo esperable, porque todos reciben el mismo contexto: solo
+  sirve de control de consistencia del juez entre ejecuciones, no demuestra que el juez acierte; eso lo medirá la
+  calibración con etiquetas humanas (revisión de Diego).
 - **Revisión manual de los "no fiel":** unos 6 son errores del juez, que castiga **omisiones** ("no menciona el CVSS",
   "no lista todos los modelos") aunque la definición de fidelidad solo pide que lo dicho esté en el contexto, y un caso
   donde niega que CWE-79 sea XSS. Las invenciones reales son de Foundation-Sec: "ejecutar código arbitrario" que no está
   en el contexto (L3 q18), CVSS de otro CVE (L5 q15), "autenticados" en vez de "no autenticados" (L6 q29). **Qwen3-8B
   no tiene ninguna invención real ni en bf16 ni en FP8.** Ese sesgo del juez es lo que mide la calibración con
   etiquetas humanas (`rag/eval/etiquetas_humanas.csv`, kappa de Cohen).
-- **FP8:** -43 % de VRAM y más rápido en los tres modelos, sin pérdida de calidad medible.
+- **FP8:** -43 % de VRAM y más rápido en los tres modelos, sin pérdida de calidad observada en este set (misma advertencia de tamaño de muestra).
 - **Tamaño:** los de ~4B (Qwen3-4B, Phi-4-mini) ocupan la mitad (~4,4 GiB) y son más rápidos, pero inventan más; Phi-4-mini
   además no usa herramientas. Granite-4.1-8B es la alternativa más seria (usa herramientas), pero escribe respuestas muy
   largas (2,3 s de mediana) y confundió un identificador de CVE.

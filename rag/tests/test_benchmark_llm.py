@@ -44,3 +44,15 @@ def test_generar_juzgar_resumen_sin_red(monkeypatch, tmp_path):
     b.main(["resumen"])
     fila = (tmp_path / "r.csv").read_text().splitlines()[1]
     assert fila.startswith("L9,prueba,1,1.0,1.0,1.0,0,")
+
+
+def test_resumen_salta_versiones_sin_respuestas_o_sin_juicios(monkeypatch, tmp_path):
+    """Revisión de Sendoa: un .jsonl vacío o que falta no rompe el resumen; se salta esa versión."""
+    d = tmp_path / "llm"
+    d.mkdir()
+    (d / "L1-juez.jsonl").write_text("")                       # juicios vacíos
+    (d / "L2-juez.jsonl").write_text('{"fidelidad": 1}\n')    # juicios sin respuestas (no existe L2.jsonl)
+    monkeypatch.setattr(b, "DIR_LLM", d)
+    monkeypatch.setattr(b, "RESULTADOS", tmp_path / "r.csv")
+    b.main(["resumen"])
+    assert (tmp_path / "r.csv").read_text().splitlines()[1:] == []
