@@ -122,6 +122,7 @@ Para priorizar usamos cuatro señales:
 | Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
+| Laboratorio aislado (Docker sin internet) e inventario con nmap | Hecho — [lab](lab/README.md) |
 | Inventario del laboratorio en PostgreSQL (3 activos, 23 servicios, 481 coincidencias, 4 KEV) | Hecho — [ingesta/inventario](ingesta/inventario/cargar.py) |
 | Agente, API y evaluación | En curso |
 
@@ -157,6 +158,7 @@ procesamiento/      calidad, deduplicación e integración con Polars a data/pro
 mensajeria/         productor incremental (--solo-modificados), consumidor y DLQ de Kafka
 orquestacion/       flows y tasks de Prefect con reintentos y backoff exponencial
 postgres/           configuración, esquema base, consultas operativas, alertas KEV y benchmark
+lab/                laboratorio aislado, escaneo nmap, parser e inventario ficticio
 docs/
   diseno-pipeline-datos.md    diseño completo del pipeline de datos y diagrama
   diseno-base-datos.md        diseño de PostgreSQL, índices y comparativa EXPLAIN ANALYZE
