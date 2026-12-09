@@ -113,15 +113,17 @@ Para priorizar usamos cuatro señales:
 | Scraper de avisos de INCIBE-CERT | Hecho — [ingesta](ingesta/contrato-salida.md) |
 | Descarga de NVD, cvelistV5, KEV, EPSS y CWE → Parquet con Polars | Hecho — [ingesta/cve](ingesta/cve/README.md) |
 | Procesamiento, calidad e integración final → `data/processed/cves.parquet` | Hecho — [procesamiento](procesamiento/pipeline.py) |
+| Mensajería Kafka (`productor`, `consumidor`, DLQ y `--solo-modificados`) | Hecho — [mensajeria](mensajeria/consumidor.py) |
+| Orquestación Prefect (`incibe-avisos`, `incibe-vulnerabilidades`, `cve-masiva`, `completo`, `alertas-kev`, `demo-fallo`) | Hecho — [orquestacion](orquestacion/flows.py) |
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
-| PostgreSQL 16 (bases vigilante y prefect, usuario de solo lectura para la API) y Prefect server 3.9.6, solo en la GPU | Hecho — [infra/postgres](infra/postgres/README.md), [infra/prefect](infra/prefect/README.md) |
+| PostgreSQL 16 (5 tablas en `vigilante`, inventario cargado, consultas operativas, alertas KEV y `EXPLAIN ANALYZE`) y Prefect server 3.9.6 | Hecho — [infra/postgres](infra/postgres/README.md), [postgres](postgres/consultas.py) |
 | Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
-| Laboratorio aislado e inventario con nmap | Pendiente |
-| Agente, API y evaluación | Pendiente |
+| Inventario del laboratorio en PostgreSQL (3 activos, 23 servicios, 481 coincidencias, 4 KEV) | Hecho — [ingesta/inventario](ingesta/inventario/cargar.py) |
+| Agente, API y evaluación | En curso |
 
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
 respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a `yellow`
@@ -148,10 +150,17 @@ infra/
 ingesta/
   scrapers/         una fuente por fichero
   cve/              descarga y normalización masiva de CVE
+  inventario/       cargador idempotente de activos.csv e inventario.jsonl a PostgreSQL
   config/           fuentes.yml: frecuencia, pausas y límites
   tests/            tests con páginas guardadas (sin red)
-procesamiento/      calidad, deduplicación e integración a data/processed/
-docs/evidencias/    capturas y logs de las pruebas
+procesamiento/      calidad, deduplicación e integración con Polars a data/processed/
+mensajeria/         productor incremental (--solo-modificados), consumidor y DLQ de Kafka
+orquestacion/       flows y tasks de Prefect con reintentos y backoff exponencial
+postgres/           configuración, esquema base, consultas operativas, alertas KEV y benchmark
+docs/
+  diseno-pipeline-datos.md    diseño completo del pipeline de datos y diagrama
+  diseno-base-datos.md        diseño de PostgreSQL, índices y comparativa EXPLAIN ANALYZE
+  evidencias/                 capturas, logs y salidas reales de pruebas
 ```
 
 ## Infraestructura
@@ -163,6 +172,101 @@ docs/evidencias/    capturas y logs de las pruebas
 | g4-logstash-kibana | Kibana, Logstash, Kafka, Nginx (única entrada) y control de los despliegues |
 
 Todo se despliega con los scripts de `infra/`. Cada carpeta explica cómo.
+
+---
+
+## Puesta en marcha y ejecución (pipeline de datos)
+
+Documentación técnica detallada:
+- [Diseño del pipeline de datos](docs/diseno-pipeline-datos.md)
+- [Diseño de la base de datos PostgreSQL](docs/diseno-base-datos.md)
+- [Evidencia EXPLAIN (ANALYZE, BUFFERS)](docs/evidencias/explain_analyze_postgres.md)
+
+### 1. Entorno Python y configuración
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r ingesta/requirements.txt -r procesamiento/requirements.txt \
+  -r mensajeria/requirements.txt -r orquestacion/requirements.txt -r postgres/requirements.txt
+```
+
+Variables y secretos (nunca en Git):
+- Copia `mensajeria/.env.example` y `postgres/.env.example` a `.env` en la raíz si trabajas en local, o usa en `g4-gpu` los ficheros ya aprovisionados en `~/bmt-secrets/kafka-ingesta.env` y `~/bmt-secrets/postgres-ingesta.env` (respaldados automáticamente por `mensajeria/config.py` y `postgres/config.py`).
+
+### 2. Ingesta y procesamiento con Polars
+
+```bash
+# Scrapers de INCIBE-CERT (respetan robots.txt y pausa de 2,5 s)
+.venv/bin/python -m ingesta.ejecutar incibe_avisos --max-paginas 2
+.venv/bin/python -m ingesta.ejecutar incibe_vulnerabilidades --dias 3
+
+# Descarga y normalización masiva (NVD, cvelistV5, KEV, EPSS, CWE)
+.venv/bin/python -m ingesta.cve.descargar --todo
+.venv/bin/python -m ingesta.cve.normalizar --todo
+
+# Calidad, deduplicación e integración final en data/processed/
+.venv/bin/python -m procesamiento.pipeline
+```
+
+La salida unificada queda en `data/processed/cves.parquet`, el resumen exploratorio en `data/processed/_informe.json` y los registros inválidos con su motivo en `data/rechazados/`.
+
+### 3. Orquestación con Prefect
+
+Asegúrate de tener levantado el servidor Prefect (`http://127.0.0.1:4200/api`) o pasar `--api-url`:
+
+```bash
+# Flows por fuente (con reintentos y backoff exponencial)
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow incibe-avisos --max-paginas 2 --api-url http://127.0.0.1:4200/api
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow incibe-vulnerabilidades --dias 3 --api-url http://127.0.0.1:4200/api
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow cve-masiva --solo-modificados --api-url http://127.0.0.1:4200/api
+
+# Flow maestro, alertas KEV y demo de fallo recuperable
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow completo --solo-modificados --api-url http://127.0.0.1:4200/api
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow alertas-kev --api-url http://127.0.0.1:4200/api
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow demo-fallo --fallos-simulados 2
+```
+
+### 4. Mensajería Kafka (productor, consumidor y DLQ)
+
+```bash
+# Publicar solo CVEs nuevos o modificados respecto a cves_publicados en PostgreSQL
+.venv/bin/python -m mensajeria.productor --fuente cves --solo-modificados
+
+# Publicar avisos, vulnerabilidades de INCIBE o logs de scraping
+.venv/bin/python -m mensajeria.productor --fuente avisos
+.venv/bin/python -m mensajeria.productor --fuente vulnerabilidades
+
+# Consumidor con validación Polars, commit manual y cola de errores (vigilante.dlq)
+.venv/bin/python -m mensajeria.consumidor
+.venv/bin/python -m mensajeria.consumidor --reprocesar-dlq
+```
+
+### 5. Acceso y operación en PostgreSQL (`vigilante`)
+
+```bash
+# Aplicar tablas base como bmt_ingesta (sin sudo) y sembrar cves_publicados
+.venv/bin/python -m postgres.db --crear-tablas-base --sembrar-cves
+
+# Cargar inventario real de forma idempotente
+.venv/bin/python -m ingesta.inventario.cargar \
+  --activos ~/bmt-data/inventario/activos.csv \
+  --inventario ~/bmt-data/inventario/inventario.jsonl
+
+# Generar alertas KEV idempotentes y consultar exposición / servicios indeterminados
+.venv/bin/python -m postgres.consultas --alertas-kev --resumen
+
+# Reproducir benchmark EXPLAIN (ANALYZE, BUFFERS) antes/después de índices
+.venv/bin/python -m postgres.benchmark_indices --guardar docs/evidencias/explain_analyze_postgres.md
+
+# Acceso directo por psql (escritura: bmt_ingesta | solo lectura: bmt_api)
+set -a && . ~/bmt-secrets/postgres-ingesta.env && set +a && psql
+```
+
+### 6. Suite de pruebas
+
+```bash
+.venv/bin/python -m pytest ingesta/tests/ procesamiento/tests/ mensajeria/tests/ orquestacion/tests/ postgres/tests/ -q
+```
 
 ## Seguridad
 
