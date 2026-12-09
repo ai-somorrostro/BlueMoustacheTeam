@@ -253,3 +253,122 @@ def test_main_invoca_flow_alertas_kev(monkeypatch):
     monkeypatch.setattr("sys.argv", ["orquestacion.flows", "--flow", "alertas-kev"])
     flows.main()
     assert llamado == [True]
+
+
+def test_tarea_comprobar_versiones_parsea_json_y_pasa_seco(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda mod, args=None, timeout_s=None: llamadas.append((mod, list(args or []), timeout_s))
+        or '{"servicios": 6, "coincidencias": 481, "en_kev": 4}',
+    )
+
+    res = flows.tarea_comprobar_versiones.fn(seco=True)
+    assert res == {"servicios": 6, "coincidencias": 481, "en_kev": 4}
+    assert llamadas == [("comprobador.comprobar", ["--seco"], 1800)]
+
+
+def test_flow_ejecucion_diaria_encadena_ingesta_comprobador_y_alertas(monkeypatch):
+    orden = []
+
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda modulo, args=None, timeout_s=None: orden.append((modulo, list(args or [])))
+        or '{"servicios": 6, "coincidencias": 481}',
+    )
+    monkeypatch.setattr(
+        flows,
+        "ejecutar_pipeline",
+        lambda **_kwargs: orden.append(("polars", [])) or {"salidas": ["cves.parquet"]},
+    )
+    monkeypatch.setattr(
+        flows.ConfigKafka,
+        "desde_entorno",
+        classmethod(
+            lambda cls: SimpleNamespace(
+                topic_incibe_avisos="vigilante.incibe.avisos",
+                topic_incibe_vulnerabilidades="vigilante.incibe.vulnerabilidades",
+                topic_cves="vigilante.cves",
+            )
+        ),
+    )
+    monkeypatch.setattr(flows, "crear_productor", lambda _cfg: object())
+    monkeypatch.setattr(
+        flows,
+        "publicar_jsonl",
+        lambda _p, _c, ruta, _t, _k, limite=None: orden.append(("kafka_jsonl", Path(ruta).name))
+        or {"enviados": 1, "confirmados": 1, "dlq": 0, "errores": 0},
+    )
+    monkeypatch.setattr(
+        flows,
+        "publicar_cves",
+        lambda _p, _c, limite=None, solo_modificados=False: orden.append(("kafka_cves", solo_modificados))
+        or {"enviados": 1, "confirmados": 1, "dlq": 0, "errores": 0},
+    )
+    monkeypatch.setattr(
+        flows,
+        "publicar_logs",
+        lambda _p, _c, limite=None: orden.append(("kafka_logs", True))
+        or {"enviados": 1, "confirmados": 1, "errores": 0},
+    )
+
+    class _Ctx:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *_exc):
+            return False
+
+    monkeypatch.setattr(flows, "conectar", lambda: _Ctx())
+    monkeypatch.setattr(
+        flows,
+        "generar_alertas_kev",
+        lambda _conn: orden.append(("alertas_kev", True))
+        or {"total_nuevas": 0, "total_alertas": 4, "nuevas": []},
+    )
+
+    res = flows.flow_ejecucion_diaria(max_paginas_avisos=1, dias_vulns=1, fuentes_cve=["kev"])
+    assert res["comprobador"] == {"servicios": 6, "coincidencias": 481}
+    assert res["alertas_kev"]["total_alertas"] == 4
+    modulos = [x[0] for x in orden]
+    assert modulos.index("polars") < modulos.index("kafka_cves")
+    assert modulos.index("kafka_cves") < modulos.index("comprobador.comprobar")
+    assert modulos.index("comprobador.comprobar") < modulos.index("alertas_kev")
+    assert ("kafka_cves", True) in orden
+
+    orden.clear()
+    res_seco = flows.flow_ejecucion_diaria(
+        max_paginas_avisos=1,
+        dias_vulns=1,
+        fuentes_cve=["kev"],
+        publicar_kafka=False,
+        comprobar_seco=True,
+    )
+    assert res_seco["kafka"] is None
+    assert res_seco["alertas_kev"] is None
+    assert ("comprobador.comprobar", ["--seco"]) in orden
+
+
+def test_main_invoca_flow_diario_con_seco(monkeypatch):
+    recibido = {}
+    monkeypatch.setattr(
+        flows,
+        "flow_ejecucion_diaria",
+        lambda **kwargs: recibido.update(kwargs) or {"ok": True},
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        ["orquestacion.flows", "--flow", "diario", "--sin-kafka", "--seco"],
+    )
+    flows.main()
+    assert recibido == {
+        "max_paginas_avisos": 2,
+        "dias_vulns": 2,
+        "publicar_kafka": False,
+        "limite_kafka": None,
+        "solo_modificados": True,
+        "comprobar_seco": True,
+    }
