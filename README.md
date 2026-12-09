@@ -191,7 +191,8 @@ python3 -m venv .venv
 ```
 
 Variables y secretos (nunca en Git):
-- Copia `mensajeria/.env.example` y `postgres/.env.example` a `.env` en la raíz si trabajas en local, o usa en `g4-gpu` los ficheros ya aprovisionados en `~/bmt-secrets/kafka-ingesta.env` y `~/bmt-secrets/postgres-ingesta.env` (respaldados automáticamente por `mensajeria/config.py` y `postgres/config.py`).
+- En una **máquina limpia**, copia `mensajeria/.env.example` y `postgres/.env.example` a `.env` en la raíz con tus credenciales locales.
+- En el servidor `g4-gpu`, los módulos cargan automáticamente `~/bmt-secrets/kafka-ingesta.env` y `~/bmt-secrets/postgres-ingesta.env` (si no existe `.env` raíz).
 
 ### 2. Ingesta y procesamiento con Polars
 
@@ -212,7 +213,7 @@ La salida unificada queda en `data/processed/cves.parquet`, el resumen explorato
 
 ### 3. Orquestación con Prefect
 
-Asegúrate de tener levantado el servidor Prefect (`http://127.0.0.1:4200/api`) o pasar `--api-url`:
+Si tienes un servidor Prefect levantado (`http://127.0.0.1:4200/api`), añade `--api-url http://127.0.0.1:4200/api`; en máquina limpia sin servidor previo, Prefect arranca en modo efímero omitiendo `--api-url`:
 
 ```bash
 # Flows por fuente (con reintentos y backoff exponencial)
@@ -243,14 +244,16 @@ DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow demo-fallo --fallos
 
 ### 5. Acceso y operación en PostgreSQL (`vigilante`)
 
+En una **instalación limpia**, crea primero los roles y las bases `vigilante` y `prefect` con `sudo -u postgres psql -f infra/postgres/sql/estructura.sql` (o `infra/postgres/install_postgres.sh` en servidor). Cuando las bases ya existen, `postgres.db --crear-tablas-base` aplica de forma idempotente las 5 tablas e índices sin necesidad de `sudo`:
+
 ```bash
 # Aplicar tablas base como bmt_ingesta (sin sudo) y sembrar cves_publicados
 .venv/bin/python -m postgres.db --crear-tablas-base --sembrar-cves
 
-# Cargar inventario real de forma idempotente
+# Cargar inventario de forma idempotente (en g4-gpu están en ~/bmt-data/inventario/; en local pasa tus rutas)
 .venv/bin/python -m ingesta.inventario.cargar \
-  --activos ~/bmt-data/inventario/activos.csv \
-  --inventario ~/bmt-data/inventario/inventario.jsonl
+  --activos /ruta/a/activos.csv \
+  --inventario /ruta/a/inventario.jsonl
 
 # Generar alertas KEV idempotentes y consultar exposición / servicios indeterminados
 .venv/bin/python -m postgres.consultas --alertas-kev --resumen
@@ -258,11 +261,13 @@ DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow demo-fallo --fallos
 # Reproducir benchmark EXPLAIN (ANALYZE, BUFFERS) antes/después de índices
 .venv/bin/python -m postgres.benchmark_indices --guardar docs/evidencias/explain_analyze_postgres.md
 
-# Acceso directo por psql (escritura: bmt_ingesta | solo lectura: bmt_api)
-set -a && . ~/bmt-secrets/postgres-ingesta.env && set +a && psql
+# Acceso directo por psql (en local con .env; en g4-gpu con ~/bmt-secrets/postgres-ingesta.env)
+set -a && . ./.env && set +a && psql
 ```
 
-### 6. Suite de pruebas
+### 6. Suite de pruebas (sin dependencias externas)
+
+Todas las pruebas unitarias usan mocks y ficheros temporales (no requieren PostgreSQL, Kafka, secrets ni red; se ejecutan también automáticamente en GitHub Actions mediante [ci.yml](.github/workflows/ci.yml)):
 
 ```bash
 .venv/bin/python -m pytest ingesta/tests/ procesamiento/tests/ mensajeria/tests/ orquestacion/tests/ postgres/tests/ -q

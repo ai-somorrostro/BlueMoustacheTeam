@@ -180,10 +180,10 @@ Todas las cargas son **idempotentes** mediante `ON CONFLICT`:
 ## 5. Consultas operativas (`postgres/consultas.py`)
 
 - `generar_alertas_kev(conn)`: inserta desde `coincidencias WHERE en_kev = true` sin duplicar alertas previas y devuelve únicamente las nuevas (`4` detectadas en la primera pasada, `0` en la segunda).
-- `listar_alertas_kev(conn)`: enriquece cada alerta con `activos` (`LEFT JOIN` para no ocultar IPs sin registrar), ordenando por criticidad (`critica` → `alta` → `media` → `baja`) y fecha descendente.
-- `resumir_exposicion_por_activo(conn)`: agrega en CTEs independientes `inventario` y `coincidencias` por IP para evitar producto cartesiano (`172.30.0.10`: `115` CVEs / `3` KEV; `172.30.0.12`: `366` CVEs / `1` KEV / `16` servicios indeterminados; `172.30.0.11`: `0` CVEs / `1` servicio indeterminado).
-- `listar_activos_no_registrados(conn)`: detecta IPs en `inventario` sin ficha en `activos` (`0` actualmente).
-- `listar_servicios_indeterminados(conn)`: devuelve los servicios con `estado_version <> 'confirmada'` (`17` de `23` actualmente entre `sin_version`, `no_reconocido` y `rango`), evitando dar falsos negativos.
+- `listar_alertas_kev(conn)`: enriquece cada alerta con `activos` (`LEFT JOIN` para no ocultar IPs sin registrar), ordenando por estado (`activa` primero), criticidad (`critica` → `alta` → `media` → `baja`) y fecha descendente. Dado que `coincidencias` refleja la foto del último cálculo y `alertas_kev` conserva el histórico, las alertas cuya coincidencia ya desapareció se devuelven con `estado = 'resuelta'` y `puertos = []`.
+- `resumir_exposicion_por_activo(conn)`: toma únicamente el último escaneo por IP (`MAX(fecha_escaneo)`) y agrega en CTEs independientes `inventario` y `coincidencias` por IP para evitar producto cartesiano (`172.30.0.10`: `115` CVEs / `3` KEV; `172.30.0.12`: `366` CVEs / `1` KEV / `16` servicios indeterminados; `172.30.0.11`: `0` CVEs / `1` servicio indeterminado).
+- `listar_activos_no_registrados(conn)`: detecta IPs presentes en el último escaneo por IP de `inventario` sin ficha en `activos` (`0` actualmente).
+- `listar_servicios_indeterminados(conn)`: devuelve los servicios del último escaneo por IP (o de un `escaneo_id` concreto) con `estado_version <> 'confirmada'` (`17` de `23` actualmente entre `sin_version`, `no_reconocido` y `rango`), evitando dar falsos negativos.
 
 ---
 

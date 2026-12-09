@@ -77,14 +77,22 @@ def test_generar_alertas_kev_es_idempotente_y_hace_commit():
 def test_listar_alertas_kev_y_validar_limite():
     conn = _ConexionSecuencia([
         (
-            ["cve_id", "ip", "detectada_at", "activo", "criticidad", "entorno", "puertos", "producto", "version", "metodo"],
-            [("CVE-2021-40438", "172.30.0.10", "2026-12-09", "intranet-rrhh", "alta", "produccion", [80], "Apache httpd", "2.4.25", "rango_version")],
+            ["cve_id", "ip", "detectada_at", "activo", "criticidad", "entorno", "estado", "puertos", "producto", "version", "metodo"],
+            [
+                ("CVE-2021-40438", "172.30.0.10", "2026-12-09", "intranet-rrhh", "alta", "produccion", "activa", [80], "Apache httpd", "2.4.25", "rango_version"),
+                ("CVE-2019-0211", "172.30.0.10", "2026-12-08", "intranet-rrhh", "alta", "produccion", "resuelta", [], None, None, None),
+            ],
         )
     ])
     filas = listar_alertas_kev(conn, limite=10)
-    assert len(filas) == 1
-    assert filas[0]["activo"] == "intranet-rrhh"
-    assert conn.cur.ejecuciones[0][1] == (10,)
+    assert len(filas) == 2
+    assert filas[0]["estado"] == "activa"
+    assert filas[1]["estado"] == "resuelta"
+    assert filas[1]["puertos"] == []
+    sql, params = conn.cur.ejecuciones[0]
+    assert "FILTER (WHERE c.puerto IS NOT NULL)" in sql
+    assert "ELSE 'resuelta' END AS estado" in sql
+    assert params == (10,)
 
     with pytest.raises(ValueError, match="limite"):
         listar_alertas_kev(conn, limite=0)
@@ -115,4 +123,7 @@ def test_consultas_individuales_parametrizadas():
     assert listar_activos_no_registrados(conn) == []
     indet = listar_servicios_indeterminados(conn)
     assert indet == [{"escaneo_id": "scan-1", "estado_version": "no_reconocido"}]
+    assert "MAX(fecha_escaneo) AS ultima" in conn.cur.ejecuciones[0][0]
+    assert "MAX(fecha_escaneo) AS ultima" in conn.cur.ejecuciones[1][0]
+    assert "MAX(fecha_escaneo) AS ultima" in conn.cur.ejecuciones[2][0]
     assert conn.cur.ejecuciones[2][1] == (None, None)

@@ -31,7 +31,11 @@ SQL_LISTAR_ALERTAS_KEV = """
         a.nombre AS activo,
         COALESCE(a.criticidad, 'sin_registrar') AS criticidad,
         a.entorno,
-        ARRAY_AGG(DISTINCT c.puerto ORDER BY c.puerto) AS puertos,
+        CASE WHEN COUNT(c.cve_id) > 0 THEN 'activa' ELSE 'resuelta' END AS estado,
+        COALESCE(
+            ARRAY_AGG(DISTINCT c.puerto ORDER BY c.puerto) FILTER (WHERE c.puerto IS NOT NULL),
+            '{}'
+        ) AS puertos,
         MAX(c.producto) AS producto,
         MAX(c.version) AS version,
         MAX(c.metodo) AS metodo
@@ -41,6 +45,7 @@ SQL_LISTAR_ALERTAS_KEV = """
         ON c.cve_id = k.cve_id AND c.ip = k.ip AND c.en_kev = true
     GROUP BY k.cve_id, k.ip, k.detectada_at, a.nombre, a.criticidad, a.entorno
     ORDER BY
+        (COUNT(c.cve_id) > 0) DESC,
         CASE a.criticidad
             WHEN 'critica' THEN 1
             WHEN 'alta' THEN 2
@@ -61,13 +66,20 @@ SQL_EXPOSICION_POR_ACTIVO = """
         UNION
         SELECT ip FROM coincidencias
     ),
-    inv_resumen AS (
-        SELECT
-            ip,
-            COUNT(*) AS servicios_detectados,
-            COUNT(*) FILTER (WHERE estado_version <> 'confirmada') AS servicios_indeterminados
+    ultimo_escaneo AS (
+        SELECT ip, MAX(fecha_escaneo) AS ultima
         FROM inventario
         GROUP BY ip
+    ),
+    inv_resumen AS (
+        SELECT
+            i.ip,
+            COUNT(*) AS servicios_detectados,
+            COUNT(*) FILTER (WHERE i.estado_version <> 'confirmada') AS servicios_indeterminados
+        FROM inventario i
+        JOIN ultimo_escaneo u
+            ON u.ip = i.ip AND u.ultima = i.fecha_escaneo
+        GROUP BY i.ip
     ),
     coinc_resumen AS (
         SELECT
@@ -104,18 +116,30 @@ SQL_EXPOSICION_POR_ACTIVO = """
 """
 
 SQL_ACTIVOS_NO_REGISTRADOS = """
+    WITH ultimo_escaneo AS (
+        SELECT ip, MAX(fecha_escaneo) AS ultima
+        FROM inventario
+        GROUP BY ip
+    )
     SELECT
         host(i.ip) AS ip,
         MAX(i.hostname) AS hostname,
         COUNT(*) AS servicios_detectados,
         MAX(i.fecha_escaneo) AS ultimo_escaneo
     FROM inventario i
+    JOIN ultimo_escaneo u
+        ON u.ip = i.ip AND u.ultima = i.fecha_escaneo
     WHERE NOT EXISTS (SELECT 1 FROM activos a WHERE a.ip = i.ip)
     GROUP BY i.ip
     ORDER BY i.ip
 """
 
 SQL_SERVICIOS_INDETERMINADOS = """
+    WITH ultimo_escaneo AS (
+        SELECT ip, MAX(fecha_escaneo) AS ultima
+        FROM inventario
+        GROUP BY ip
+    )
     SELECT
         i.escaneo_id,
         host(i.ip) AS ip,
@@ -128,9 +152,15 @@ SQL_SERVICIOS_INDETERMINADOS = """
         i.estado_version,
         i.confianza
     FROM inventario i
+    JOIN ultimo_escaneo u ON u.ip = i.ip
     LEFT JOIN activos a ON a.ip = i.ip
     WHERE i.estado_version <> 'confirmada'
-      AND (%s::text IS NULL OR i.escaneo_id = %s)
+      AND (
+          CASE
+              WHEN %s::text IS NOT NULL THEN i.escaneo_id = %s
+              ELSE i.fecha_escaneo = u.ultima
+          END
+      )
     ORDER BY i.ip, i.puerto, i.protocolo
 """
 
