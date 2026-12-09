@@ -42,6 +42,7 @@ PERSONAL_USERS=(
 SERVICE_KEYS=(
   "bmt-logstash|bmt_logstash_writer|Logstash (Kafka -> Elasticsearch)"
   "bmt-api-reader|bmt_api_reader|API del vigilante / agente RAG"
+  "bmt-api-historial|bmt_api_historial|API del vigilante (añade el historial de preguntas)"
   "bmt-ingest|bmt_ingest_writer|Flujos Prefect de ingesta y embeddings"
 )
 
@@ -50,6 +51,9 @@ PRIVILEGE_CHECKS=(
   "bmt-api-reader|vigilante-cves|read|write,index,delete,delete_index,manage"
   "bmt-api-reader|scraping-log-2026.12.02||read"
   "bmt-api-reader|proxy-access-2026.12.02||read"
+  # Historial de la API: solo añadir en vigilante-historial (auditoría), nada más en ningún índice
+  "bmt-api-historial|vigilante-historial-000001|create_doc|read,index,delete,delete_index,manage"
+  "bmt-api-historial|vigilante-cves||create_doc,read,index"
   "bmt-ingest|vigilante-cves|read,index,create_index|delete,delete_index,manage"
   # ... y solo puede borrar documentos en vigilante-fragmentos (trozos sobrantes), nunca el índice
   "bmt-ingest|vigilante-fragmentos|read,index,delete|delete_index,manage"

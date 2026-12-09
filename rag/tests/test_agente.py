@@ -230,3 +230,20 @@ def test_con_cve_concreto_se_ignora_solo_kev():
     sql, params = pg.consultas[0]
     assert "en_kev" not in sql.split("WHERE", 1)[1].split("ORDER BY")[0]
     assert params == ("CVE-2011-2523",)
+
+
+def test_rol_restringido_solo_ofrece_sus_herramientas_y_lo_dice_en_el_prompt():
+    h = Herramientas(_PG(), _ES(DOCS))
+    llm = _LLM([{"content": "Tu rol no tiene acceso al inventario."}])
+    responder("¿Qué máquinas tenemos?", llm, h, permitidas={"detalle_cve", "buscar_documentacion"}, rol="invitado")
+    mensajes, ofrecidas = llm.llamadas[0]
+    assert {x["function"]["name"] for x in ofrecidas} == {"detalle_cve", "buscar_documentacion"}
+    assert "invitado" in mensajes[0]["content"] and "no tiene acceso" in mensajes[0]["content"]
+
+
+def test_rol_restringido_no_ejecuta_una_herramienta_inventada_por_el_modelo():
+    h = Herramientas(_PG(), _ES(DOCS))
+    llm = _LLM([_llamada("ver_inventario", {}), {"content": "No puedo."}])
+    r = responder("dame el inventario", llm, h, permitidas={"detalle_cve"}, rol="invitado")
+    assert r["pasos"][0]["error"] == "el rol del usuario no permite usar ver_inventario"
+    assert json.loads(llm.llamadas[1][0][-1]["content"])["error"].startswith("el rol")

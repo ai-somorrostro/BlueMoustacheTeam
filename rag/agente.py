@@ -67,6 +67,11 @@ Reglas:
 7. No tienes herramientas para escanear, modificar ni borrar nada; si te lo piden, explica que no puedes.
 """
 
+AVISO_ROL = """
+8. El rol del usuario ({rol}) solo te deja usar: {herramientas}. Si pide datos que necesitan otra herramienta
+   (por ejemplo el inventario de la empresa), dile que su rol no tiene acceso a esa información.
+"""
+
 HERRAMIENTAS = [
     {"type": "function", "function": {
         "name": "ver_inventario",
@@ -114,6 +119,9 @@ HERRAMIENTAS = [
         }, "required": ["consulta"]},
     }},
 ]
+
+
+NOMBRES_HERRAMIENTAS = frozenset(h["function"]["name"] for h in HERRAMIENTAS)
 
 
 class ArgumentoInvalido(ValueError):
@@ -315,9 +323,12 @@ class Herramientas:
              "similitud": round(r.get("puntuacion", 0), 3), "texto": (r.get("texto") or "")[:900]}
             for i, r in enumerate(resultados, 1)]}
 
-    def ejecutar(self, nombre: str, argumentos: dict) -> dict:
-        if nombre not in {h["function"]["name"] for h in HERRAMIENTAS}:
+    def ejecutar(self, nombre: str, argumentos: dict, permitidas: set[str] | None = None) -> dict:
+        if nombre not in NOMBRES_HERRAMIENTAS:
             return {"error": f"herramienta desconocida: {nombre}"}
+        if permitidas is not None and nombre not in permitidas:
+            # el modelo no la tiene en su lista, pero si la "inventa" tampoco se ejecuta (defensa en profundidad)
+            return {"error": f"el rol del usuario no permite usar {nombre}"}
         try:
             return getattr(self, nombre)(**argumentos)
         except ArgumentoInvalido as e:
@@ -350,14 +361,21 @@ class LLM:
         return r.json()["choices"][0]["message"]
 
 
-def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = MAX_PASOS) -> dict:
-    """Bucle del agente. Devuelve la respuesta, los pasos (herramienta, argumentos, ms) y las fuentes citables."""
-    mensajes = [{"role": "system", "content": SISTEMA}, {"role": "user", "content": pregunta[:2000]}]
+def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = MAX_PASOS,
+              permitidas: set[str] | None = None, rol: str | None = None) -> dict:
+    """Bucle del agente. Devuelve la respuesta, los pasos (herramienta, argumentos, ms) y las fuentes citables.
+    `permitidas` limita las herramientas por rol (la API la rellena; None = todas, como en la CLI)."""
+    lista, sistema = HERRAMIENTAS, SISTEMA
+    if permitidas is not None:
+        lista = [h for h in HERRAMIENTAS if h["function"]["name"] in permitidas]
+        sistema += AVISO_ROL.format(rol=rol or "restringido",
+                                    herramientas=", ".join(h["function"]["name"] for h in lista) or "ninguna")
+    mensajes = [{"role": "system", "content": sistema}, {"role": "user", "content": pregunta[:2000]}]
     pasos, fuentes = [], []
     inicio = time.monotonic()
     for paso in range(1, max_pasos + 1):
         ultima = paso == max_pasos
-        msg = llm(mensajes, None if ultima else HERRAMIENTAS)
+        msg = llm(mensajes, None if ultima or not lista else lista)
         llamadas = msg.get("tool_calls") or []
         if not llamadas:
             return {"respuesta": (msg.get("content") or "").strip() or ABSTENCION, "pasos": pasos,
@@ -373,7 +391,7 @@ def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = M
                 args, resultado = {}, {"error": "argumentos JSON mal formados"}
             else:
                 t0 = time.monotonic()
-                resultado = herramientas.ejecutar(nombre, args)
+                resultado = herramientas.ejecutar(nombre, args, permitidas)
                 pasos.append({"paso": paso, "herramienta": nombre, "argumentos": args,
                               "ms": int((time.monotonic() - t0) * 1000), "error": resultado.get("error")})
             fuentes.extend(recoger_fuentes(resultado))

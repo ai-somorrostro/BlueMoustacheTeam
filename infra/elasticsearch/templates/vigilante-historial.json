@@ -16,6 +16,7 @@
         "conversation_id": {"type": "keyword"},
         "turn_id": {"type": "keyword"},
         "usuario_id": {"type": "keyword"},
+        "rol": {"type": "keyword"},
         "pregunta": {"type": "text", "analyzer": "spanish"},
         "respuesta": {"type": "text", "analyzer": "spanish"},
         "cve_ids": {"type": "keyword"},
@@ -28,13 +29,15 @@
             "cve_id": {"type": "keyword"}
           }
         },
-        "duracion_ms": {"type": "long"}
+        "duracion_ms": {"type": "long"},
+        "herramientas": {"type": "keyword"},
+        "traza": {"type": "object", "enabled": false}
       }
     }
   },
   "_meta": {
     "proyecto": "vigilante",
-    "version_esquema": 1,
-    "descripcion": "Historial conversacional, alias de rollover y retención 90 días"
+    "version_esquema": 2,
+    "descripcion": "Historial conversacional (rol, herramientas y traza del agente), alias de rollover y retención 90 días"
   }
 }

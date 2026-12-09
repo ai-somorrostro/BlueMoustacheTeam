@@ -1,0 +1,9 @@
+# API del vigilante (además de lo que usan rag/ y postgres/)
+fastapi==0.166.0
+uvicorn==0.56.0
+requests==2.34.2
+psycopg[binary]==3.3.9
+polars==2.2.0
+# solo para los tests (TestClient)
+httpx2==2.18.1
+pytest==9.2.0

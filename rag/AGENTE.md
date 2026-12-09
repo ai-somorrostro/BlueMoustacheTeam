@@ -37,6 +37,15 @@ python -m rag.agente -v "¿Qué parcheo primero?"     # -v enseña cada herramie
 | Consultar máquinas que no son nuestras | `activo` solo acepta IP de `172.30.0.0/24` o un nombre del inventario |
 | Respuestas enormes o bucles | Máx. 30 filas por herramienta, 12.000 caracteres por resultado, 5 rondas y 1.024 tokens de respuesta |
 | Inventar CVE o versiones | El "afectado" sale del comprobador (comparación de versiones), no del modelo; si no hay dato, abstención literal: "No aparece en las fuentes consultadas." |
+| Que un usuario vea lo que su rol no permite | Por la API, `responder(..., permitidas=...)` solo le **ofrece** al modelo las herramientas del rol, se lo dice en el prompt y, si aun así el modelo "inventa" otra, `ejecutar` la rechaza sin ejecutarla. La CLI usa todas (es para administradores en la GPU) |
+
+Herramientas por rol (definidas en `api/seguridad.py`):
+
+| Rol | Herramientas | Para quién |
+|---|---|---|
+| `invitado` | `detalle_cve`, `buscar_documentacion` | ver CVE y avisos públicos, sin datos de la empresa |
+| `analista` | las 5 | administradores que parchean |
+| `admin` | las 5 (y en la API, el historial de todos) | responsables del servicio |
 
 Secretos (fuera del repo, 600): `~/bmt-secrets/es-api-reader.env`, `~/bmt-secrets/postgres-api.env`,
 `~/bmt-secrets/vllm.env`. La key de lectura se carga **antes** que cualquier otra.
