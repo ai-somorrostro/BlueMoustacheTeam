@@ -30,6 +30,8 @@ from mensajeria.productor import (
     publicar_logs,
 )
 from procesamiento.pipeline import ejecutar_pipeline
+from postgres.consultas import generar_alertas_kev
+from postgres.db import conectar
 
 
 def _ejecutar_modulo(modulo, argumentos=None, timeout_s=3600):
@@ -82,7 +84,8 @@ def tarea_scrapear_incibe(
         args.append("--refrescar")
     if forzar:
         args.append("--forzar")
-    timeout_s = 10800 if completa else 1800
+    carga_larga = completa or forzar or (max_paginas is not None and max_paginas > 10)
+    timeout_s = 10800 if carga_larga else 1800
     log.info("Lanzando scraper %s con args=%s (timeout=%ss)", fuente, args, timeout_s)
     return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=timeout_s)
 
@@ -185,6 +188,24 @@ def tarea_publicar_kafka(fuentes, limite=None, solo_modificados=False):
     if hay_errores:
         raise RuntimeError(f"Errores o entregas sin confirmar en Kafka: {resumen}")
     log.info("Publicación Kafka completada: %s", resumen)
+    return resumen
+
+
+@task(
+    name="generar-alertas-kev",
+    retries=2,
+    retry_delay_seconds=exponential_backoff(backoff_factor=5),
+)
+def tarea_alertas_kev():
+    """Detecta e inserta de forma idempotente nuevas alertas KEV en PostgreSQL."""
+    log = get_run_logger()
+    with conectar() as conn:
+        resumen = generar_alertas_kev(conn)
+    log.info(
+        "Alertas KEV procesadas: nuevas=%d total=%d",
+        resumen["total_nuevas"],
+        resumen["total_alertas"],
+    )
     return resumen
 
 
@@ -313,6 +334,12 @@ def flow_pipeline_completo(
     return {"informe": informe, "kafka": kafka_res}
 
 
+@flow(name="alertas-kev")
+def flow_alertas_kev():
+    """Flow de comprobación de nuevas alertas KEV en el inventario."""
+    return tarea_alertas_kev()
+
+
 @flow(name="demo-fallo-recuperacion")
 def flow_demo_fallo_recuperacion(fallos_simulados=2):
     """Demo de recuperación automática ante fallo transitorio con backoff."""
@@ -331,6 +358,7 @@ def main():
             "incibe-vulnerabilidades",
             "cve-masiva",
             "completo",
+            "alertas-kev",
             "demo-fallo",
         ],
         required=True,
@@ -344,6 +372,11 @@ def main():
     ap.add_argument("--dias", type=int, default=2)
     ap.add_argument("--completa", action="store_true", help="Carga completa en incibe-avisos")
     ap.add_argument("--refrescar", action="store_true", help="Re-descarga URLs ya guardadas en incibe-avisos")
+    ap.add_argument(
+        "--forzar",
+        action="store_true",
+        help="Ignora el techo de páginas/días en incibe-vulnerabilidades",
+    )
     ap.add_argument("--fallos-simulados", type=int, default=2)
     ap.add_argument("--sin-kafka", action="store_true")
     ap.add_argument("--limite-kafka", type=int, default=None)
@@ -376,6 +409,7 @@ def main():
         salida = flow_incibe_vulnerabilidades(
             dias=args.dias,
             max_paginas=max_paginas,
+            forzar=args.forzar,
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
         )
@@ -393,6 +427,8 @@ def main():
             limite_kafka=args.limite_kafka,
             solo_modificados=args.solo_modificados,
         )
+    elif args.flow == "alertas-kev":
+        salida = flow_alertas_kev()
     else:
         salida = flow_demo_fallo_recuperacion(fallos_simulados=args.fallos_simulados)
 
