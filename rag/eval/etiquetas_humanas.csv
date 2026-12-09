@@ -1,0 +1,1048 @@
+version,id,pregunta,respuesta,contexto,fidelidad_humano,relevancia_respuesta_humano,relevancia_contexto_humano
+L2,q09,¿El servidor de búsqueda de documentación del producto jpmorgan-payments/ai tiene algún problema de seguridad relacionado con solicitudes forzadas?,"Sí, el servidor de búsqueda de documentación del producto jpmorgan-payments/ai tiene un problema de seguridad relacionado con solicitudes forzadas. Contiene una vulnerabilidad de Server-Side Request Forgery (SSRF) en la herramienta related(), que permite a los atacantes forzar solicitudes GET a servicios loopback, hosts internos y puntos de finalización de metadatos en la nube [1].","[Fragmento 1 | cves:CVE-2026-139902:0]
+CVE-2026-139902
+Gravedad CVSS 4.0: LOW (2.3).
+The jpmorgan-payments/ai Documentation-Search MCP server before commit cc72482 contains a server-side request forgery vulnerability in the related() tool that skips domain validation of the url argument. Attackers influencing tool arguments through prompt injection can force GET requests to loopback services, internal hosts, and cloud metadata endpoints for internal reachability probing.
+Debilidad: CWE-918 Server-Side Request Forgery.
+
+[Fragmento 2 | cves:CVE-2023-54424:0]
+CVE-2023-54424
+Gravedad CVSS 4.0: HIGH (8.7).
+JIESHUN JieLink+ Intelligent Terminal Operation Platform contains a SQL injection vulnerability that allows unauthenticated attackers to execute arbitrary SQL queries through the deviceId parameter of the /mobile/Remote/GetParkController endpoint. Attackers can send POST requests with crafted deviceId values using error-based techniques such as extractvalue() to extract database contents, including sensitive parking and user records. Exploitation evidence was first observed by the Shadowserver Foundation on 2024-12-05.
+Debilidad: CWE-89 Improper Neutralization of Special Elements used in an SQL Command.
+
+[Fragmento 3 | cves:CVE-2026-136346:0]
+CVE-2026-136346
+Gravedad CVSS 4.0: MEDIUM (6.9).
+Joomla Extension - joomdonation.com - Exposure of AI service API key in public log file in EDocman < 4.3 - The AI summarizer sent the API key in the request URL and logged the full URL to a log file inside the web root, exposing the API key to unauthenticated users.
+Debilidad: CWE-532 Insertion of Sensitive Information into Log File.
+
+[Fragmento 4 | cves:CVE-2026-136336:0]
+CVE-2026-136336
+Gravedad CVSS 4.0: HIGH (8.7).
+Joomla Extension - joomdonation.com - Unauthenticated SQL injection in user documents sorting in EDocman < 4.3 - The sorting parameter of the user documents view was used in the ORDER BY clause of an SQL query without an allowlist, allowing unauthenticated SQL injection.
+Debilidad: CWE-89 Improper Neutralization of Special Elements used in an SQL Command.
+
+[Fragmento 5 | cves:CVE-2026-136343:0]
+CVE-2026-136343
+Gravedad CVSS 4.0: MEDIUM (6.9).
+Joomla Extension - joomdonation.com - Missing brute force protection for download passwords in EDocman < 4.3 - The download password check did not limit the number of attempts, allowing unauthenticated users to brute force document download passwords.
+Debilidad: CWE-307 Improper Restriction of Excessive Authentication Attempts.",,,
+L1,q11,¿Por qué se debe mantener el objetivo de salto indirecto en el proceso de eliminación de nops en el kernel Linux?,"Se debe mantener el objetivo de salto indirecto en el proceso de eliminación de nops en el kernel Linux porque, si se elimina, puede resultar en un agujero en la tabla de saltos, lo que puede causar que la ejecución del programa acceda a una dirección incorrecta, como la dirección 0 [1]. Esto se debe a que el objetivo de salto indirecto puede ser un salto transparente (nop) que es alcanzable en tiempo de ejecución a través de un salto indirecto [1].","[Fragmento 1 | cves:CVE-2026-139605:0]
+CVE-2026-139605
+In the Linux kernel, the following vulnerability has been resolved:
+
+bpf: Don't remove indirect jump targets in the nop removal pass
+
+bpf_opt_remove_nops() drops every ja +0 and may_goto +0 unconditionally.
+A gotox target may itself be such a transparent nop: it is a verified
+entry of an insn array jump table that is reachable at run time through
+the indirect jump. bpf_insn_array_adjust_after_remove() marks it as
+INSN_DELETED instead, and bpf_insn_array_ready() skips INSN_DELETED
+entries, so the program loads with a hole in its jump table. The x86
+JIT, for example, lowers gotox to a raw indirect jump, so executing
+that index jumps to the zeroed ips[] slot, that is, to address 0.
+Fix by keeping an indirect jump target in place.
+
+[Fragmento 2 | cves:CVE-2026-99825:0]
+CVE-2026-99825
+In the Linux kernel, the following vulnerability has been resolved:
+
+splice: avoid stale f_pos writeback on error
+
+do_splice() snapshots an implicit file position before calling the splice
+helper. Since splice does not take f_pos_lock, another operation on the
+same open file description can update f_pos while the helper is blocked.
+If the helper then fails, the unconditional writeback restores the stale
+snapshot.
+
+For a directory without ->splice_read, a file-to-pipe splice fails with
+-EINVAL. A concurrent directory mutation and getdents() call can advance
+f_pos and refresh the filesystem's revalidation cookie before that failure
+restores only the old position. The next ext2 readdir can then trust an
+offset inside a directory entry and copy data from the adjacent page to
+userspace.
+
+Only update an implicit file position when splice returns a non-negative
+result, matching read and write. Keep explicit offset updates unchanged.
+
+[Fragmento 3 | cves:CVE-2026-139260:0]
+CVE-2026-139260
+In the Linux kernel, the following vulnerability has been resolved:
+
+ntfs: drain in-flight DIO before buffered write fallback
+
+An asynchronous direct write can remain in flight after the inode lock is
+released. If another direct write falls back to buffered I/O while the
+first write is still pending, iomap_file_buffered_write() can dirty pages
+before the first write completes its post-I/O page cache invalidation.
+The invalidation then finds dirty pages, reports a page cache invalidation
+failure, and records -EIO in the mapping error sequence. A later fsync()
+therefore returns -EIO.
+
+Commit 15cdefd0c0522f9d5e12d947fa04f4c11649b699 (""ext4: drain
+in-flight DIO before buffered write fallback"") fixed the same race in
+ext4. NTFS has an equivalent fallback after iomap_dio_rw() returns
+-ENOTBLK or a short write, but does not drain other in-flight DIO before
+dirtying the page cache.
+
+Wait for in-flight DIO before calling iomap_file_buffered_write() in the
+fallback path. Since NTFS supports IOCB_NOWAIT, do not enter the blocking
+fallback for such requests. Return -EAGAIN if no bytes were written, or
+preserve the positive short-write result if the direct write made partial
+progress.
+
+A reproducer using concurrent AIO direct writes and buffered fallback
+triggered the following warning and made a subsequent fsync() return
+-EIO:
+
+ Page cache invalidation failure on direct I/O. Possible data corruption
+ due to collision with buffered I/O!
+
+[Fragmento 4 | cves:CVE-2026-139283:0]
+CVE-2026-139283
+In the Linux kernel, the following vulnerability has been resolved:
+
+ALSA: oss: Keep emulation modules loaded until object teardown
+
+OSS proc entries and notifier callbacks can remain in use without an
+open OSS device file. Normal snd-pcm-oss removal can therefore delete
+an existing PCM's OSS proc entry while late HDA codec binding repeats
+snd_card_register() on the same live card:
+
+ OSS PCM module unload Card registration
+ --------------------- -----------------
+ snd_info_free_entry(entry)
+ proc_remove(entry->p)
+ clear entry->p
+ snd_info_card_register()
+ republish linked entry
+ unlink and free entry
+
+The new proc node retains a pointer to freed storage. Mixer OSS removal
+can likewise release an adapter while a card notification still uses it.
+
+Hold a snd-pcm-oss module reference for each PCM registered with its
+notifier and a snd-mixer-oss reference for each card adapter. Release
+them at final unregister or FREE, after proc and adapter cleanup. Normal
+module unload can no longer initiate removal while these objects exist.
+
+Track PCM OSS registration with a separate bool registered. Unlike
+oss.reg, this state also covers unmapped PCMs and remains set across
+DISCONNECT until final unregister. BUILD-state and creation-error cleanup
+must not drop a reference when registration never acquired one. The PCM
+notifier's register_mutex serialization keeps the final put ahead of
+notifier removal and module teardown until dispatch has finished.
+
+[Fragmento 5 | cves:CVE-2026-139608:0]
+CVE-2026-139608
+In the Linux kernel, the following vulnerability has been resolved:
+
+bpf: Bound the number of indirect jump edges in a program
+
+Every gotox instruction gets its own copy of the jump table of the subprog
+containing it, and each distinct target in that table is a CFG successor
+of the instruction. The number of such edges is therefore the number of
+gotox instructions times the number of distinct targets, and neither
+factor is bounded by anything except the instruction limit.
+
+What is expensive is a BPF prog whose gotox instructions are themselves
+the targets, which makes the edge count quadratic. 1024 such gotox are
+already ~1e6 edges and about 4s of CPU to load.
+
+Bound the total across the program at BPF_COMPLEXITY_LIMIT_INSNS, aka
+the limit on the number of instructions the verifier processes. Progs
+with real switch statements are orders of magnitude below this.
+
+This bounds the edges only. Building the jump table of a gotox costs the
+number of entries of all insn array maps regardless of how many distinct
+targets they hold, which a later patch addresses separately.",,,
+L3,q29,¿Qué vulnerabilidad existe en el QuantumCloud AI ChatBot antes de la versión 9.4?,La vulnerabilidad en el QuantumCloud AI ChatBot antes de la versión 9.4 es una vulnerabilidad de inyección de código cross-site scripting (XSS) almacenado en la página `view-single-chat.php`. Permite a atacantes no autenticados ejecutar scripts insertando mensajes de chat con elementos HTML que contienen payloads maliciosos. [Fragmento 1],"[Fragmento 1 | vulnerabilidades:a7e9d9e6e2d447845dd2259e5c622c10a12325be2b9306153edbe13b9b041cc7:0]
+CVE-2026-142784
+Gravedad: BAJA.
+
+QuantumCloud AI ChatBot - WPBot 9.2 before 9.4 contains a stored cross-site scripting vulnerability in view-single-chat.php that allows unauthenticated attackers to execute scripts via pre-upgrade chat transcripts. Attackers can submit chat messages with data-spy=&quot;affix&quot; elements carrying HTML payloads in data-target, which Bootstrap 3.3.7 renders as script when administrators open the chat session.
+
+[Fragmento 2 | cves:CVE-2026-0300:0]
+CVE-2026-0300
+Gravedad CVSS 4.0: CRITICAL (9.3).
+A buffer overflow vulnerability in the User-ID™ Authentication Portal (aka Captive Portal) service of Palo Alto Networks PAN-OS software allows an unauthenticated attacker to execute arbitrary code with root privileges on the PA-Series and VM-Series firewalls by sending specially crafted packets. 
+
+The risk of this issue is greatly reduced if you secure access to the User-ID™ Authentication Portal per the best practice guidelines https://knowledgebase.paloaltonetworks.com/KCSArticleDetail by restricting access to only trusted internal IP addresses.
+
+Prisma Access, Cloud NGFW and Panorama appliances are not impacted by this vulnerability.
+Debilidad: CWE-787 Out-of-bounds Write.
+Explotada activamente (CISA KEV): Palo Alto Networks PAN-OS Out-of-bounds Write Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Until the vendor releases an official fix, the following workaround should be implemented: - Restrict User-ID Authentication Portal access to only trusted zones. - Disable User-ID Authentication Portal if not required. 5/13/2026: Palo Alto has released a variety of patches. If these are relevant to your environment, please apply the designated patch. Fecha límite: 2026-05-09.
+EPSS (probabilidad de explotación en 30 días): 0.0217.
+
+[Fragmento 3 | cves:CVE-2026-139890:0]
+CVE-2026-139890
+Gravedad CVSS 4.0: MEDIUM (6.9).
+A weakness has been identified in KunAgent Kun up to 0.4.5. Affected by this issue is the function buildWorkflowHookRun of the file kun/src/hooks/hook-config.ts of the component Workflow Hooks. Executing a manipulation can lead to improper authorization. The attack may be launched remotely. The exploit has been made available to the public and could be used for attacks. Upgrading to version 0.4.6 can resolve this issue. This patch is called f90bb8be469248bc3b2677c66b4260793e0aa380. It is recommended to upgrade the affected component.
+Debilidad: CWE-285
+CWE-266 Improper Authorization
+Incorrect Privilege Assignment.
+
+[Fragmento 4 | cves:CVE-2026-139889:0]
+CVE-2026-139889
+Gravedad CVSS 4.0: LOW (1.9).
+A vulnerability was identified in Moonshot AI Kimi Code up to 2.5.2. Affected is the function AgentToolPolicyService of the file packages/agent-core-v2/src/agent/toolPolicy/toolPolicyService.ts of the component Tool Policy. Such manipulation leads to improper authorization. Local access is required to approach this attack. The exploit is publicly available and might be used.
+Debilidad: CWE-266
+CWE-285 Incorrect Privilege Assignment
+Improper Authorization.
+
+[Fragmento 5 | cves:CVE-2026-59822:0]
+CVE-2026-59822
+Gravedad CVSS 4.0: HIGH (8.8).
+LiteLLM is a proxy server (AI Gateway) to call LLM APIs in OpenAI (or native) format. Prior to 1.84.0, LiteLLM's MCP Streamable HTTP endpoint allowed an unauthenticated attacker to use a fabricated Authorization header to trigger an OAuth2 passthrough fallback path that replaced failed LiteLLM key validation with an empty UserAPIKeyAuth() object, allowing requests to reach MCP tooling without a valid LiteLLM key. This issue is fixed in version 1.84.0.
+Debilidad: CWE-287
+CWE-306 Improper Authentication
+Missing Authentication for Critical Functionality.
+Explotada activamente (CISA KEV): BerriAI LiteLLM Improper Authentication Vulnerability. Acción requerida: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. Fecha límite: 2026-09-16.
+EPSS (probabilidad de explotación en 30 días): 0.0084.",,,
+L3,q19,¿Qué problema de seguridad afecta a phpMiniAdmin de Osalabs y cómo se puede explotar?,"El problema de seguridad que afecta a phpMiniAdmin de Osalabs es una omisión de autenticación por conversión implícita de tipos (CVE-2026-129715). Un atacante remoto puede enviar una cadena distinta que PHP trate como equivalente a la contraseña configurada, debido a una comparación no estricta, permitiendo el acceso sin credenciales válidas. Esto da acceso a la interfaz administrativa y permite ejecutar consultas SQL o importar y exportar datos dentro de los permisos de la cuenta de base de datos. No hay solución reportada por el momento.","[Fragmento 1 | avisos:eb92892b37000d010a362d8d0c3b24eee12fe02be5f9cf5f1c3c81a9df4727f9:0]
+Omisión de autenticación en phpMiniAdmin de Osalabs
+Gravedad: Crítica.
+
+Recursos afectados: phpMiniAdmin de Osalabs, versiones desde la 1.9.150108 hasta la 1.9.240801, ambas incluidas.
+
+INCIBE ha coordinado la publicación de una vulnerabilidad en phpMiniAdmin de Osalabs, una aplicación web de administración de bases de datos MySQL. El hallazgo se atribuye a Hector Ruiz Ruiz y @NaxusAI.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y el tipo de vulnerabilidad CWE:
+CVE-2026-129715: CVSS v4.0: 9.5 | CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:N | CWE-1024
+
+CVE-2026-129715: omisión de autenticación por conversión implícita de tipos en phpMiniAdmin, versiones desde la 1.9.150108 hasta la 1.9.240801, ambas incluidas. phpMiniAdmin compara la contraseña recibida con la configurada mediante una comparación no estricta. Si la contraseña configurada se interpreta como un valor numérico, un atacante remoto puede enviar una cadena distinta que PHP trate como equivalente e iniciar sesión sin credenciales válidas. La sesión da acceso a la interfaz administrativa y permite ejecutar consultas SQL o importar y exportar datos dentro de los permisos de la cuenta de base de datos.
+
+Solución: No hay solución reportada por el momento.
+
+[Fragmento 2 | cves:CVE-2026-129715:0]
+CVE-2026-129715
+Gravedad CVSS 4.0: CRITICAL (9.5).
+Authentication bypass due to implicit type conversion in phpMiniAdmin, versions 1.9.150108 through 1.9.240801, both inclusive. phpMiniAdmin compares the received password with the configured one using a non-strict comparison. If the configured password is interpreted as a numeric value, a remote attacker could submit a different string that PHP treats as equivalent and log in without valid credentials. The session grants access to the administrative interface and allows the execution of SQL queries or the import and export of data within the permissions of the database account.
+Debilidad: CWE-1024 Comparison of Incompatible Types.
+
+[Fragmento 3 | cves:CVE-2026-137022:0]
+CVE-2026-137022
+Gravedad CVSS 3.1: HIGH (7.4).
+Enclave OS Mini is a Rust-based runtime for confidential applications inside Intel SGX enclaves. Prior to enclave-os-mini-wasm version 0.55.0 and enclave-cluster version 0.8.0, Enclave OS Mini's get_user_roles_with_bootstrap logic assigned the admin role to the first FIDO2 user seen while an application's role-store manifest was empty. Because FIDO2 registration required no prior identity and applications using OIDC could leave this separate manifest empty, an unauthenticated registrant could invoke role-gated functions, access app_roles, and grant additional application roles. The issue affects WASM applications with FIDO2 enabled and role-gated functions, but does not grant owner or configuration API privileges. This issue is fixed in enclave-os-mini-wasm version 0.55.0 and enclave-cluster version 0.8.0.
+Debilidad: CWE-269
+CWE-1188 Improper Privilege Management
+Initialization of a Resource with an Insecure Default.
+
+[Fragmento 4 | cves:CVE-2023-28434:0]
+CVE-2023-28434
+Gravedad CVSS 3.1: HIGH (8.8).
+Minio is a Multi-Cloud Object Storage framework. Prior to RELEASE.2023-03-20T20-16-18Z, an attacker can use crafted requests to bypass metadata bucket name checking and put an object into any bucket while processing `PostPolicyBucket`. To carry out this attack, the attacker requires credentials with `arn:aws:s3:::*` permission, as well as enabled Console API access. This issue has been patched in RELEASE.2023-03-20T20-16-18Z. As a workaround, enable browser API access and turn off `MINIO_BROWSER=off`.
+Debilidad: CWE-269 Improper Privilege Management.
+Explotada activamente (CISA KEV): MinIO Security Feature Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable. Fecha límite: 2023-10-10.
+EPSS (probabilidad de explotación en 30 días): 0.0682.
+
+[Fragmento 5 | cves:CVE-2026-140271:0]
+CVE-2026-140271
+Gravedad CVSS 4.0: MEDIUM (5.3).
+A security flaw has been discovered in itsourcecode Stock Management System 1.0. This impacts an unknown function of the file php_action/removeOrder.php of the component Order Removal Endpoint. The manipulation of the argument orderId results in sql injection. The attack can be launched remotely. The exploit has been released to the public and may be used for attacks.
+Debilidad: CWE-89
+CWE-74 Improper Neutralization of Special Elements used in an SQL Command
+Improper Neutralization of Special Elements in Output Used by a Downstream Component.",,,
+L3,q14,¿Qué tipo de vulnerabilidad permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM?,La vulnerabilidad que permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM es una inyección de entidades externas XML (XXE). [Fragmento 1],"[Fragmento 1 | avisos:21494f4a4ae9592cf9ecd17b867ed8d21edf6c2538467d02ac6f6e0b907dfe46:0]
+Inyección de entidades externas XML en Multidomain MDM de Informatica
+Gravedad: Alta.
+
+Recursos afectados: Informatica Multidomain MDM, versión 10.5 HF3 (componente REST Business Entity Services, BES)
+
+INCIBE ha coordinado la publicación de una vulnerabilidad en Multidomain MDM de Informatica, una plataforma de gestión de datos maestros. La vulnerabilidad ha sido descubierta por Alfredo (A.K.A Hans_Moleman.PNG).
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-127054: CVSS v4.0: 7.2 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:L/VA:L/SC:N/SI:N/SA:N | CWE-611
+
+CVE-2026-127054: inyección de entidades externas XML (XXE) en el analizador de las peticiones de una interfaz REST. En las pruebas con una sesión autenticada, el servidor resolvió una entidad externa y realizó una solicitud HTTP a un recurso externo. Las pruebas con referencias a archivos locales generaron errores distintos según el recurso solicitado. Un atacante autenticado podría aprovechar este comportamiento para provocar solicitudes desde el servidor (SSRF) y obtener indicios sobre archivos locales.
+
+Solución: No hay solución reportada por el momento.
+
+[Fragmento 2 | cves:CVE-2018-0154:0]
+CVE-2018-0154
+Gravedad CVSS 3.1: HIGH (7.5).
+A vulnerability in the crypto engine of the Cisco Integrated Services Module for VPN (ISM-VPN) running Cisco IOS Software could allow an unauthenticated, remote attacker to cause a denial of service (DoS) condition on an affected device. The vulnerability is due to insufficient handling of VPN traffic by the affected device. An attacker could exploit this vulnerability by sending crafted VPN traffic to an affected device. A successful exploit could allow the attacker to cause the affected device to hang or crash, resulting in a DoS condition. Cisco Bug IDs: CSCvd39267.
+Debilidad: CWE-399.
+Explotada activamente (CISA KEV): Cisco IOS Software Integrated Services Module for VPN Denial-of-Service Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-03-17.
+EPSS (probabilidad de explotación en 30 días): 0.0707.
+
+[Fragmento 3 | cves:CVE-2023-38035:0]
+CVE-2023-38035
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A security vulnerability in MICS Admin Portal in Ivanti MobileIron Sentry versions 9.18.0 and below, which may allow an attacker to bypass authentication controls on the administrative interface due to an insufficiently restrictive Apache HTTPD configuration.
+Debilidad: CWE-863 Incorrect Authorization.
+Explotada activamente (CISA KEV): Ivanti Sentry Authentication Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable. Fecha límite: 2023-09-12.
+EPSS (probabilidad de explotación en 30 días): 0.9158.
+
+[Fragmento 4 | cves:CVE-2022-46169:0]
+CVE-2022-46169
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Cacti is an open source platform which provides a robust and extensible operational monitoring and fault management framework for users. In affected versions a command injection vulnerability allows an unauthenticated user to execute arbitrary code on a server running Cacti, if a specific data source was selected for any monitored device. The vulnerability resides in the `remote_agent.php` file. This file can be accessed without authentication. This function retrieves the IP address of the client via `get_client_addr` and resolves this IP address to the corresponding hostname via `gethostbyaddr`. After this, it is verified that an entry within the `poller` table exists, where the hostname corresponds to the resolved hostname. If such an entry was found, the function returns `true` and the client is authorized. This authorization can be bypassed due to the implementation of the `get_client_addr` function. The function is defined in the file `lib/functions.php` and checks serval `$_SERVER` variables to determine the IP address of the client. The variables beginning with `HTTP_` can be arbitrarily set by an attacker. Since there is a default entry in the `poller` table with the hostname of the server running Cacti, an attacker can bypass the authentication e.g. by providing the header `Forwarded-For: <TARGETIP>`. This way the function `get_client_addr` returns the IP address of the server running Cacti.
+
+[Fragmento 5 | cves:CVE-2026-1603:0]
+CVE-2026-1603
+Gravedad CVSS 3.1: HIGH (7.5).
+An authentication bypass in Ivanti Endpoint Manager before version 2024 SU5 allows a remote unauthenticated attacker to leak specific stored credential data.
+Debilidad: CWE-288
+CWE-306 Authentication Bypass Using an Alternate Path or Channel
+Missing Authentication for Critical Functionality.
+Explotada activamente (CISA KEV): Ivanti Endpoint Manager (EPM) Authentication Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-03-23.
+EPSS (probabilidad de explotación en 30 días): 0.3000.",,,
+L2,q16,¿Qué tipo de vulnerabilidad permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca?,La vulnerabilidad que permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca es una omisión de autorización mediante una clave controlada por el usuario (IDOR) [1].,"[Fragmento 1 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+Gravedad: Alta.
+
+Recursos afectados: Portal de empleo de GlobalEduca.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades, una de severidad alta y cuatro de severidad media con valoración provisional, que afectan al portal de empleo de GlobalEduca. El portal permite a los centros educativos gestionar las candidaturas en sus procesos de selección. Las vulnerabilidades han sido descubiertas por Bertrand Lorente Yáñez.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-124828: CVSS v4.0: 7.1 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N | CWE-639
+CVE-2026-124829, CVE-2026-124831 y CVE-2026-124832:
+CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-79
+CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-434
+
+CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
+‘/adjuntos/{attachment_id}’
+omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.
+
+[Fragmento 2 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:1]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo. El servidor guarda los datos introducidos por un candidato autenticado y los muestra en la interfaz de selección sin neutralizarlos. Al revisar una candidatura, el navegador del personal de selección puede ejecutar el código JavaScript inyectado en el contexto de su sesión en el portal.
+CVE-2026-124829: campo
+‘carta_presentacion[contenido]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/carta_presentaciones’.
+CVE-2026-124831: campo
+‘experiencia_laboral[descripcion]’
+de POST
+‘/personas/{persona_id}/experiencias_laborales’.
+CVE-2026-124832: campo
+‘actividad[descripcion]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/actividades’.
+CVE-2026-124830: carga de archivos PDF con contenido activo en el formulario de idiomas. El endpoint POST
+‘/personas/{persona_id}/idiomas’
+comprueba el tipo MIME declarado y admite que un candidato autenticado cargue un PDF con JavaScript incrustado. El portal sirve el archivo desde GET
+‘/adjuntos/{attachment_id}’
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+[Fragmento 3 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:2]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+Solución: El fabricante ha confirmado que las vulnerabilidades se corrigieron y que las correcciones se desplegaron en producción el 16/10/2026.
+
+[Fragmento 4 | cves:CVE-2021-35395:0]
+CVE-2021-35395
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Realtek Jungle SDK version v2.x up to v3.4.14B provides an HTTP web server exposing a management interface that can be used to configure the access point. Two versions of this management interface exists: one based on Go-Ahead named webs and another based on Boa named boa. Both of them are affected by these vulnerabilities. Specifically, these binaries are vulnerable to the following issues: - stack buffer overflow in formRebootCheck due to unsafe copy of submit-url parameter - stack buffer overflow in formWsc due to unsafe copy of submit-url parameter - stack buffer overflow in formWlanMultipleAP due to unsafe copy of submit-url parameter - stack buffer overflow in formWlSiteSurvey due to unsafe copy of ifname parameter - stack buffer overflow in formStaticDHCP due to unsafe copy of hostname parameter - stack buffer overflow in formWsc due to unsafe copy of 'peerPin' parameter - arbitrary command execution in formSysCmd via the sysCmd parameter - arbitrary command injection in formWsc via the 'peerPin' parameter Exploitability of identified issues will differ based on what the end vendor/manufacturer did with the Realtek SDK webserver. Some vendors use it as-is, others add their own authentication implementation, some kept all the features from the server, some remove some of them, some inserted their own set of features.
+
+[Fragmento 5 | cves:CVE-2026-133420:0]
+CVE-2026-133420
+Gravedad CVSS 3.1: MEDIUM (6.4).
+The WP Job Portal – AI-Powered Recruitment System for Company or Job Board website plugin for WordPress is vulnerable to Stored Cross-Site Scripting via the 'category' parameter in all versions up to, and including, 2.9.1 due to insufficient input sanitization and output escaping. This makes it possible for authenticated attackers, with contributor-level access and above, to inject arbitrary web scripts in pages that will execute whenever a user accesses an injected page. The JavaScript injection vectors (category and company attributes) bypass the plugin's wp_kses() filter entirely because the inline script is emitted through wp_add_inline_script() in a separate pipeline that wp_kses() never processes, while the moduleheight attribute escapes the style attribute and survives wp_kses() because WPJOBPORTAL_ALLOWED_TAGS explicitly permits onmouseover, onclick, and onmouseout on div elements.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",,,
+L2,q06,¿Qué vulnerabilidad permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor?,La vulnerabilidad que permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor es CVE-2022-31199 [1].,"[Fragmento 1 | cves:CVE-2022-31199:0]
+CVE-2022-31199
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Remote code execution vulnerabilities exist in the Netwrix Auditor User Activity Video Recording component affecting both the Netwrix Auditor server and agents installed on monitored systems. The remote code execution vulnerabilities exist within the underlying protocol used by the component, and potentially allow an unauthenticated remote attacker to execute arbitrary code as the NT AUTHORITY\SYSTEM user on affected systems, including on systems Netwrix Auditor monitors.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Netwrix Auditor Insecure Object Deserialization Vulnerability. Acción requerida: Apply updates per vendor instructions or discontinue use of the product if updates are unavailable. Fecha límite: 2023-08-01.
+EPSS (probabilidad de explotación en 30 días): 0.0462.
+
+[Fragmento 2 | cves:CVE-2013-3900:1]
+CVE-2013-3900
+Description
+A remote code execution vulnerability exists in the way that the WinVerifyTrust function handles Windows Authenticode signature verification for portable executable (PE) files. An anonymous attacker could exploit the vulnerability by modifying an existing signed executable file to leverage unverified portions of the file in such a way as to add malicious code to the file without invalidating the signature. An attacker who successfully exploited this vulnerability could take complete control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights.
+If a user is logged on with administrative user rights, an attacker who successfully exploited this vulnerability could take complete control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights. Users whose accounts are configured to have fewer user rights on the system could be less impacted than users who operate with administrative user rights.
+Exploitation of this vulnerability requires that a user or application run or install a specially crafted, signed PE file. An attacker could modify an... See more at https://msrc.microsoft.com/update-guide/vulnerability/CVE-2013-3900
+Debilidad: CWE-347 Improper Verification of Cryptographic Signature.
+Explotada activamente (CISA KEV): Microsoft WinVerifyTrust function Remote Code Execution.
+
+[Fragmento 3 | cves:CVE-2026-90817:0]
+CVE-2026-90817
+Gravedad CVSS 3.1: CRITICAL (9.8).
+An unauthenticated Remote Code Execution vulnerability was found in the survey passthrough routing and Data Import processing logic, in which a malicious user could potentially exploit it by manipulating HTTP requests to access an unintended controller route from a public survey context and by supplying a crafted file-path/stream parameter during import handling. If successfully exploited, this could allow the attacker to remotely execute arbitrary code on the REDCap server. The attacker does not have to be authenticated in order to exploit this, but exploitation requires knowledge of a valid public survey hash. This vulnerability exists in REDCap 13.3.0 and higher.
+Debilidad: CWE-73
+CWE-94 External Control of File Name or Path
+Improper Control of Generation of Code.
+Explotada activamente (CISA KEV): Vanderbilt University Research Electronic Data Capture (REDCap) Code Injection Vulnerability. Acción requerida: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. Fecha límite: 2026-11-21.
+
+[Fragmento 4 | cves:CVE-2020-0878:0]
+CVE-2020-0878
+Gravedad CVSS 3.1: MEDIUM (4.2).
+<p>A remote code execution vulnerability exists in the way that Microsoft browsers access objects in memory. The vulnerability could corrupt memory in a way that could allow an attacker to execute arbitrary code in the context of the current user. An attacker who successfully exploited the vulnerability could gain the same user rights as the current user. If the current user is logged on with administrative user rights, the attacker could take control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights.</p>
+<p>An attacker could host a specially crafted website that is designed to exploit the vulnerability through Microsoft browsers, and then convince a user to view the website. The attacker could also take advantage of compromised websites, or websites that accept or host user-provided content or advertisements, by adding specially crafted content that could exploit the vulnerability. In all cases, however, an attacker would have no way to force users to view the attacker-controlled content. Instead, an attacker would have to convince users to take action, typically via an enticement in email or instant message, or by getting them to open an email attachment.</p>
+<p>The security update addresses the vulnerability by modifying how Microsoft browsers handle objects in memory.</p>
+Debilidad: CWE-787 Out-of-bounds Write.
+
+[Fragmento 5 | cves:CVE-2025-54068:0]
+CVE-2025-54068
+Gravedad CVSS 4.0: CRITICAL (9.2).
+Livewire is a full-stack framework for Laravel. In Livewire v3 up to and including v3.6.3, a vulnerability allows unauthenticated attackers to achieve remote command execution in specific scenarios. The issue stems from how certain component property updates are hydrated. This vulnerability is unique to Livewire v3 and does not affect prior major versions. Exploitation requires a component to be mounted and configured in a particular way, but does not require authentication or user interaction. This issue has been patched in Livewire v3.6.4. All users are strongly encouraged to upgrade to this version or later as soon as possible. No known workarounds are available.
+Debilidad: CWE-94 Improper Control of Generation of Code.
+Explotada activamente (CISA KEV): Laravel Livewire Code Injection Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-04-03.
+EPSS (probabilidad de explotación en 30 días): 0.3488.",,,
+L6,q25,¿Existe una vulnerabilidad en GPAC que permita la lectura fuera de los límites de memoria?,"Sí, existe una vulnerabilidad en GPAC que permite la lectura fuera de los límites de memoria. Según el [Fragmento 1], CVE-2026-142781 en GPAC tiene una gravedad de MEDIA y describe explícitamente un ""out-of-bounds read vulnerability"" en `vobsub_get_subpic_duration()` al procesar archivos VobSub malformados.","[Fragmento 1 | vulnerabilidades:7e9710470b5f9bf8848c0e95c05ed2a6edeb2464b32521f85aeaff63e046d899:0]
+CVE-2026-142781
+Gravedad: MEDIA.
+
+GPAC through 26.07.0 contains an out-of-bounds read vulnerability in vobsub_get_subpic_duration() that allows attackers to read past heap buffers by supplying crafted VobSub files. Attackers can craft a .idx/.sub pair whose control sequence commands end exactly at the packet end without termination, causing a one-byte heap over-read that crashes the application.
+
+[Fragmento 2 | cves:CVE-2026-138827:0]
+CVE-2026-138827
+In the Linux kernel, the following vulnerability has been resolved:
+
+platform/x86/amd: hfi: Fix out-of-bounds reads when parsing ranking data
+
+amd_hfi_fill_metadata() parses CPU core ranking data out of the
+firmware-provided PCC shared memory but trusts two values it should not:
+
+ - n_bitmaps is used to bound the outer loop that reads the APIC ID
+ bitmaps from table_data[], but it is never validated against the size
+ of the shared memory region (pcct_ext->length). A firmware-supplied
+ count larger than the region reads past the end of table_data.
+
+ - When resolving the base of the ranking data for a processor, the
+ pointer is shifted by an extra ""i * nr_class"" term, where i is the
+ current bitmap index. The per-processor offset is already applied
+ through apic_index, which uses the running count of active processors
+ (apic_start). The extra shift compounds for every logical processor
+ beyond the first bitmap (APIC ID >= 32), reading out of bounds.
+
+Both result in out-of-bounds reads that can corrupt the ranking metrics,
+oops, or otherwise destabilise the system.
+
+Reject an n_bitmaps value that would not fit within the shared memory
+region, and drop the bogus ""i * nr_class"" term so the ranking data is
+addressed only through its correct per-processor offset.
+
+[Fragmento 3 | cves:CVE-2026-140037:0]
+CVE-2026-140037
+Gravedad CVSS 4.0: HIGH (7.1).
+GPAC through 26.07.0 contains a stack-based buffer overflow in SDP_IsDynamicPayload() in src/ietf/sdp.c that allows attackers to overflow a 10-byte stack buffer via out-of-range rtpmap payload types. Attackers can supply a crafted SDP file or malicious RTSP DESCRIBE response with an oversized a=rtpmap payload type to crash GPAC, causing denial of service.
+Debilidad: CWE-121 Stack-based Buffer Overflow.
+
+[Fragmento 4 | cves:CVE-2026-139044:0]
+CVE-2026-139044
+In the Linux kernel, the following vulnerability has been resolved:
+
+media: go7007: bound EZ-USB I2C transfers to the usb_buf size
+
+go7007_usb_i2c_master_xfer() copies msgs[i].len bytes into go->usb_buf,
+a 16-byte buffer embedded in struct go7007, without any length check.
+The adapter declares no transfer limits, so an SMBus block transfer
+issued through /dev/i2c-N can write up to 34 bytes into it and corrupt
+the struct fields that follow the buffer.
+
+Bound the transfer size with i2c_adapter_quirks so the I2C core
+rejects oversized messages before they reach the driver.
+
+[Fragmento 5 | cves:CVE-2023-6549:0]
+CVE-2023-6549
+Gravedad CVSS 3.1: HIGH (7.5).
+Improper Restriction of Operations within the Bounds of a Memory Buffer in NetScaler ADC and NetScaler Gateway allows Unauthenticated Denial of Service and Out-Of-Bounds Memory Read
+Debilidad: CWE-119 Improper Restriction of Operations within the Bounds of a Memory Buffer.
+Explotada activamente (CISA KEV): Citrix NetScaler ADC and NetScaler Gateway Buffer Overflow Vulnerability. Acción requerida: Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable. Fecha límite: 2024-02-07.
+EPSS (probabilidad de explotación en 30 días): 0.1239.",,,
+L1,q29,¿Qué vulnerabilidad existe en el QuantumCloud AI ChatBot antes de la versión 9.4?,"La vulnerabilidad existente en el QuantumCloud AI ChatBot antes de la versión 9.4 es una vulnerabilidad de cross-site scripting (XSS) almacenada en el archivo view-single-chat.php, que permite a atacantes no autenticados ejecutar scripts a través de transcripciones de chat pre-actualización [1].","[Fragmento 1 | vulnerabilidades:a7e9d9e6e2d447845dd2259e5c622c10a12325be2b9306153edbe13b9b041cc7:0]
+CVE-2026-142784
+Gravedad: BAJA.
+
+QuantumCloud AI ChatBot - WPBot 9.2 before 9.4 contains a stored cross-site scripting vulnerability in view-single-chat.php that allows unauthenticated attackers to execute scripts via pre-upgrade chat transcripts. Attackers can submit chat messages with data-spy=&quot;affix&quot; elements carrying HTML payloads in data-target, which Bootstrap 3.3.7 renders as script when administrators open the chat session.
+
+[Fragmento 2 | cves:CVE-2026-0300:0]
+CVE-2026-0300
+Gravedad CVSS 4.0: CRITICAL (9.3).
+A buffer overflow vulnerability in the User-ID™ Authentication Portal (aka Captive Portal) service of Palo Alto Networks PAN-OS software allows an unauthenticated attacker to execute arbitrary code with root privileges on the PA-Series and VM-Series firewalls by sending specially crafted packets. 
+
+The risk of this issue is greatly reduced if you secure access to the User-ID™ Authentication Portal per the best practice guidelines https://knowledgebase.paloaltonetworks.com/KCSArticleDetail by restricting access to only trusted internal IP addresses.
+
+Prisma Access, Cloud NGFW and Panorama appliances are not impacted by this vulnerability.
+Debilidad: CWE-787 Out-of-bounds Write.
+Explotada activamente (CISA KEV): Palo Alto Networks PAN-OS Out-of-bounds Write Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Until the vendor releases an official fix, the following workaround should be implemented: - Restrict User-ID Authentication Portal access to only trusted zones. - Disable User-ID Authentication Portal if not required. 5/13/2026: Palo Alto has released a variety of patches. If these are relevant to your environment, please apply the designated patch. Fecha límite: 2026-05-09.
+EPSS (probabilidad de explotación en 30 días): 0.0217.
+
+[Fragmento 3 | cves:CVE-2026-139890:0]
+CVE-2026-139890
+Gravedad CVSS 4.0: MEDIUM (6.9).
+A weakness has been identified in KunAgent Kun up to 0.4.5. Affected by this issue is the function buildWorkflowHookRun of the file kun/src/hooks/hook-config.ts of the component Workflow Hooks. Executing a manipulation can lead to improper authorization. The attack may be launched remotely. The exploit has been made available to the public and could be used for attacks. Upgrading to version 0.4.6 can resolve this issue. This patch is called f90bb8be469248bc3b2677c66b4260793e0aa380. It is recommended to upgrade the affected component.
+Debilidad: CWE-285
+CWE-266 Improper Authorization
+Incorrect Privilege Assignment.
+
+[Fragmento 4 | cves:CVE-2026-139889:0]
+CVE-2026-139889
+Gravedad CVSS 4.0: LOW (1.9).
+A vulnerability was identified in Moonshot AI Kimi Code up to 2.5.2. Affected is the function AgentToolPolicyService of the file packages/agent-core-v2/src/agent/toolPolicy/toolPolicyService.ts of the component Tool Policy. Such manipulation leads to improper authorization. Local access is required to approach this attack. The exploit is publicly available and might be used.
+Debilidad: CWE-266
+CWE-285 Incorrect Privilege Assignment
+Improper Authorization.
+
+[Fragmento 5 | cves:CVE-2026-59822:0]
+CVE-2026-59822
+Gravedad CVSS 4.0: HIGH (8.8).
+LiteLLM is a proxy server (AI Gateway) to call LLM APIs in OpenAI (or native) format. Prior to 1.84.0, LiteLLM's MCP Streamable HTTP endpoint allowed an unauthenticated attacker to use a fabricated Authorization header to trigger an OAuth2 passthrough fallback path that replaced failed LiteLLM key validation with an empty UserAPIKeyAuth() object, allowing requests to reach MCP tooling without a valid LiteLLM key. This issue is fixed in version 1.84.0.
+Debilidad: CWE-287
+CWE-306 Improper Authentication
+Missing Authentication for Critical Functionality.
+Explotada activamente (CISA KEV): BerriAI LiteLLM Improper Authentication Vulnerability. Acción requerida: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. Fecha límite: 2026-09-16.
+EPSS (probabilidad de explotación en 30 días): 0.0084.",,,
+L5,q17,¿Puede la interrupción de la escritura de archivos de sesión en Carbon Black App Control Server permitir la ejecución de código remoto?,"Sí, según el contexto [Fragmento 1] y [Fragmento 2], la interrupción de la escritura de archivos de sesión en Carbon Black App Control Server puede permitir a un atacante remoto ejecutar código con los permisos del proceso PHP, siempre que se cumplan determinadas condiciones en la aplicación.","[Fragmento 1 | avisos:20855186da10bd896a23ec06dd8fbfcf810279613b5da0dc29f966006935b266:0]
+Escritura parcial de archivos de sesión de PHP en Carbon Black App Control Server de Broadcom
+Gravedad: Crítica.
+
+Recursos afectados: Carbon Black App Control Server. El boletín público 39673 confirma la afectación del servidor y clasifica Carbon Black App Control Agent como no afectado.
+Broadcom mantiene en investigación Content Analysis (CAS), Symantec Endpoint Detection and Response (EDR) en instalaciones locales y Symantec Endpoint Protection Manager (SEPM).
+
+El investigador zplinn ha informado al proyecto PHP sobre 1 vulnerabilidad de severidad crítica, conocida como PHPAfterShell. Broadcom ha confirmado que afecta a Carbon Black App Control Server. Una escritura interrumpida podría corromper los datos de sesión y, si se cumplen determinadas condiciones en la aplicación, permitir a un atacante remoto ejecutar código con los permisos del proceso PHP.
+
+CVE-2026-126714: si se interrumpe la actualización de un archivo de sesión, el gestor de sesiones de PHP puede dejar en él una mezcla de datos antiguos y nuevos. Al volver a abrir la sesión, la aplicación podría interpretar esos datos de forma incorrecta. Si el atacante puede influir en su contenido y la aplicación reúne las condiciones necesarias, podría llegar a ejecutar código con los permisos del proceso PHP.
+
+Solución: Actualizar Carbon Black App Control Server a la compilación del producto que incorpora la corrección de PHP. Broadcom remite al
+aviso específico 39845, cuyo acceso requiere una cuenta de soporte.
+
+[Fragmento 2 | avisos:5e1939ccf554fe93d399b010ff3ab1f953d0ffcd934835172f00a9f227d7f9ca:0]
+Escritura parcial de archivos de sesión de PHP en Carbon Black App Control Server de Broadcom
+Gravedad: Crítica.
+
+Recursos afectados: Carbon Black App Control Server. El boletín público 39673 confirma la afectación del servidor y clasifica Carbon Black App Control Agent como no afectado.
+Broadcom mantiene en investigación Content Analysis (CAS), Symantec Endpoint Detection and Response (EDR) en instalaciones locales y Symantec Endpoint Protection Manager (SEPM).
+
+El investigador zplinn ha informado al proyecto PHP sobre 1 vulnerabilidad de severidad crítica, conocida como PHPAfterShell. Broadcom ha confirmado que afecta a Carbon Black App Control Server. Una escritura interrumpida podría corromper los datos de sesión y, si se cumplen determinadas condiciones en la aplicación, permitir a un atacante remoto ejecutar código con los permisos del proceso PHP.
+
+CVE-2026-126714: si se interrumpe la actualización de un archivo de sesión, el gestor de sesiones de PHP puede dejar en él una mezcla de datos antiguos y nuevos. Al volver a abrir la sesión, la aplicación podría interpretar esos datos de forma incorrecta. Si el atacante puede influir en su contenido y la aplicación reúne las condiciones necesarias, podría llegar a ejecutar código con los permisos del proceso PHP.
+
+Solución: Actualizar Carbon Black App Control Server a la compilación del producto que incorpora la corrección de PHP. Broadcom remite al
+aviso específico 39845, cuyo acceso requiere una cuenta de soporte.
+
+[Fragmento 3 | cves:CVE-2026-107691:0]
+CVE-2026-107691
+Gravedad CVSS 4.0: HIGH (8.6).
+Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection') in Black Duck Coverity Connect allows an authenticated user to execute arbitrary SQL, and on a default installation to achieve remote code execution, via the user and group listing sort parameter (the SOAP sortField element on the configuration web service, and the REST sortColumn parameter on /api/v2/users and /api/v2/groups), which is evaluated as a JPQL expression.
+
+On a default installation the embedded PostgreSQL database role is a superuser, so the injection can read and write files on the host and run code as the service account.
+
+In the default configuration the affected operations require an administrative role (Manage users and groups); enabling the legacy SOAP web services (the unsupported.ws.oldversions.enable setting) exposes the same injection to any authenticated user.
+Debilidad: CWE-89 Improper Neutralization of Special Elements used in an SQL Command.
+
+[Fragmento 4 | avisos:5e1939ccf554fe93d399b010ff3ab1f953d0ffcd934835172f00a9f227d7f9ca:1]
+Escritura parcial de archivos de sesión de PHP en Carbon Black App Control Server de Broadcom
+Actualizar Carbon Black App Control Server a la compilación del producto que incorpora la corrección de PHP. Broadcom remite al
+aviso específico 39845, cuyo acceso requiere una cuenta de soporte.
+Para la rama PHP 8.3, el proyecto PHP identifica 8.3.37 como versión corregida. La
+base de conocimiento de Broadcom
+remite a la misma actualización del servidor e indica que incorpora PHP 8.3.37. Comprobar en el portal de soporte qué compilación de App Control Server corresponde a la instalación.
+
+[Fragmento 5 | avisos:20855186da10bd896a23ec06dd8fbfcf810279613b5da0dc29f966006935b266:1]
+Escritura parcial de archivos de sesión de PHP en Carbon Black App Control Server de Broadcom
+Actualizar Carbon Black App Control Server a la compilación del producto que incorpora la corrección de PHP. Broadcom remite al
+aviso específico 39845, cuyo acceso requiere una cuenta de soporte.
+Para la rama PHP 8.3, el proyecto PHP identifica 8.3.37 como versión corregida. La
+base de conocimiento de Broadcom
+remite a la misma actualización del servidor e indica que incorpora PHP 8.3.37. Comprobar en el portal de soporte qué compilación de App Control Server corresponde a la instalación.",,,
+L1,q13,¿Qué tipo de vulnerabilidad afecta a la aplicación web de GVET y cómo podría ser explotada?,"La aplicación web de GVET está afectada por vulnerabilidades de XSS (Cross-Site Scripting) [1]. Estas vulnerabilidades ocurren porque la aplicación no neutraliza correctamente los datos introducidos en varios parámetros antes de incorporarlos a las páginas generadas. Un atacante podría inducir a un usuario a interactuar con contenido manipulado, lo que permitiría ejecutar código JavaScript en el navegador de la víctima, en el contexto de la aplicación [1].","[Fragmento 1 | avisos:bb11e6da8297bcaef63078b64d0c06664f0b9b7cb4b1d9c669f570fbdcee67cd:0]
+Múltiples vulnerabilidades de XSS en la aplicación web de GVET
+Gravedad: Media.
+
+Recursos afectados: Aplicación web de GVET. Las versiones afectadas están pendientes de identificar.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades de severidad media en GVET, una aplicación web de gestión para clínicas y hospitales veterinarios. Las vulnerabilidades han sido descubiertas por David Padilla Alvarado.
+A estas vulnerabilidades se les han asignado los siguientes códigos, puntuaciones base CVSS v4.0, vectores del CVSS y tipos de vulnerabilidad CWE:
+CVE-2026-129742 a CVE-2026-129746: CVSS v4.0: 4.8 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N | CWE-79
+
+La aplicación web de GVET no neutraliza correctamente los datos introducidos en varios parámetros antes de incorporarlos a las páginas que genera. Un atacante podría inducir a un usuario a interactuar con contenido manipulado y ejecutar código JavaScript en el navegador de la víctima, en el contexto de la aplicación. Los puntos de entrada descritos son los siguientes.
+CVE-2026-129742: parámetro '
+cash_registers'
+en
+'/es/cash-register/{id}/edit'.
+CVE-2026-129743: parámetro '
+app_visit[reason]'
+en
+'/es/visit/{id}/edit'.
+CVE-2026-129744: parámetro '
+reason'
+en '
+/es/visit/{id}/visits'.
+CVE-2026-129745: parámetro '
+profile[name]'
+en '
+/es/profile/edit?id={id}'.
+CVE-2026-129746: parámetro '
+s_product[file]'
+en '
+/es/product/{id}/edit'.
+
+Solución: No hay solución reportada por el momento.
+
+[Fragmento 2 | cves:CVE-2021-22175:0]
+CVE-2021-22175
+Gravedad CVSS 3.1: CRITICAL (9.8).
+When requests to the internal network for webhooks are enabled, a server-side request forgery vulnerability in GitLab affecting all versions starting from 10.5 was possible to exploit for an unauthenticated attacker even on a GitLab instance where registration is disabled
+Debilidad: CWE-918 Server-Side Request Forgery.
+Explotada activamente (CISA KEV): GitLab Server-Side Request Forgery (SSRF) Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-03-11.
+EPSS (probabilidad de explotación en 30 días): 0.5337.
+
+[Fragmento 3 | cves:CVE-2019-8720:0]
+CVE-2019-8720
+Gravedad CVSS 3.1: HIGH (8.8).
+A vulnerability was found in WebKit. The flaw is triggered when processing maliciously crafted web content that may lead to arbitrary code execution. Improved memory handling addresses the multiple memory corruption issues.
+Debilidad: CWE-119 Improper Restriction of Operations within the Bounds of a Memory Buffer.
+Explotada activamente (CISA KEV): WebKitGTK Memory Corruption Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-06-13.
+EPSS (probabilidad de explotación en 30 días): 0.0138.
+
+[Fragmento 4 | cves:CVE-2025-58360:0]
+CVE-2025-58360
+Gravedad CVSS 3.1: CRITICAL (9.8).
+GeoServer is an open source server that allows users to share and edit geospatial data. From version 2.26.0 to before 2.26.2 and before 2.25.6, an XML External Entity (XXE) vulnerability was identified. The application accepts XML input through a specific endpoint /geoserver/wms operation GetMap. However, this input is not sufficiently sanitized or restricted, allowing an attacker to define external entities within the XML request. This issue has been patched in GeoServer 2.25.6, GeoServer 2.26.3, and GeoServer 2.27.0.
+Debilidad: CWE-611 Improper Restriction of XML External Entity Reference.
+Explotada activamente (CISA KEV): OSGeo GeoServer Improper Restriction of XML External Entity Reference Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-01-01.
+EPSS (probabilidad de explotación en 30 días): 0.1080.
+
+[Fragmento 5 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+Gravedad: Alta.
+
+Recursos afectados: Portal de empleo de GlobalEduca.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades, una de severidad alta y cuatro de severidad media con valoración provisional, que afectan al portal de empleo de GlobalEduca. El portal permite a los centros educativos gestionar las candidaturas en sus procesos de selección. Las vulnerabilidades han sido descubiertas por Bertrand Lorente Yáñez.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-124828: CVSS v4.0: 7.1 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N | CWE-639
+CVE-2026-124829, CVE-2026-124831 y CVE-2026-124832:
+CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-79
+CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-434
+
+CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
+‘/adjuntos/{attachment_id}’
+omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.",,,
+L1,q12,¿El FV Player 8 tiene algún problema de seguridad relacionado con la inyección de scripts?,"Sí, el FV Player 8 tiene problemas de seguridad relacionados con la inyección de scripts. Concretamente, contiene una vulnerabilidad de inyección de scripts (XSS) en la función get_ad_code() y en la función get_popup_code(), permitiendo a los atacantes insertar payloads en un shortcode fvplayer y ejecutar scripts en los navegadores de los usuarios [1].","[Fragmento 1 | cves:CVE-2026-139987:0]
+CVE-2026-139987
+Gravedad CVSS 4.0: MEDIUM (5.1).
+Foliovision FV Player 8 through 8.2.1 contains a stored cross-site scripting vulnerability in get_ad_code() that allows Contributor-level users to inject scripts via the overlay shortcode attribute. Attackers can embed Base64 or HTML-entity encoded payloads in an fvplayer shortcode, bypassing kses filtering, to execute scripts in browsers of users viewing the post.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+
+[Fragmento 2 | cves:CVE-2026-139988:0]
+CVE-2026-139988
+Gravedad CVSS 4.0: MEDIUM (5.1).
+Foliovision FV Player 8 through 8.2.1 contains a stored cross-site scripting vulnerability in get_popup_code() that allows authenticated Contributor+ attackers to inject script via the popup and end_action_value shortcode attributes. Attackers can embed Base64 or HTML-entity encoded payloads in an fvplayer shortcode to bypass kses filtering, executing script in browsers of users who play the video to its end.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+
+[Fragmento 3 | cves:CVE-2012-0767:0]
+CVE-2012-0767
+Gravedad CVSS 3.1: MEDIUM (6.1).
+Cross-site scripting (XSS) vulnerability in Adobe Flash Player before 10.3.183.15 and 11.x before 11.1.102.62 on Windows, Mac OS X, Linux, and Solaris; before 11.1.111.6 on Android 2.x and 3.x; and before 11.1.115.6 on Android 4.x allows remote attackers to inject arbitrary web script or HTML via unspecified vectors, aka ""Universal XSS (UXSS),"" as exploited in the wild in February 2012.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+Explotada activamente (CISA KEV): Adobe Flash Player Cross-Site Scripting (XSS) Vulnerability. Acción requerida: The impacted product is end-of-life and should be disconnected if still in use. Fecha límite: 2022-06-22.
+EPSS (probabilidad de explotación en 30 días): 0.0619.
+
+[Fragmento 4 | cves:CVE-2015-5122:0]
+CVE-2015-5122
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Use-after-free vulnerability in the DisplayObject class in the ActionScript 3 (AS3) implementation in Adobe Flash Player 13.x through 13.0.0.302 on Windows and OS X, 14.x through 18.0.0.203 on Windows and OS X, 11.x through 11.2.202.481 on Linux, and 12.x through 18.0.0.204 on Linux Chrome installations allows remote attackers to execute arbitrary code or cause a denial of service (memory corruption) via crafted Flash content that leverages improper handling of the opaqueBackground property, as exploited in the wild in July 2015.
+Debilidad: CWE-416 Use After Free.
+Explotada activamente (CISA KEV): Adobe Flash Player Use-After-Free Vulnerability. Acción requerida: The impacted product is end-of-life and should be disconnected if still in use. Fecha límite: 2022-05-04.
+EPSS (probabilidad de explotación en 30 días): 0.8703.
+
+[Fragmento 5 | cves:CVE-2013-0648:0]
+CVE-2013-0648
+Gravedad CVSS 3.1: HIGH (8.8).
+Unspecified vulnerability in the ExternalInterface ActionScript functionality in Adobe Flash Player before 10.3.183.67 and 11.x before 11.6.602.171 on Windows and Mac OS X, and before 10.3.183.67 and 11.x before 11.2.202.273 on Linux, allows remote attackers to execute arbitrary code via crafted SWF content, as exploited in the wild in February 2013.
+Explotada activamente (CISA KEV): Adobe Flash Player Code Execution Vulnerability. Acción requerida: The impacted product is end-of-life (EoL) and/or end-of-service (EoS). Users should discontinue utilization of the product. Fecha límite: 2024-10-08.
+EPSS (probabilidad de explotación en 30 días): 0.1109.",,,
+L1,q30,¿Existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block?,"Sí, existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block. Esta vulnerabilidad se describe como una stored cross-site scripting (XSS) que permite a atacantes de nivel Contributor insertar scripts a través del ajuste del bloque Pushup Element, ejecutándose cuando los administradores visualizan el post para crear cuentas de administradores [1].","[Fragmento 1 | vulnerabilidades:7895b9e359764db3a01d47d2410bc8524d2e90be334bca20f3aebec9279ac559:0]
+CVE-2026-142785
+Gravedad: MEDIA.
+
+Senff Sticky Block before 1.12 contains a stored cross-site scripting vulnerability that allows Contributor-level attackers to inject scripts via the Pushup Element block setting. Attackers can save an HTML payload into the data-pushup attribute, which the frontend passes to jQuery, executing script when administrators view the post to create administrator accounts.
+
+[Fragmento 2 | cves:CVE-2019-1003029:0]
+CVE-2019-1003029
+Gravedad CVSS 3.1: CRITICAL (9.9).
+A sandbox bypass vulnerability exists in Jenkins Script Security Plugin 1.53 and earlier in src/main/java/org/jenkinsci/plugins/scriptsecurity/sandbox/groovy/GroovySandbox.java, src/main/java/org/jenkinsci/plugins/scriptsecurity/sandbox/groovy/SecureGroovyScript.java that allows attackers with Overall/Read permission to execute arbitrary code on the Jenkins master JVM.
+Explotada activamente (CISA KEV): Jenkins Script Security Plugin Sandbox Bypass Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-05-16.
+EPSS (probabilidad de explotación en 30 días): 0.7444.
+
+[Fragmento 3 | cves:CVE-2021-20038:0]
+CVE-2021-20038
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A Stack-based buffer overflow vulnerability in SMA100 Apache httpd server's mod_cgi module environment variables allows a remote unauthenticated attacker to potentially execute code as a 'nobody' user in the appliance. This vulnerability affected SMA 200, 210, 400, 410 and 500v appliances firmware 10.2.0.8-37sv, 10.2.1.1-19sv, 10.2.1.2-24sv and earlier versions.
+Debilidad: CWE-121
+CWE-787 Stack-based Buffer Overflow
+Out-of-bounds Write.
+Explotada activamente (CISA KEV): SonicWall SMA 100 Appliances Stack-Based Buffer Overflow Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-02-11.
+EPSS (probabilidad de explotación en 30 días): 0.9991.
+
+[Fragmento 4 | cves:CVE-2018-1000861:0]
+CVE-2018-1000861
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A code execution vulnerability exists in the Stapler web framework used by Jenkins 2.153 and earlier, LTS 2.138.3 and earlier in stapler/core/src/main/java/org/kohsuke/stapler/MetaClass.java that allows attackers to invoke some methods on Java objects by accessing crafted URLs that were not intended to be invoked this way.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Jenkins Stapler Web Framework Deserialization of Untrusted Data Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-08-10.
+EPSS (probabilidad de explotación en 30 días): 0.9833.
+
+[Fragmento 5 | cves:CVE-2017-1000353:0]
+CVE-2017-1000353
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Jenkins versions 2.56 and earlier as well as 2.46.1 LTS and earlier are vulnerable to an unauthenticated remote code execution. An unauthenticated remote code execution vulnerability allowed attackers to transfer a serialized Java `SignedObject` object to the Jenkins CLI, that would be deserialized using a new `ObjectInputStream`, bypassing the existing blacklist-based protection mechanism. We're fixing this issue by adding `SignedObject` to the blacklist. We're also backporting the new HTTP CLI protocol from Jenkins 2.54 to LTS 2.46.2, and deprecating the remoting-based (i.e. Java serialization) CLI protocol, disabling it by default.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Jenkins Remote Code Execution Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2025-10-23.
+EPSS (probabilidad de explotación en 30 días): 0.9968.",,,
+L3,q12,¿El FV Player 8 tiene algún problema de seguridad relacionado con la inyección de scripts?,"Sí, el FV Player 8 tiene problemas de seguridad relacionados con la inyección de scripts. En los fragmentos [Fragmento 1] y [Fragmento 2], se mencionan dos vulnerabilidades de inyección de código XSS (Cross-Site Scripting) en el FV Player 8 hasta la versión 8.2.1. Estas vulnerabilidades permiten a usuarios con nivel de contribuidor o superior inyectar scripts maliciosos en las páginas web que utilizan el plugin, lo que podría afectar a otros usuarios que visualicen el contenido. Las debilidades son identificadas como CWE-79 Improper Neutralization of Input During Web Page Generation.","[Fragmento 1 | cves:CVE-2026-139987:0]
+CVE-2026-139987
+Gravedad CVSS 4.0: MEDIUM (5.1).
+Foliovision FV Player 8 through 8.2.1 contains a stored cross-site scripting vulnerability in get_ad_code() that allows Contributor-level users to inject scripts via the overlay shortcode attribute. Attackers can embed Base64 or HTML-entity encoded payloads in an fvplayer shortcode, bypassing kses filtering, to execute scripts in browsers of users viewing the post.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+
+[Fragmento 2 | cves:CVE-2026-139988:0]
+CVE-2026-139988
+Gravedad CVSS 4.0: MEDIUM (5.1).
+Foliovision FV Player 8 through 8.2.1 contains a stored cross-site scripting vulnerability in get_popup_code() that allows authenticated Contributor+ attackers to inject script via the popup and end_action_value shortcode attributes. Attackers can embed Base64 or HTML-entity encoded payloads in an fvplayer shortcode to bypass kses filtering, executing script in browsers of users who play the video to its end.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+
+[Fragmento 3 | cves:CVE-2012-0767:0]
+CVE-2012-0767
+Gravedad CVSS 3.1: MEDIUM (6.1).
+Cross-site scripting (XSS) vulnerability in Adobe Flash Player before 10.3.183.15 and 11.x before 11.1.102.62 on Windows, Mac OS X, Linux, and Solaris; before 11.1.111.6 on Android 2.x and 3.x; and before 11.1.115.6 on Android 4.x allows remote attackers to inject arbitrary web script or HTML via unspecified vectors, aka ""Universal XSS (UXSS),"" as exploited in the wild in February 2012.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.
+Explotada activamente (CISA KEV): Adobe Flash Player Cross-Site Scripting (XSS) Vulnerability. Acción requerida: The impacted product is end-of-life and should be disconnected if still in use. Fecha límite: 2022-06-22.
+EPSS (probabilidad de explotación en 30 días): 0.0619.
+
+[Fragmento 4 | cves:CVE-2015-5122:0]
+CVE-2015-5122
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Use-after-free vulnerability in the DisplayObject class in the ActionScript 3 (AS3) implementation in Adobe Flash Player 13.x through 13.0.0.302 on Windows and OS X, 14.x through 18.0.0.203 on Windows and OS X, 11.x through 11.2.202.481 on Linux, and 12.x through 18.0.0.204 on Linux Chrome installations allows remote attackers to execute arbitrary code or cause a denial of service (memory corruption) via crafted Flash content that leverages improper handling of the opaqueBackground property, as exploited in the wild in July 2015.
+Debilidad: CWE-416 Use After Free.
+Explotada activamente (CISA KEV): Adobe Flash Player Use-After-Free Vulnerability. Acción requerida: The impacted product is end-of-life and should be disconnected if still in use. Fecha límite: 2022-05-04.
+EPSS (probabilidad de explotación en 30 días): 0.8703.
+
+[Fragmento 5 | cves:CVE-2013-0648:0]
+CVE-2013-0648
+Gravedad CVSS 3.1: HIGH (8.8).
+Unspecified vulnerability in the ExternalInterface ActionScript functionality in Adobe Flash Player before 10.3.183.67 and 11.x before 11.6.602.171 on Windows and Mac OS X, and before 10.3.183.67 and 11.x before 11.2.202.273 on Linux, allows remote attackers to execute arbitrary code via crafted SWF content, as exploited in the wild in February 2013.
+Explotada activamente (CISA KEV): Adobe Flash Player Code Execution Vulnerability. Acción requerida: The impacted product is end-of-life (EoL) and/or end-of-service (EoS). Users should discontinue utilization of the product. Fecha límite: 2024-10-08.
+EPSS (probabilidad de explotación en 30 días): 0.1109.",,,
+L3,q16,¿Qué tipo de vulnerabilidad permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca?,"La vulnerabilidad que permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca es una omisión de autorización mediante una clave controlada por el usuario (IDOR). Este problema se describe en el CVE-2026-124828, donde se menciona que el endpoint GET '/adjuntos/{attachment_id}' omite comprobar si el adjunto pertenece al usuario autenticado, permitiendo a un usuario con una cuenta registrada enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.","[Fragmento 1 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+Gravedad: Alta.
+
+Recursos afectados: Portal de empleo de GlobalEduca.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades, una de severidad alta y cuatro de severidad media con valoración provisional, que afectan al portal de empleo de GlobalEduca. El portal permite a los centros educativos gestionar las candidaturas en sus procesos de selección. Las vulnerabilidades han sido descubiertas por Bertrand Lorente Yáñez.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-124828: CVSS v4.0: 7.1 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N | CWE-639
+CVE-2026-124829, CVE-2026-124831 y CVE-2026-124832:
+CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-79
+CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-434
+
+CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
+‘/adjuntos/{attachment_id}’
+omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.
+
+[Fragmento 2 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:1]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo. El servidor guarda los datos introducidos por un candidato autenticado y los muestra en la interfaz de selección sin neutralizarlos. Al revisar una candidatura, el navegador del personal de selección puede ejecutar el código JavaScript inyectado en el contexto de su sesión en el portal.
+CVE-2026-124829: campo
+‘carta_presentacion[contenido]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/carta_presentaciones’.
+CVE-2026-124831: campo
+‘experiencia_laboral[descripcion]’
+de POST
+‘/personas/{persona_id}/experiencias_laborales’.
+CVE-2026-124832: campo
+‘actividad[descripcion]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/actividades’.
+CVE-2026-124830: carga de archivos PDF con contenido activo en el formulario de idiomas. El endpoint POST
+‘/personas/{persona_id}/idiomas’
+comprueba el tipo MIME declarado y admite que un candidato autenticado cargue un PDF con JavaScript incrustado. El portal sirve el archivo desde GET
+‘/adjuntos/{attachment_id}’
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+[Fragmento 3 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:2]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+Solución: El fabricante ha confirmado que las vulnerabilidades se corrigieron y que las correcciones se desplegaron en producción el 16/10/2026.
+
+[Fragmento 4 | cves:CVE-2021-35395:0]
+CVE-2021-35395
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Realtek Jungle SDK version v2.x up to v3.4.14B provides an HTTP web server exposing a management interface that can be used to configure the access point. Two versions of this management interface exists: one based on Go-Ahead named webs and another based on Boa named boa. Both of them are affected by these vulnerabilities. Specifically, these binaries are vulnerable to the following issues: - stack buffer overflow in formRebootCheck due to unsafe copy of submit-url parameter - stack buffer overflow in formWsc due to unsafe copy of submit-url parameter - stack buffer overflow in formWlanMultipleAP due to unsafe copy of submit-url parameter - stack buffer overflow in formWlSiteSurvey due to unsafe copy of ifname parameter - stack buffer overflow in formStaticDHCP due to unsafe copy of hostname parameter - stack buffer overflow in formWsc due to unsafe copy of 'peerPin' parameter - arbitrary command execution in formSysCmd via the sysCmd parameter - arbitrary command injection in formWsc via the 'peerPin' parameter Exploitability of identified issues will differ based on what the end vendor/manufacturer did with the Realtek SDK webserver. Some vendors use it as-is, others add their own authentication implementation, some kept all the features from the server, some remove some of them, some inserted their own set of features.
+
+[Fragmento 5 | cves:CVE-2026-133420:0]
+CVE-2026-133420
+Gravedad CVSS 3.1: MEDIUM (6.4).
+The WP Job Portal – AI-Powered Recruitment System for Company or Job Board website plugin for WordPress is vulnerable to Stored Cross-Site Scripting via the 'category' parameter in all versions up to, and including, 2.9.1 due to insufficient input sanitization and output escaping. This makes it possible for authenticated attackers, with contributor-level access and above, to inject arbitrary web scripts in pages that will execute whenever a user accesses an injected page. The JavaScript injection vectors (category and company attributes) bypass the plugin's wp_kses() filter entirely because the inline script is emitted through wp_add_inline_script() in a separate pipeline that wp_kses() never processes, while the moduleheight attribute escapes the style attribute and survives wp_kses() because WPJOBPORTAL_ALLOWED_TAGS explicitly permits onmouseover, onclick, and onmouseout on div elements.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",,,
+L6,q14,¿Qué tipo de vulnerabilidad permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM?,"La vulnerabilidad que permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM es un **SSRF (Server-Side Request Forgery)**. Este detalle se especifica en el fragmento relacionado con CVE-2026-127054: ""[...] Un atacante autenticado podría aprovechar este comportamiento para provocar solicitudes desde el servidor (SSRF) [...]"".","[Fragmento 1 | avisos:21494f4a4ae9592cf9ecd17b867ed8d21edf6c2538467d02ac6f6e0b907dfe46:0]
+Inyección de entidades externas XML en Multidomain MDM de Informatica
+Gravedad: Alta.
+
+Recursos afectados: Informatica Multidomain MDM, versión 10.5 HF3 (componente REST Business Entity Services, BES)
+
+INCIBE ha coordinado la publicación de una vulnerabilidad en Multidomain MDM de Informatica, una plataforma de gestión de datos maestros. La vulnerabilidad ha sido descubierta por Alfredo (A.K.A Hans_Moleman.PNG).
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-127054: CVSS v4.0: 7.2 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:L/VA:L/SC:N/SI:N/SA:N | CWE-611
+
+CVE-2026-127054: inyección de entidades externas XML (XXE) en el analizador de las peticiones de una interfaz REST. En las pruebas con una sesión autenticada, el servidor resolvió una entidad externa y realizó una solicitud HTTP a un recurso externo. Las pruebas con referencias a archivos locales generaron errores distintos según el recurso solicitado. Un atacante autenticado podría aprovechar este comportamiento para provocar solicitudes desde el servidor (SSRF) y obtener indicios sobre archivos locales.
+
+Solución: No hay solución reportada por el momento.
+
+[Fragmento 2 | cves:CVE-2018-0154:0]
+CVE-2018-0154
+Gravedad CVSS 3.1: HIGH (7.5).
+A vulnerability in the crypto engine of the Cisco Integrated Services Module for VPN (ISM-VPN) running Cisco IOS Software could allow an unauthenticated, remote attacker to cause a denial of service (DoS) condition on an affected device. The vulnerability is due to insufficient handling of VPN traffic by the affected device. An attacker could exploit this vulnerability by sending crafted VPN traffic to an affected device. A successful exploit could allow the attacker to cause the affected device to hang or crash, resulting in a DoS condition. Cisco Bug IDs: CSCvd39267.
+Debilidad: CWE-399.
+Explotada activamente (CISA KEV): Cisco IOS Software Integrated Services Module for VPN Denial-of-Service Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-03-17.
+EPSS (probabilidad de explotación en 30 días): 0.0707.
+
+[Fragmento 3 | cves:CVE-2023-38035:0]
+CVE-2023-38035
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A security vulnerability in MICS Admin Portal in Ivanti MobileIron Sentry versions 9.18.0 and below, which may allow an attacker to bypass authentication controls on the administrative interface due to an insufficiently restrictive Apache HTTPD configuration.
+Debilidad: CWE-863 Incorrect Authorization.
+Explotada activamente (CISA KEV): Ivanti Sentry Authentication Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable. Fecha límite: 2023-09-12.
+EPSS (probabilidad de explotación en 30 días): 0.9158.
+
+[Fragmento 4 | cves:CVE-2022-46169:0]
+CVE-2022-46169
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Cacti is an open source platform which provides a robust and extensible operational monitoring and fault management framework for users. In affected versions a command injection vulnerability allows an unauthenticated user to execute arbitrary code on a server running Cacti, if a specific data source was selected for any monitored device. The vulnerability resides in the `remote_agent.php` file. This file can be accessed without authentication. This function retrieves the IP address of the client via `get_client_addr` and resolves this IP address to the corresponding hostname via `gethostbyaddr`. After this, it is verified that an entry within the `poller` table exists, where the hostname corresponds to the resolved hostname. If such an entry was found, the function returns `true` and the client is authorized. This authorization can be bypassed due to the implementation of the `get_client_addr` function. The function is defined in the file `lib/functions.php` and checks serval `$_SERVER` variables to determine the IP address of the client. The variables beginning with `HTTP_` can be arbitrarily set by an attacker. Since there is a default entry in the `poller` table with the hostname of the server running Cacti, an attacker can bypass the authentication e.g. by providing the header `Forwarded-For: <TARGETIP>`. This way the function `get_client_addr` returns the IP address of the server running Cacti.
+
+[Fragmento 5 | cves:CVE-2026-1603:0]
+CVE-2026-1603
+Gravedad CVSS 3.1: HIGH (7.5).
+An authentication bypass in Ivanti Endpoint Manager before version 2024 SU5 allows a remote unauthenticated attacker to leak specific stored credential data.
+Debilidad: CWE-288
+CWE-306 Authentication Bypass Using an Alternate Path or Channel
+Missing Authentication for Critical Functionality.
+Explotada activamente (CISA KEV): Ivanti Endpoint Manager (EPM) Authentication Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-03-23.
+EPSS (probabilidad de explotación en 30 días): 0.3000.",,,
+L6,q30,¿Existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block?,"Sí, existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block. [Fragmento 1] describe un ataque de inyección de código Cross-Site Scripting (XSS) almacenado que permite a atacantes con permisos de Contribuidor inyectar scripts maliciosos en el atributo `data-pushup` del bloque Pushup Element, los cuales se ejecutarán cuando los administradores visualicen el contenido para crear cuentas de administrador.","[Fragmento 1 | vulnerabilidades:7895b9e359764db3a01d47d2410bc8524d2e90be334bca20f3aebec9279ac559:0]
+CVE-2026-142785
+Gravedad: MEDIA.
+
+Senff Sticky Block before 1.12 contains a stored cross-site scripting vulnerability that allows Contributor-level attackers to inject scripts via the Pushup Element block setting. Attackers can save an HTML payload into the data-pushup attribute, which the frontend passes to jQuery, executing script when administrators view the post to create administrator accounts.
+
+[Fragmento 2 | cves:CVE-2019-1003029:0]
+CVE-2019-1003029
+Gravedad CVSS 3.1: CRITICAL (9.9).
+A sandbox bypass vulnerability exists in Jenkins Script Security Plugin 1.53 and earlier in src/main/java/org/jenkinsci/plugins/scriptsecurity/sandbox/groovy/GroovySandbox.java, src/main/java/org/jenkinsci/plugins/scriptsecurity/sandbox/groovy/SecureGroovyScript.java that allows attackers with Overall/Read permission to execute arbitrary code on the Jenkins master JVM.
+Explotada activamente (CISA KEV): Jenkins Script Security Plugin Sandbox Bypass Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-05-16.
+EPSS (probabilidad de explotación en 30 días): 0.7444.
+
+[Fragmento 3 | cves:CVE-2021-20038:0]
+CVE-2021-20038
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A Stack-based buffer overflow vulnerability in SMA100 Apache httpd server's mod_cgi module environment variables allows a remote unauthenticated attacker to potentially execute code as a 'nobody' user in the appliance. This vulnerability affected SMA 200, 210, 400, 410 and 500v appliances firmware 10.2.0.8-37sv, 10.2.1.1-19sv, 10.2.1.2-24sv and earlier versions.
+Debilidad: CWE-121
+CWE-787 Stack-based Buffer Overflow
+Out-of-bounds Write.
+Explotada activamente (CISA KEV): SonicWall SMA 100 Appliances Stack-Based Buffer Overflow Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-02-11.
+EPSS (probabilidad de explotación en 30 días): 0.9991.
+
+[Fragmento 4 | cves:CVE-2018-1000861:0]
+CVE-2018-1000861
+Gravedad CVSS 3.1: CRITICAL (9.8).
+A code execution vulnerability exists in the Stapler web framework used by Jenkins 2.153 and earlier, LTS 2.138.3 and earlier in stapler/core/src/main/java/org/kohsuke/stapler/MetaClass.java that allows attackers to invoke some methods on Java objects by accessing crafted URLs that were not intended to be invoked this way.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Jenkins Stapler Web Framework Deserialization of Untrusted Data Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-08-10.
+EPSS (probabilidad de explotación en 30 días): 0.9833.
+
+[Fragmento 5 | cves:CVE-2017-1000353:0]
+CVE-2017-1000353
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Jenkins versions 2.56 and earlier as well as 2.46.1 LTS and earlier are vulnerable to an unauthenticated remote code execution. An unauthenticated remote code execution vulnerability allowed attackers to transfer a serialized Java `SignedObject` object to the Jenkins CLI, that would be deserialized using a new `ObjectInputStream`, bypassing the existing blacklist-based protection mechanism. We're fixing this issue by adding `SignedObject` to the blacklist. We're also backporting the new HTTP CLI protocol from Jenkins 2.54 to LTS 2.46.2, and deprecating the remoting-based (i.e. Java serialization) CLI protocol, disabling it by default.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Jenkins Remote Code Execution Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2025-10-23.
+EPSS (probabilidad de explotación en 30 días): 0.9968.",,,
+L3,q06,¿Qué vulnerabilidad permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor?,La vulnerabilidad que permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor es CVE-2022-31199. [Fragmento 1],"[Fragmento 1 | cves:CVE-2022-31199:0]
+CVE-2022-31199
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Remote code execution vulnerabilities exist in the Netwrix Auditor User Activity Video Recording component affecting both the Netwrix Auditor server and agents installed on monitored systems. The remote code execution vulnerabilities exist within the underlying protocol used by the component, and potentially allow an unauthenticated remote attacker to execute arbitrary code as the NT AUTHORITY\SYSTEM user on affected systems, including on systems Netwrix Auditor monitors.
+Debilidad: CWE-502 Deserialization of Untrusted Data.
+Explotada activamente (CISA KEV): Netwrix Auditor Insecure Object Deserialization Vulnerability. Acción requerida: Apply updates per vendor instructions or discontinue use of the product if updates are unavailable. Fecha límite: 2023-08-01.
+EPSS (probabilidad de explotación en 30 días): 0.0462.
+
+[Fragmento 2 | cves:CVE-2013-3900:1]
+CVE-2013-3900
+Description
+A remote code execution vulnerability exists in the way that the WinVerifyTrust function handles Windows Authenticode signature verification for portable executable (PE) files. An anonymous attacker could exploit the vulnerability by modifying an existing signed executable file to leverage unverified portions of the file in such a way as to add malicious code to the file without invalidating the signature. An attacker who successfully exploited this vulnerability could take complete control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights.
+If a user is logged on with administrative user rights, an attacker who successfully exploited this vulnerability could take complete control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights. Users whose accounts are configured to have fewer user rights on the system could be less impacted than users who operate with administrative user rights.
+Exploitation of this vulnerability requires that a user or application run or install a specially crafted, signed PE file. An attacker could modify an... See more at https://msrc.microsoft.com/update-guide/vulnerability/CVE-2013-3900
+Debilidad: CWE-347 Improper Verification of Cryptographic Signature.
+Explotada activamente (CISA KEV): Microsoft WinVerifyTrust function Remote Code Execution.
+
+[Fragmento 3 | cves:CVE-2026-90817:0]
+CVE-2026-90817
+Gravedad CVSS 3.1: CRITICAL (9.8).
+An unauthenticated Remote Code Execution vulnerability was found in the survey passthrough routing and Data Import processing logic, in which a malicious user could potentially exploit it by manipulating HTTP requests to access an unintended controller route from a public survey context and by supplying a crafted file-path/stream parameter during import handling. If successfully exploited, this could allow the attacker to remotely execute arbitrary code on the REDCap server. The attacker does not have to be authenticated in order to exploit this, but exploitation requires knowledge of a valid public survey hash. This vulnerability exists in REDCap 13.3.0 and higher.
+Debilidad: CWE-73
+CWE-94 External Control of File Name or Path
+Improper Control of Generation of Code.
+Explotada activamente (CISA KEV): Vanderbilt University Research Electronic Data Capture (REDCap) Code Injection Vulnerability. Acción requerida: Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines. Fecha límite: 2026-11-21.
+
+[Fragmento 4 | cves:CVE-2020-0878:0]
+CVE-2020-0878
+Gravedad CVSS 3.1: MEDIUM (4.2).
+<p>A remote code execution vulnerability exists in the way that Microsoft browsers access objects in memory. The vulnerability could corrupt memory in a way that could allow an attacker to execute arbitrary code in the context of the current user. An attacker who successfully exploited the vulnerability could gain the same user rights as the current user. If the current user is logged on with administrative user rights, the attacker could take control of an affected system. An attacker could then install programs; view, change, or delete data; or create new accounts with full user rights.</p>
+<p>An attacker could host a specially crafted website that is designed to exploit the vulnerability through Microsoft browsers, and then convince a user to view the website. The attacker could also take advantage of compromised websites, or websites that accept or host user-provided content or advertisements, by adding specially crafted content that could exploit the vulnerability. In all cases, however, an attacker would have no way to force users to view the attacker-controlled content. Instead, an attacker would have to convince users to take action, typically via an enticement in email or instant message, or by getting them to open an email attachment.</p>
+<p>The security update addresses the vulnerability by modifying how Microsoft browsers handle objects in memory.</p>
+Debilidad: CWE-787 Out-of-bounds Write.
+
+[Fragmento 5 | cves:CVE-2025-54068:0]
+CVE-2025-54068
+Gravedad CVSS 4.0: CRITICAL (9.2).
+Livewire is a full-stack framework for Laravel. In Livewire v3 up to and including v3.6.3, a vulnerability allows unauthenticated attackers to achieve remote command execution in specific scenarios. The issue stems from how certain component property updates are hydrated. This vulnerability is unique to Livewire v3 and does not affect prior major versions. Exploitation requires a component to be mounted and configured in a particular way, but does not require authentication or user interaction. This issue has been patched in Livewire v3.6.4. All users are strongly encouraged to upgrade to this version or later as soon as possible. No known workarounds are available.
+Debilidad: CWE-94 Improper Control of Generation of Code.
+Explotada activamente (CISA KEV): Laravel Livewire Code Injection Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-04-03.
+EPSS (probabilidad de explotación en 30 días): 0.3488.",,,
+L5,q16,¿Qué tipo de vulnerabilidad permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca?,"La vulnerabilidad que permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca es una **omisión de autorización** ([CWE-639]), específicamente en el endpoint `GET /adjuntos/{attachment_id}`. Este endpoint omite verificar si el adjunto pertenece al usuario autenticado, permitiendo a cualquier usuario registrado enumerar IDs secuenciales y acceder a archivos de otros candidatos, incluyendo currículos con datos personales.","[Fragmento 1 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+Gravedad: Alta.
+
+Recursos afectados: Portal de empleo de GlobalEduca.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades, una de severidad alta y cuatro de severidad media con valoración provisional, que afectan al portal de empleo de GlobalEduca. El portal permite a los centros educativos gestionar las candidaturas en sus procesos de selección. Las vulnerabilidades han sido descubiertas por Bertrand Lorente Yáñez.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-124828: CVSS v4.0: 7.1 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N | CWE-639
+CVE-2026-124829, CVE-2026-124831 y CVE-2026-124832:
+CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-79
+CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-434
+
+CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
+‘/adjuntos/{attachment_id}’
+omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.
+
+[Fragmento 2 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:1]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo. El servidor guarda los datos introducidos por un candidato autenticado y los muestra en la interfaz de selección sin neutralizarlos. Al revisar una candidatura, el navegador del personal de selección puede ejecutar el código JavaScript inyectado en el contexto de su sesión en el portal.
+CVE-2026-124829: campo
+‘carta_presentacion[contenido]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/carta_presentaciones’.
+CVE-2026-124831: campo
+‘experiencia_laboral[descripcion]’
+de POST
+‘/personas/{persona_id}/experiencias_laborales’.
+CVE-2026-124832: campo
+‘actividad[descripcion]’
+de POST
+‘/personas/{persona_id}/cvs/{cv_id}/actividades’.
+CVE-2026-124830: carga de archivos PDF con contenido activo en el formulario de idiomas. El endpoint POST
+‘/personas/{persona_id}/idiomas’
+comprueba el tipo MIME declarado y admite que un candidato autenticado cargue un PDF con JavaScript incrustado. El portal sirve el archivo desde GET
+‘/adjuntos/{attachment_id}’
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+[Fragmento 3 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:2]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+con la cabecera
+‘Content-Disposition: inline’, por lo que puede abrirse en el visor PDF del navegador durante la revisión. El procesamiento del contenido activo depende del visor utilizado.
+
+Solución: El fabricante ha confirmado que las vulnerabilidades se corrigieron y que las correcciones se desplegaron en producción el 16/10/2026.
+
+[Fragmento 4 | cves:CVE-2021-35395:0]
+CVE-2021-35395
+Gravedad CVSS 3.1: CRITICAL (9.8).
+Realtek Jungle SDK version v2.x up to v3.4.14B provides an HTTP web server exposing a management interface that can be used to configure the access point. Two versions of this management interface exists: one based on Go-Ahead named webs and another based on Boa named boa. Both of them are affected by these vulnerabilities. Specifically, these binaries are vulnerable to the following issues: - stack buffer overflow in formRebootCheck due to unsafe copy of submit-url parameter - stack buffer overflow in formWsc due to unsafe copy of submit-url parameter - stack buffer overflow in formWlanMultipleAP due to unsafe copy of submit-url parameter - stack buffer overflow in formWlSiteSurvey due to unsafe copy of ifname parameter - stack buffer overflow in formStaticDHCP due to unsafe copy of hostname parameter - stack buffer overflow in formWsc due to unsafe copy of 'peerPin' parameter - arbitrary command execution in formSysCmd via the sysCmd parameter - arbitrary command injection in formWsc via the 'peerPin' parameter Exploitability of identified issues will differ based on what the end vendor/manufacturer did with the Realtek SDK webserver. Some vendors use it as-is, others add their own authentication implementation, some kept all the features from the server, some remove some of them, some inserted their own set of features.
+
+[Fragmento 5 | cves:CVE-2026-133420:0]
+CVE-2026-133420
+Gravedad CVSS 3.1: MEDIUM (6.4).
+The WP Job Portal – AI-Powered Recruitment System for Company or Job Board website plugin for WordPress is vulnerable to Stored Cross-Site Scripting via the 'category' parameter in all versions up to, and including, 2.9.1 due to insufficient input sanitization and output escaping. This makes it possible for authenticated attackers, with contributor-level access and above, to inject arbitrary web scripts in pages that will execute whenever a user accesses an injected page. The JavaScript injection vectors (category and company attributes) bypass the plugin's wp_kses() filter entirely because the inline script is emitted through wp_add_inline_script() in a separate pipeline that wp_kses() never processes, while the moduleheight attribute escapes the style attribute and survives wp_kses() because WPJOBPORTAL_ALLOWED_TAGS explicitly permits onmouseover, onclick, and onmouseout on div elements.
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",,,
+L3,q13,¿Qué tipo de vulnerabilidad afecta a la aplicación web de GVET y cómo podría ser explotada?,"La vulnerabilidad que afecta a la aplicación web de GVET es Cross-Site Scripting (XSS). Esta vulnerabilidad se produce porque la aplicación no neutraliza correctamente los datos introducidos en varios parámetros antes de incorporarlos a las páginas que genera. Un atacante podría inducir a un usuario a interactuar con contenido manipulado y ejecutar código JavaScript en el navegador de la víctima, en el contexto de la aplicación. Los puntos de entrada descritos son los siguientes:
+- CVE-2026-129742: parámetro 'cash_registers' en '/es/cash-register/{id}/edit'.
+- CVE-2026-129743: parámetro 'app_visit[reason]' en '/es/visit/{id}/edit'.
+- CVE-2026-129744: parámetro 'reason' en '/es/visit/{id}/visits'.
+- CVE-2026-129745: parámetro 'profile[name]' en '/es/profile/edit?id={id}'.
+- CVE-2026-129746: parámetro 's_product[file]' en '/es/product/{id}/edit'.
+
+La explotación de estas vulnerabilidades permitiría a un atacante ejecutar código en el navegador del usuario, lo que podría llevar a la extracción de información sensible o a la toma de control parcial de la sesión del usuario.","[Fragmento 1 | avisos:bb11e6da8297bcaef63078b64d0c06664f0b9b7cb4b1d9c669f570fbdcee67cd:0]
+Múltiples vulnerabilidades de XSS en la aplicación web de GVET
+Gravedad: Media.
+
+Recursos afectados: Aplicación web de GVET. Las versiones afectadas están pendientes de identificar.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades de severidad media en GVET, una aplicación web de gestión para clínicas y hospitales veterinarios. Las vulnerabilidades han sido descubiertas por David Padilla Alvarado.
+A estas vulnerabilidades se les han asignado los siguientes códigos, puntuaciones base CVSS v4.0, vectores del CVSS y tipos de vulnerabilidad CWE:
+CVE-2026-129742 a CVE-2026-129746: CVSS v4.0: 4.8 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N | CWE-79
+
+La aplicación web de GVET no neutraliza correctamente los datos introducidos en varios parámetros antes de incorporarlos a las páginas que genera. Un atacante podría inducir a un usuario a interactuar con contenido manipulado y ejecutar código JavaScript en el navegador de la víctima, en el contexto de la aplicación. Los puntos de entrada descritos son los siguientes.
+CVE-2026-129742: parámetro '
+cash_registers'
+en
+'/es/cash-register/{id}/edit'.
+CVE-2026-129743: parámetro '
+app_visit[reason]'
+en
+'/es/visit/{id}/edit'.
+CVE-2026-129744: parámetro '
+reason'
+en '
+/es/visit/{id}/visits'.
+CVE-2026-129745: parámetro '
+profile[name]'
+en '
+/es/profile/edit?id={id}'.
+CVE-2026-129746: parámetro '
+s_product[file]'
+en '
+/es/product/{id}/edit'.
+
+Solución: No hay solución reportada por el momento.
+
+[Fragmento 2 | cves:CVE-2021-22175:0]
+CVE-2021-22175
+Gravedad CVSS 3.1: CRITICAL (9.8).
+When requests to the internal network for webhooks are enabled, a server-side request forgery vulnerability in GitLab affecting all versions starting from 10.5 was possible to exploit for an unauthenticated attacker even on a GitLab instance where registration is disabled
+Debilidad: CWE-918 Server-Side Request Forgery.
+Explotada activamente (CISA KEV): GitLab Server-Side Request Forgery (SSRF) Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-03-11.
+EPSS (probabilidad de explotación en 30 días): 0.5337.
+
+[Fragmento 3 | cves:CVE-2019-8720:0]
+CVE-2019-8720
+Gravedad CVSS 3.1: HIGH (8.8).
+A vulnerability was found in WebKit. The flaw is triggered when processing maliciously crafted web content that may lead to arbitrary code execution. Improved memory handling addresses the multiple memory corruption issues.
+Debilidad: CWE-119 Improper Restriction of Operations within the Bounds of a Memory Buffer.
+Explotada activamente (CISA KEV): WebKitGTK Memory Corruption Vulnerability. Acción requerida: Apply updates per vendor instructions. Fecha límite: 2022-06-13.
+EPSS (probabilidad de explotación en 30 días): 0.0138.
+
+[Fragmento 4 | cves:CVE-2025-58360:0]
+CVE-2025-58360
+Gravedad CVSS 3.1: CRITICAL (9.8).
+GeoServer is an open source server that allows users to share and edit geospatial data. From version 2.26.0 to before 2.26.2 and before 2.25.6, an XML External Entity (XXE) vulnerability was identified. The application accepts XML input through a specific endpoint /geoserver/wms operation GetMap. However, this input is not sufficiently sanitized or restricted, allowing an attacker to define external entities within the XML request. This issue has been patched in GeoServer 2.25.6, GeoServer 2.26.3, and GeoServer 2.27.0.
+Debilidad: CWE-611 Improper Restriction of XML External Entity Reference.
+Explotada activamente (CISA KEV): OSGeo GeoServer Improper Restriction of XML External Entity Reference Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-01-01.
+EPSS (probabilidad de explotación en 30 días): 0.1080.
+
+[Fragmento 5 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
+Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
+Gravedad: Alta.
+
+Recursos afectados: Portal de empleo de GlobalEduca.
+
+INCIBE ha coordinado la publicación de 5 vulnerabilidades, una de severidad alta y cuatro de severidad media con valoración provisional, que afectan al portal de empleo de GlobalEduca. El portal permite a los centros educativos gestionar las candidaturas en sus procesos de selección. Las vulnerabilidades han sido descubiertas por Bertrand Lorente Yáñez.
+A esta vulnerabilidad se le ha asignado el siguiente código, puntuación base CVSS v4.0, vector del CVSS y tipo de vulnerabilidad CWE:
+CVE-2026-124828: CVSS v4.0: 7.1 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N | CWE-639
+CVE-2026-124829, CVE-2026-124831 y CVE-2026-124832:
+CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-79
+CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N | CWE-434
+
+CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
+‘/adjuntos/{attachment_id}’
+omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.",,,

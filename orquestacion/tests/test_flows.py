@@ -169,3 +169,87 @@ def test_tarea_publicar_kafka_propaga_solo_modificados(monkeypatch):
 
     flows.tarea_publicar_kafka.fn(["cves"], limite=5, solo_modificados=True)
     assert recibidos == [(5, True)]
+
+
+def test_tarea_scrapear_incibe_usa_timeout_largo_con_forzar_o_muchas_paginas(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda _mod, args=None, timeout_s=None: llamadas.append((list(args or []), timeout_s)) or "ok",
+    )
+
+    flows.tarea_scrapear_incibe.fn("incibe_vulnerabilidades", dias=3, max_paginas=100, forzar=True)
+    flows.tarea_scrapear_incibe.fn("incibe_vulnerabilidades", dias=2, max_paginas=25, forzar=False)
+    assert llamadas == [
+        (["incibe_vulnerabilidades", "--max-paginas", "100", "--dias", "3", "--forzar"], 10800),
+        (["incibe_vulnerabilidades", "--max-paginas", "25", "--dias", "2"], 10800),
+    ]
+
+
+def test_main_propaga_forzar_a_incibe_vulnerabilidades(monkeypatch):
+    recibido = {}
+
+    def _fake_flow(**kwargs):
+        recibido.update(kwargs)
+        return {"ok": True}
+
+    monkeypatch.setattr(flows, "flow_incibe_vulnerabilidades", _fake_flow)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "orquestacion.flows",
+            "--flow",
+            "incibe-vulnerabilidades",
+            "--dias",
+            "3",
+            "--max-paginas",
+            "100",
+            "--forzar",
+        ],
+    )
+    flows.main()
+    assert recibido == {
+        "dias": 3,
+        "max_paginas": 100,
+        "forzar": True,
+        "publicar_kafka": True,
+        "limite_kafka": None,
+    }
+
+
+def test_flow_alertas_kev_ejecuta_tarea(monkeypatch):
+    class _Ctx:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *_exc):
+            return False
+
+    monkeypatch.setattr(flows, "conectar", lambda: _Ctx())
+    monkeypatch.setattr(
+        flows,
+        "generar_alertas_kev",
+        lambda _conn: {
+            "total_nuevas": 2,
+            "total_alertas": 4,
+            "nuevas": [{"cve_id": "CVE-2021-40438", "ip": "172.30.0.10"}],
+        },
+    )
+
+    res = flows.flow_alertas_kev()
+    assert res["total_nuevas"] == 2
+    assert res["total_alertas"] == 4
+
+
+def test_main_invoca_flow_alertas_kev(monkeypatch):
+    llamado = []
+    monkeypatch.setattr(
+        flows,
+        "flow_alertas_kev",
+        lambda: llamado.append(True) or {"total_nuevas": 0, "total_alertas": 4},
+    )
+    monkeypatch.setattr("sys.argv", ["orquestacion.flows", "--flow", "alertas-kev"])
+    flows.main()
+    assert llamado == [True]
