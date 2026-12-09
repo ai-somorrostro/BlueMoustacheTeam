@@ -30,6 +30,8 @@ from mensajeria.productor import (
     publicar_logs,
 )
 from procesamiento.pipeline import ejecutar_pipeline
+from postgres.consultas import generar_alertas_kev
+from postgres.db import conectar
 
 
 def _ejecutar_modulo(modulo, argumentos=None, timeout_s=3600):
@@ -190,6 +192,24 @@ def tarea_publicar_kafka(fuentes, limite=None, solo_modificados=False):
 
 
 @task(
+    name="generar-alertas-kev",
+    retries=2,
+    retry_delay_seconds=exponential_backoff(backoff_factor=5),
+)
+def tarea_alertas_kev():
+    """Detecta e inserta de forma idempotente nuevas alertas KEV en PostgreSQL."""
+    log = get_run_logger()
+    with conectar() as conn:
+        resumen = generar_alertas_kev(conn)
+    log.info(
+        "Alertas KEV procesadas: nuevas=%d total=%d",
+        resumen["total_nuevas"],
+        resumen["total_alertas"],
+    )
+    return resumen
+
+
+@task(
     name="demo-fallo-recuperable",
     retries=3,
     retry_delay_seconds=[1, 2, 4],
@@ -314,6 +334,12 @@ def flow_pipeline_completo(
     return {"informe": informe, "kafka": kafka_res}
 
 
+@flow(name="alertas-kev")
+def flow_alertas_kev():
+    """Flow de comprobación de nuevas alertas KEV en el inventario."""
+    return tarea_alertas_kev()
+
+
 @flow(name="demo-fallo-recuperacion")
 def flow_demo_fallo_recuperacion(fallos_simulados=2):
     """Demo de recuperación automática ante fallo transitorio con backoff."""
@@ -332,6 +358,7 @@ def main():
             "incibe-vulnerabilidades",
             "cve-masiva",
             "completo",
+            "alertas-kev",
             "demo-fallo",
         ],
         required=True,
@@ -400,6 +427,8 @@ def main():
             limite_kafka=args.limite_kafka,
             solo_modificados=args.solo_modificados,
         )
+    elif args.flow == "alertas-kev":
+        salida = flow_alertas_kev()
     else:
         salida = flow_demo_fallo_recuperacion(fallos_simulados=args.fallos_simulados)
 

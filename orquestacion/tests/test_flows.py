@@ -217,3 +217,39 @@ def test_main_propaga_forzar_a_incibe_vulnerabilidades(monkeypatch):
         "publicar_kafka": True,
         "limite_kafka": None,
     }
+
+
+def test_flow_alertas_kev_ejecuta_tarea(monkeypatch):
+    class _Ctx:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *_exc):
+            return False
+
+    monkeypatch.setattr(flows, "conectar", lambda: _Ctx())
+    monkeypatch.setattr(
+        flows,
+        "generar_alertas_kev",
+        lambda _conn: {
+            "total_nuevas": 2,
+            "total_alertas": 4,
+            "nuevas": [{"cve_id": "CVE-2021-40438", "ip": "172.30.0.10"}],
+        },
+    )
+
+    res = flows.flow_alertas_kev()
+    assert res["total_nuevas"] == 2
+    assert res["total_alertas"] == 4
+
+
+def test_main_invoca_flow_alertas_kev(monkeypatch):
+    llamado = []
+    monkeypatch.setattr(
+        flows,
+        "flow_alertas_kev",
+        lambda: llamado.append(True) or {"total_nuevas": 0, "total_alertas": 4},
+    )
+    monkeypatch.setattr("sys.argv", ["orquestacion.flows", "--flow", "alertas-kev"])
+    flows.main()
+    assert llamado == [True]
