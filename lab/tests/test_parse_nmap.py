@@ -103,6 +103,30 @@ def test_parsear_aborta_fuera_del_laboratorio(tmp_path):
         parsear(_xml(tmp_path, ip="8.8.8.8"), RED_LAB)
 
 
+def test_xml_demasiado_grande_se_rechaza_sin_leerlo_entero(tmp_path, monkeypatch):
+    import lab.parse_nmap as m
+    monkeypatch.setattr(m, "TAMANO_MAXIMO_XML", 100)
+    grande = tmp_path / "grande.xml"
+    grande.write_bytes(b"<nmaprun>" + b" " * 10_000 + b"</nmaprun>")
+    leidos = []
+    abrir = Path.open
+
+    def abrir_espiando(self, *a, **k):
+        f = abrir(self, *a, **k)
+        leer = f.read
+        f.read = lambda n=-1: leidos.append(n) or leer(n)
+        return f
+    monkeypatch.setattr(Path, "open", abrir_espiando)
+    with pytest.raises(ValueError, match="supera"):
+        m.parsear(grande, RED_LAB)
+    assert leidos == [101]  # nunca pide el fichero entero
+
+
+def test_compose_guarda_el_escaneo_donde_lo_lee_el_parser():
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text()
+    assert "./datos:/out" in compose and "/out/scan.xml" in compose
+
+
 def test_ficheros_del_repo_pasan_el_cargador_de_sendoa():
     """inventario.jsonl y activos.csv tienen que entrar sin errores en PostgreSQL.
 

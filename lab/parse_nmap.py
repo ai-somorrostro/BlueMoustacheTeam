@@ -118,7 +118,10 @@ def ajustar_cpe_a_version(cpe23: str, version: str | None) -> str:
 
 
 def parsear(xml_path: Path, red_autorizada: ipaddress.IPv4Network) -> tuple[dict, list[Servicio]]:
-    datos = xml_path.read_bytes()
+    # Se lee como mucho el límite + 1 byte: un XML enorme no llega a cargarse entero en memoria
+    # (revisión de Diego en #27; antes read_bytes() lo cargaba todo y luego comprobaba el tamaño)
+    with xml_path.open("rb") as f:
+        datos = f.read(TAMANO_MAXIMO_XML + 1)
     if len(datos) > TAMANO_MAXIMO_XML:
         raise ValueError(f"El XML supera {TAMANO_MAXIMO_XML} bytes")
 

@@ -33,6 +33,7 @@ services:
     profiles: ["scan"]
     command: ["-sV", "-T3", "--open", "-oX", "/out/scan.xml", "172.30.0.10-12"]
     volumes:
-      - ./scans:/out
+      # Mismo sitio que lee el parser (lab/datos/scan.xml): revisión de Diego en #27
+      - ./datos:/out
     networks:
       - lab

@@ -14,7 +14,7 @@ El dato va en un único sentido: del laboratorio al sistema.
 
 ```
 docker compose up -d            ->  red 172.30.0.0/24 con "internal: true" (sin internet)
-docker compose --profile scan run --rm scanner   ->  nmap -sV -T3 --open  ->  datos/scan.xml
+docker compose --profile scan run --rm scanner   ->  nmap -sV -T3 --open  ->  datos/scan.xml (sustituye al anterior)
 python -m lab.parse_nmap        ->  datos/inventario.jsonl (23 servicios)
 python -m ingesta.inventario.cargar (Sendoa)     ->  tablas activos e inventario de PostgreSQL
 ```
@@ -29,7 +29,7 @@ python -m lab.parse_nmap --xml lab/datos/scan.xml --salida lab/datos/inventario.
 
 ## Qué hace el parser (`parse_nmap.py`)
 
-- Lee el XML con `defusedxml` (protege de XML malicioso) y rechaza ficheros de más de 20 MB.
+- Lee el XML con `defusedxml` (protege de XML malicioso) y rechaza ficheros de más de 20 MB sin llegar a cargarlos enteros en memoria (lee como mucho 20 MB + 1 byte; revisión de Diego).
 - **Aborta sin escribir nada** si aparece una IP fuera de la red del laboratorio (`--red`, por defecto 172.30.0.0/24).
 - Solo guarda puertos abiertos. `escaneo_id` es el SHA-256 del XML: si se carga dos veces el mismo escaneo, el cargador no duplica filas.
 - Clasifica cada versión, porque **solo una versión `confirmada` permite decir "afectado / no afectado"**:
