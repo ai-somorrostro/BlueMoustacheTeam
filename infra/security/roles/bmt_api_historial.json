@@ -1,0 +1,14 @@
+{
+  "description": "API del vigilante: solo AÑADE documentos al historial de preguntas (create_doc). No puede leer, reescribir ni borrar nada: el historial sirve de auditoría aunque la API se vea comprometida.",
+  "cluster": [],
+  "indices": [
+    {
+      "names": ["vigilante-historial", "vigilante-historial-*"],
+      "privileges": ["create_doc"]
+    }
+  ],
+  "metadata": {
+    "proyecto": "bmt-vigilante",
+    "gestionado_por": "infra/security/setup_security.sh"
+  }
+}

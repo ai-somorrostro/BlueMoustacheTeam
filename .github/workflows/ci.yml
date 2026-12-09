@@ -33,11 +33,14 @@ jobs:
             -r procesamiento/requirements.txt \
             -r mensajeria/requirements.txt \
             -r orquestacion/requirements.txt \
-            -r postgres/requirements.txt
+            -r postgres/requirements.txt \
+            -r rag/requirements.txt \
+            -r lab/requirements.txt \
+            -r api/requirements.txt
 
       - name: Ejecutar pytest
         env:
           DO_NOT_TRACK: "1"
           PREFECT_SERVER_ANALYTICS_ENABLED: "false"
         run: |
-          pytest ingesta/tests/ procesamiento/tests/ mensajeria/tests/ orquestacion/tests/ postgres/tests/ -q
+          pytest ingesta/tests/ procesamiento/tests/ mensajeria/tests/ orquestacion/tests/ postgres/tests/ rag/tests/ lab/tests/ comprobador/tests/ api/tests/ -q
