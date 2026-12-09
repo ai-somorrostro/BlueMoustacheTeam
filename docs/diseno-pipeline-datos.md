@@ -20,6 +20,7 @@ flowchart LR
         P1["ingesta.ejecutar / ingesta.cve"]
         P2["procesamiento.pipeline (Polars)"]
         P3["mensajeria.productor (Kafka)"]
+        P5["comprobador.comprobar (NVD vs inventario)"]
         P4["postgres.consultas (Alertas KEV)"]
     end
 
@@ -46,6 +47,9 @@ flowchart LR
     K1 --> K3
     K3 --> ES
     F5 -->|"ingesta.inventario.cargar"| PG
+    ES -->|"vigilante-cve-cpe / vigilante-cves"| P5
+    PG -->|"inventario confirmado"| P5
+    P5 -->|"coincidencias"| PG
     PG --> P4
 ```
 
@@ -78,6 +82,7 @@ Cada fuente cuenta con un `@flow` específico y un flow maestro, compuestos por 
 - **`incibe-vulnerabilidades`**: mismo esquema con soporte de `--dias`, `--max-paginas` y `--forzar` (`timeout_s=10800` en cargas largas).
 - **`cve-masiva`**: `tarea_descargar_cve` → `tarea_normalizar_cve` → `tarea_procesar_polars` → `tarea_publicar_kafka(..., solo_modificados=...)`.
 - **`completo`**: ejecuta las descargas/scrapers en paralelo antes de converger en Polars y publicar en Kafka.
+- **`diario`** (`ejecucion-diaria/diario`): flow programado con cron (`0 3 * * *`, `Europe/Madrid`) sobre el work pool `vigilante-pool` (`process`, gestionado con `orquestacion.worker`); encadena ingesta → Polars → Kafka (`--solo-modificados`) → `comprobador.comprobar` → `tarea_alertas_kev`.
 - **`alertas-kev`**: ejecuta `tarea_alertas_kev` para registrar de forma idempotente nuevas coincidencias KEV en PostgreSQL.
 - **`demo-fallo`**: `tarea_demo_fallo_recuperable` (`retries=3`, `retry_delay_seconds=[1, 2, 4]`) para validar la recuperación automática ante fallos transitorios.
 
