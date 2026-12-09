@@ -8,6 +8,7 @@ from comprobador.comprobar import (
     evaluar_rango,
     fabricantes_para,
     guardar,
+    unir_por_cve,
     quitar_condicionadas,
     Coincidencia,
 )
@@ -79,6 +80,7 @@ def test_alias_de_fabricante():
 class _Cursor:
     def __init__(self):
         self.sql = []
+        self.sentencias = []
 
     def __enter__(self):
         return self
@@ -88,6 +90,7 @@ class _Cursor:
 
     def execute(self, sql, params=None):
         self.sql.append((sql.split()[0], params))
+        self.sentencias.append(" ".join(sql.split()))
 
     def executemany(self, sql, filas):
         self.sql.append((sql.split()[0], list(filas)))
@@ -105,15 +108,31 @@ class _Conn:
         self.commits += 1
 
 
-def test_guardar_borra_lo_viejo_e_inserta_en_una_transaccion():
+def test_guardar_vacia_la_tabla_entera_e_inserta_en_una_transaccion():
+    """Revisión de Diego y Sendoa: un puerto cerrado o un servicio sin versión no deja filas viejas."""
     conn = _Conn()
-    servicios = [{"ip": "172.30.0.12", "puerto": 21}, {"ip": "172.30.0.10", "puerto": 80}]
     coincidencias = [Coincidencia("172.30.0.12", 21, "vsftpd", "2.3.4", "CVE-2011-2523", "cpe_exacto", True)]
-    guardar(conn, servicios, coincidencias)
-    acciones = [a for a, _ in conn.cur.sql]
-    assert acciones == ["DELETE", "DELETE", "INSERT"]
-    assert conn.cur.sql[2][1] == [("172.30.0.12", 21, "vsftpd", "2.3.4", "CVE-2011-2523", "cpe_exacto", True)]
+    guardar(conn, coincidencias)
+    assert [a for a, _ in conn.cur.sql] == ["DELETE", "INSERT"]
+    assert conn.cur.sentencias[0] == "DELETE FROM coincidencias"  # sin WHERE: foto completa
+    assert conn.cur.sql[1][1] == [("172.30.0.12", 21, "vsftpd", "2.3.4", "CVE-2011-2523", "cpe_exacto", True)]
     assert conn.commits == 1
+
+
+def test_guardar_sin_coincidencias_deja_la_tabla_vacia():
+    conn = _Conn()
+    guardar(conn, [])
+    assert [a for a, _ in conn.cur.sql] == ["DELETE", "INSERT"] and conn.cur.sql[1][1] == []
+
+
+def test_unir_por_cve_gana_exacto_aunque_llegue_despues():
+    """Revisión de Sendoa: con dos CPE del mismo servicio, el orden ya no decide el método."""
+    a = Coincidencia("172.30.0.12", 3306, "MySQL", "5.0.51a", "CVE-2009-4019", "rango_version", configs=frozenset({0}))
+    b = Coincidencia("172.30.0.12", 3306, "MySQL", "5.0.51a", "CVE-2009-4019", "cpe_exacto", configs=frozenset({1}))
+    c = Coincidencia("172.30.0.12", 3306, "MySQL", "5.0.51a", "CVE-2008-0001", "rango_version", configs=frozenset({0}))
+    [u1, u2] = unir_por_cve([a, c, b])
+    assert (u1.cve_id, u1.metodo) == ("CVE-2008-0001", "rango_version")
+    assert (u2.cve_id, u2.metodo, u2.configs) == ("CVE-2009-4019", "cpe_exacto", frozenset({0, 1}))
 
 
 def test_quitar_condicionadas_por_plataforma():

@@ -28,7 +28,7 @@ import logging
 import re
 import sys
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from rag.fragmentos import ENV_ES, ES, cargar_env
 
@@ -234,12 +234,27 @@ def leer_servicios(conn) -> list[dict]:
         ]
 
 
-def guardar(conn, servicios: list[dict], coincidencias: list[Coincidencia]) -> None:
-    """Reescribe las coincidencias de los servicios comprobados en una sola transacción:
-    si un servicio se actualiza y deja de estar afectado, su fila desaparece."""
+def unir_por_cve(coincidencias: list[Coincidencia]) -> list[Coincidencia]:
+    """Un CVE una sola vez por servicio aunque salga por varios CPE del mismo servicio (revisión de Sendoa):
+    gana cpe_exacto si alguno lo da, sea cual sea el orden, y se juntan los config_idx de todos."""
+    por_cve: dict[str, Coincidencia] = {}
+    for c in coincidencias:
+        previa = por_cve.get(c.cve_id)
+        if previa is None:
+            por_cve[c.cve_id] = c
+        else:
+            metodo = "cpe_exacto" if "cpe_exacto" in (previa.metodo, c.metodo) else previa.metodo
+            por_cve[c.cve_id] = replace(previa, metodo=metodo, configs=previa.configs | c.configs)
+    return [por_cve[cve] for cve in sorted(por_cve)]
+
+
+def guardar(conn, coincidencias: list[Coincidencia]) -> None:
+    """La tabla es la foto del último cálculo (revisión de Diego y Sendoa): se vacía entera y se reinserta en
+    una sola transacción. Así desaparecen también las filas de un puerto que se cerró, de una IP que ya no
+    está o de un servicio que dejó de tener versión confirmada. Si algo falla a mitad, no se pierde nada
+    (rollback). alertas_kev no depende de esta tabla (sin clave foránea): guarda su propio histórico."""
     with conn.cursor() as cur:
-        for s in servicios:
-            cur.execute("DELETE FROM coincidencias WHERE ip = %s AND puerto = %s", (s["ip"], s["puerto"]))
+        cur.execute("DELETE FROM coincidencias")
         cur.executemany(SQL_INSERTAR, [
             (c.ip, c.puerto, c.producto, c.version, c.cve_id, c.metodo, c.en_kev) for c in coincidencias
         ])
@@ -267,13 +282,8 @@ def main(argv=None) -> int:
             if not cpes:
                 log.info("  %s:%s %s %s -> sin CPE, no se puede cruzar", s["ip"], s["puerto"], s["producto"], s["version"])
                 continue
-            vistos: set[str] = set()
-            encontradas: list[Coincidencia] = []
-            for p in cpes:
-                for c in comprobar_servicio(s, rangos_de(es, p["fabricante"], p["producto"])):
-                    if c.cve_id not in vistos:
-                        vistos.add(c.cve_id)
-                        encontradas.append(c)
+            encontradas = unir_por_cve([c for p in cpes
+                                        for c in comprobar_servicio(s, rangos_de(es, p["fabricante"], p["producto"]))])
             metodos = Counter(c.metodo for c in encontradas)
             log.info("  %s:%s %s %s -> %d CVE antes de filtrar (%s)", s["ip"], s["puerto"], s["producto"], s["version"],
                      len(encontradas), ", ".join(f"{m} {n}" for m, n in sorted(metodos.items())) or "-")
@@ -301,8 +311,8 @@ def main(argv=None) -> int:
         if args.seco:
             log.info("--seco: no se escribe nada en PostgreSQL")
         else:
-            guardar(conn, servicios, todas)
-            log.info("coincidencias reescritas en PostgreSQL")
+            guardar(conn, todas)
+            log.info("tabla coincidencias reescrita entera en PostgreSQL (foto del último cálculo)")
 
     print(json.dumps({
         "servicios": len(servicios),

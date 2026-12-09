@@ -18,7 +18,7 @@ vigilante-cve-cpe  ───────┘   (+ en_kev de vigilante-cves)
 
 ```bash
 python -m comprobador.comprobar --seco   # calcula y enseña el resultado, sin escribir
-python -m comprobador.comprobar          # reescribe las coincidencias de los servicios comprobados
+python -m comprobador.comprobar          # reescribe entera la tabla coincidencias (foto del último cálculo)
 ```
 
 Secretos: `~/bmt-secrets/es-ingest.env` (lectura de `vigilante-*`) y `~/bmt-secrets/postgres-ingesta.env`.
@@ -33,9 +33,9 @@ Secretos: `~/bmt-secrets/es-ingest.env` (lectura de `vigilante-*`) y `~/bmt-secr
 | `rango_version`: el CPE trae `*` y límites (`inicio/fin`, `incluido/excluido`) que contienen la versión | Así publica el NVD la mayoría de CVE modernos ("hasta la 7.4 excluida") |
 | Un `*` sin ningún límite no cuenta | No dice qué versiones están afectadas |
 | Si el CVE solo afecta junto a una plataforma (configuración AND del NVD con un CPE `vulnerable = false`), no se afirma | nmap no nos dice esa plataforma. Ejemplo real: CVE-2026-123158 (KEV) es "OpenSSH < 10.6 **en Alpine Linux con musl**"; sin el filtro salía para el OpenSSH 4.7p1 de Debian de Metasploitable |
-| Si un CVE sale por los dos métodos, se guarda una vez como `cpe_exacto` | La tabla tiene `UNIQUE (ip, puerto, cve_id)` |
+| Si un CVE sale por los dos métodos, se guarda una vez como `cpe_exacto`, también cuando sale por varios CPE del mismo servicio y en cualquier orden (revisión de Sendoa) | La tabla tiene `UNIQUE (ip, puerto, cve_id)` |
 | `en_kev` sale de `vigilante-cves` (catálogo KEV de CISA) | Explotada activamente: va primero al priorizar |
-| Se borra y se reinserta por servicio en una transacción | Si un servicio se actualiza y deja de estar afectado, su fila desaparece |
+| La tabla se vacía entera y se reinserta en una transacción (revisión de Diego y Sendoa) | Es la foto del último cálculo: desaparecen también las filas de un puerto que se cerró, de una IP que ya no está o de un servicio que perdió la versión confirmada. Si algo falla, rollback y no se pierde nada. `alertas_kev` no depende de esta tabla y guarda su propio histórico |
 
 ### Comparar versiones
 
