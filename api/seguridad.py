@@ -26,6 +26,7 @@ ROLES = {
     "admin": {"herramientas": TODAS, "historial_de_todos": True},         # + historial de todos
 }
 PATRON_USUARIO = re.compile(r"^u-[0-9a-f]{8}$")
+PATRON_HUELLA = re.compile(r"^[0-9a-f]{64}$")  # SHA-256 en hexadecimal
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,8 @@ def cargar_usuarios(ruta: Path = FICHERO_USUARIOS) -> dict[str, Usuario]:
     for u in datos.get("usuarios", []):
         if u.get("revocado"):
             continue
-        if u["rol"] not in ROLES or not PATRON_USUARIO.match(u["usuario_id"]):
+        if (u.get("rol") not in ROLES or not PATRON_USUARIO.match(str(u.get("usuario_id", "")))
+                or not PATRON_HUELLA.match(str(u.get("token_sha256", "")))):  # revisión de Diego (#31)
             raise SystemExit(f"Usuario mal definido en {ruta}: {u.get('usuario_id')}")
         usuarios[u["token_sha256"]] = Usuario(u["usuario_id"], u["rol"])
     return usuarios

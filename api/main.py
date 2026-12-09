@@ -33,7 +33,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.seguridad import Usuario, autenticar
 
 VERSION = "1.0.0"
-MAX_SIMULTANEAS = 2  # una sola GPU: más preguntas a la vez solo alargan todas
+# Una sola GPU: más preguntas a la vez solo alargan todas (vLLM las intercala, pero cada pregunta del agente son
+# varias llamadas al LLM). Configurable sin tocar el código (revisión de Diego en #31); entre 1 y 8.
+MAX_SIMULTANEAS = min(max(int(os.environ.get("BMT_API_MAX_SIMULTANEAS", "2")), 1), 8)
 
 
 # --------------------------------------------------------------- logs JSON ---
@@ -228,7 +230,9 @@ def crear_app(servicios: Servicios | Callable[[], Servicios] = servicios_reales)
                                           conversation_id=str(conv), turn_id=str(turno)))
         except Exception as e:  # la respuesta no se pierde, pero queda registrado que no se guardó
             guardado = False
-            registrar("historial_no_guardado", logging.ERROR, tipo=type(e).__name__, detalle=str(e)[:300])
+            # con turn_id y usuario se puede saber exactamente qué pregunta falta en el historial (revisión de Diego)
+            registrar("historial_no_guardado", logging.ERROR, tipo=type(e).__name__, detalle=str(e)[:300],
+                      turn_id=str(turno), conversation_id=str(conv), usuario_id=u.usuario_id, rol=u.rol)
         registrar("pregunta", usuario_id=u.usuario_id, rol=u.rol, ms=r["ms"], turn_id=str(turno),
                   herramientas=[x["herramienta"] for x in r["pasos"]],
                   errores=[x["error"] for x in r["pasos"] if x.get("error")])

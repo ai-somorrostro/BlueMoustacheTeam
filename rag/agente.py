@@ -388,7 +388,10 @@ def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = M
                 if not isinstance(args, dict):
                     raise ValueError
             except ValueError:
+                # Revisión de Diego (#31): el intento fallido también queda en la traza (auditoría)
                 args, resultado = {}, {"error": "argumentos JSON mal formados"}
+                pasos.append({"paso": paso, "herramienta": str(nombre)[:64], "argumentos": {}, "ms": 0,
+                              "error": resultado["error"]})
             else:
                 t0 = time.monotonic()
                 resultado = herramientas.ejecutar(nombre, args, permitidas)

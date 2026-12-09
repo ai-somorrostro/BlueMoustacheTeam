@@ -46,10 +46,14 @@ otra, no se ejecuta (ver [AGENTE.md](../rag/AGENTE.md)). Pedir el historial de o
 | Datos personales (RGPD) | El historial guarda un ID seudónimo (`u-xxxxxxxx`) y el rol, nunca nombres; ILM lo borra a los 90 días |
 | Manipular o borrar el historial | Se escribe con la key `bmt-api-historial`, que solo puede **añadir** (`create_doc` con `op_type=create`) en `vigilante-historial`. El agente usa otra key (`bmt-api-reader`) que no escribe en ningún sitio |
 | Peticiones malformadas o enormes | Pydantic: pregunta de 3 a 1.000 caracteres, campos extra prohibidos (no se puede mandar `"rol": "admin"`), `conversation_id` UUID, `usuario_id` con patrón, `limite` 1-50 |
-| Saturar la GPU | Máx. 2 preguntas a la vez; la tercera recibe 503 con `Retry-After` (el límite por IP lo pone Nginx) |
+| Saturar la GPU | Máx. 2 preguntas a la vez; la tercera recibe 503 con `Retry-After` (el límite por IP lo pone Nginx). Con una sola GPU y preguntas de 0,4-12 s, 2 deja contestar a dos usuarios sin que todas se alarguen; se cambia con `BMT_API_MAX_SIMULTANEAS` (1-8) sin tocar el código |
 | Filtrar detalles internos | Errores al cliente genéricos (`500`/`503`); el detalle va al log. `/salud` solo dice ok/fallo. Sin cabecera `Server` |
 | Proceso comprometido | Servicio `bmt-api`: usuario sin shell ni contraseña, código de root (no lo puede modificar), `ProtectSystem=strict`, `NoNewPrivileges`, sin capabilities, `MemoryMax=2G`, solo escucha en localhost |
 | Suplantar la IP en los logs | `X-Forwarded-For` solo se acepta si la conexión viene de 127.0.0.1 (Nginx por el túnel) |
+
+Si el historial no se puede guardar, la respuesta llega igual (`historial_guardado: false`) y el log
+`historial_no_guardado` lleva `turn_id`, `conversation_id`, `usuario_id` y rol para saber qué pregunta falta.
+Si el modelo genera argumentos que no son JSON, ese paso también queda en la traza con su error.
 
 Cada petición deja una línea JSON en el journal (`journalctl -u bmt-api -o cat`): ruta, estado, ms, IP,
 `usuario_id` y rol, además de `autenticacion_fallida`, `acceso_denegado` y fallos de componentes.

@@ -247,3 +247,14 @@ def test_rol_restringido_no_ejecuta_una_herramienta_inventada_por_el_modelo():
     r = responder("dame el inventario", llm, h, permitidas={"detalle_cve"}, rol="invitado")
     assert r["pasos"][0]["error"] == "el rol del usuario no permite usar ver_inventario"
     assert json.loads(llm.llamadas[1][0][-1]["content"])["error"].startswith("el rol")
+
+
+def test_json_mal_formado_queda_en_la_traza():
+    """Revisión de Diego (#31): el intento fallido no puede desaparecer del historial."""
+    h = Herramientas(_PG(), _ES(DOCS))
+    llm = _LLM([{"content": None, "tool_calls": [{"id": "x", "type": "function",
+                 "function": {"name": "detalle_cve", "arguments": "{no es json"}}]},
+                {"content": "No he podido consultarlo."}])
+    r = responder("detalle de CVE-2021-40438", llm, h)
+    assert r["pasos"] == [{"paso": 1, "herramienta": "detalle_cve", "argumentos": {}, "ms": 0,
+                           "error": "argumentos JSON mal formados"}]

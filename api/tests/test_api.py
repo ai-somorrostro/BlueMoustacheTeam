@@ -222,3 +222,33 @@ def test_documento_historial_cumple_el_mapping():
                     conversation_id="c", turn_id="t")
     assert set(doc) <= campos, set(doc) - campos
     assert doc["fuentes"][0]["fuente"] == "incibe"
+
+
+def test_huella_mal_formada_no_arranca(tmp_path):
+    """Revisión de Diego (#31): un token_sha256 que no es un SHA-256 se rechaza al cargar."""
+    f = tmp_path / "u.json"
+    f.write_text(json.dumps({"usuarios": [{"usuario_id": "u-00000001", "rol": "admin",
+                                           "token_sha256": "esto-no-es-un-sha256"}]}))
+    os.chmod(f, 0o600)
+    with pytest.raises(SystemExit):
+        cargar_usuarios(f)
+
+
+def test_historial_no_guardado_se_registra_con_turn_id(caplog):
+    import logging
+    with caplog.at_level(logging.ERROR, logger="api"):
+        r = cliente(historial=_Historial(falla=True)).post("/preguntar", headers=cab("analista"),
+                                                           json={"pregunta": "hola hola"})
+    reg = [x for x in caplog.records if x.getMessage() == "historial_no_guardado"][0].extra_json
+    assert reg["turn_id"] == r.json()["turn_id"] and reg["usuario_id"] == "u-00000001"
+
+
+def test_max_simultaneas_configurable(monkeypatch):
+    import importlib
+    import api.main as m
+    monkeypatch.setenv("BMT_API_MAX_SIMULTANEAS", "50")
+    assert importlib.reload(m).MAX_SIMULTANEAS == 8   # nunca más de 8
+    monkeypatch.setenv("BMT_API_MAX_SIMULTANEAS", "0")
+    assert importlib.reload(m).MAX_SIMULTANEAS == 1   # nunca menos de 1
+    monkeypatch.delenv("BMT_API_MAX_SIMULTANEAS")
+    assert importlib.reload(m).MAX_SIMULTANEAS == 2
