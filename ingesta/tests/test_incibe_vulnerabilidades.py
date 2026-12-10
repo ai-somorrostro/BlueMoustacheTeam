@@ -734,3 +734,23 @@ def test_validar_rechaza_booleanos_y_no_finitos_en_cvss(monkeypatch, valor):
 def test_validar_rechaza_booleanos_en_gravedad(monkeypatch, valor):
     assert fuente(monkeypatch).validar(detalle(gravedad_num=valor), hoy=HOY) == \
            (False, "gravedad_fuera_de_rango")
+
+
+def test_fuentes_yml_permite_ventana_diaria_de_129_paginas(monkeypatch):
+    """La configuración real en fuentes.yml debe admitir ventanas de hasta 200 páginas
+    (ej. --dias 2 con ~129 páginas) y abortar si se supera ese techo."""
+    import yaml
+
+    fuentes = yaml.safe_load(
+        (RAIZ_REPO / "ingesta" / "config" / "fuentes.yml").read_text(encoding="utf-8")
+    )
+    cfg = fuentes["incibe_vulnerabilidades"]
+    assert cfg["max_paginas_ventana"] == 200
+
+    monkeypatch.setattr(base, "configurar_log", lambda: logging.getLogger("pruebas"))
+    f = IncibeVulnerabilidades(cfg)
+    f.forzar = False
+    f._comprobar_limites(129)
+
+    with pytest.raises(RuntimeError, match="superan max_paginas_ventana=200"):
+        f._comprobar_limites(201)
