@@ -8,6 +8,7 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
 | `/kibana/` | Kibana (`https://127.0.0.1:5601`) | Hecho |
 | `/salud` | respuesta `ok` del propio Nginx (para comprobar) | Hecho |
 | `/api/` | API del asistente: `127.0.0.1:8080` de g4-lk, que es el túnel SSH desde g4-gpu (`infra/tunel/`) | Hecho (3/12) |
+| `/chat/` | chat web del vigilante: 3 ficheros estáticos en `/var/www/bmt/chat/` que llaman a `/api/` | Hecho (10/12) |
 | cualquier otra | 404 | Hecho |
 
 ## Qué hace y por qué (en corto)
@@ -21,6 +22,11 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
 - **`X-Forwarded-For` con la IP real** que ve Nginx (se sustituye, no se añade a lo que mande el cliente).
 - **Límite de tamaño**: 1 MB en general, 20 MB en `/kibana/` (importar dashboards).
 - **`/api/`**: quita el prefijo (`/api/preguntar` llega a la API como `/preguntar`), espera hasta 180 s a la respuesta (el LLM tarda) y falla en 5 s con 502 si el túnel está caído. Ese tramo va en HTTP porque viaja dentro del túnel SSH, que ya está cifrado. `--verify` informa del estado de `/api/salud` y distingue túnel caído de API caída (revisión de Diego).
+- **`/chat/`**: página propia (HTML, CSS y JS sin CDN ni nada externo) que habla con `/api/yo` y `/api/preguntar` en el mismo origen, así que no hace falta CORS. Medidas:
+  - **CSP estricta** (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`…): no se ejecuta JavaScript en línea ni de otro sitio, no se puede meter en un `iframe` y solo puede llamar a nuestro propio servidor.
+  - **Lo que escribe el modelo se pinta como texto** (`textContent`, nunca `innerHTML`): una respuesta con `<script>` o `<img onerror>` se ve como texto y no se ejecuta (probado con una API falsa en un navegador real).
+  - **El token** se pega en un campo de contraseña, vive solo en `sessionStorage` de esa pestaña (se borra al cerrarla o con «Salir»), no viaja en la URL y se manda solo en la cabecera `Authorization`. Si la API responde 401, se borra y se vuelve a pedir.
+  - `Cache-Control: no-store` y `Referrer-Policy: no-referrer`. La página no hace nada que la API no permita: los roles y permisos los sigue decidiendo la API.
 - **Redirecciones a URL fija** (`https://192.168.136.231/...`), nunca con `$host`: la cabecera Host la pone el cliente y se podría usar para redirigir a otro sitio (*open redirect* / *Host header injection*).
 - **Reinicio automático**: `Restart=on-failure` (drop-in de systemd) y arranca con la máquina.
 - **Logs**: `/var/log/nginx/access.log` (`www-data:adm 640`); el usuario `logstash` entra en el grupo `adm` para poder leerlo y mandarlo a `proxy-access-*`. Se escribe con el formato `vigilante` (IP, usuario, fecha, petición, código, bytes y tiempo de respuesta), que es el que entiende el pipeline de Diego.
@@ -36,7 +42,8 @@ conf/bmt-cabeceras.conf       -> /etc/nginx/snippets/    (cabeceras de seguridad
 conf/bmt-logformat.conf       -> /etc/nginx/conf.d/      (formato del access.log para Logstash)
 conf/bmt-proxy.ext            extensiones del certificado
 sites/bmt-default             -> sites-available + enlace (80 por defecto -> 444)
-sites/bmt-proxy               -> sites-available + enlace (80 -> 301, 443 con /kibana y /api)
+sites/bmt-proxy               -> sites-available + enlace (80 -> 301, 443 con /kibana, /api y /chat)
+chat/index.html, chat.css, chat.js -> /var/www/bmt/chat/  (root 644)
 systemd/10-reinicio.conf      -> /etc/systemd/system/nginx.service.d/
 ```
 
@@ -54,9 +61,9 @@ scp -r infra/nginx infra/kibana g4-lk:~/bmt-infra/
 En **g4-lk**, como `g4` (sin sudo):
 
 ```bash
-cd ~/bmt-infra/nginx && sed -i 's/\r$//' install_nginx.sh conf/* sites/* systemd/* && bash -n install_nginx.sh
+cd ~/bmt-infra/nginx && sed -i 's/\r$//' install_nginx.sh conf/* sites/* systemd/* chat/* && bash -n install_nginx.sh
 bash install_nginx.sh             # instala / actualiza y comprueba
-bash install_nginx.sh --verify    # solo las 14 comprobaciones
+bash install_nginx.sh --verify    # solo las comprobaciones (4 nuevas para /chat/)
 ```
 
 Relanzarlo sin cambios no reinicia nada (`sin cambios: nginx intacto`). Si el certificado caduca en menos de
@@ -65,11 +72,12 @@ Relanzarlo sin cambios no reinicia nada (`sin cambios: nginx intacto`). Si el ce
 ## Acceso
 
 - Navegador (con la VPN): `https://192.168.136.231/kibana`, cada uno con su usuario (no `elastic`).
+- Chat: `https://192.168.136.231/chat/` con el token personal de la API (`api/README.md`).
 - Para que el navegador no avise, instalar la CA del equipo (`ca.crt`) en el equipo de cada uno.
 
 ## Pendiente
 
-- Autenticación y límite de peticiones (jueves 10).
+- Límite de peticiones en `/api/` (`limit_req`).
 - Firewall de g4-lk (nftables): 443 y 80 a la VPN, junto con Kafka.
 
 Autor: Íñigo Guzmán.

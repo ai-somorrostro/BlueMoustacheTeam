@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Vigilante de vulnerabilidades · Blue Mustache Team</title>
+  <link rel="stylesheet" href="chat.css">
+  <script src="chat.js" defer></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div>
+      <h1>Vigilante de vulnerabilidades</h1>
+      <p class="sub">Blue Mustache Team · modelo local, datos del laboratorio</p>
+    </div>
+    <div id="sesion" class="sesion" hidden>
+      <span id="quien"></span>
+      <button id="nueva" type="button" class="secundario">Nueva conversación</button>
+      <button id="salir" type="button" class="secundario">Salir</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="acceso" class="acceso">
+      <h2>Entrar</h2>
+      <p>Pega tu token personal. Se guarda solo en esta pestaña y se borra al cerrarla o al pulsar «Salir».</p>
+      <form id="form-acceso" autocomplete="off">
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+        <button type="submit">Entrar</button>
+      </form>
+      <p id="error-acceso" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="chat" class="chat" hidden>
+      <div id="mensajes" class="mensajes" aria-live="polite"></div>
+      <form id="form-pregunta" class="pregunta">
+        <label for="texto" class="oculto">Pregunta</label>
+        <textarea id="texto" rows="2" maxlength="1000" required
+                  placeholder="Ej.: ¿Nos afecta la CVE-2021-40438? · ¿Qué parcheo primero?"></textarea>
+        <div class="acciones">
+          <span id="contador" class="contador">0/1000</span>
+          <button id="enviar" type="submit">Preguntar</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="pie">
+    Las respuestas salen de los datos del vigilante (NVD, CISA KEV, EPSS, INCIBE-CERT e inventario del laboratorio).
+    Contrasta las fuentes antes de actuar.
+  </footer>
+</body>
+</html>
