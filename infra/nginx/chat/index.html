@@ -1,30 +1,37 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-tema="oscuro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
   <title>Vigilante de vulnerabilidades · Blue Mustache Team</title>
   <link rel="stylesheet" href="chat.css">
   <script src="chat.js" defer></script>
 </head>
 <body>
   <header class="cabecera">
-    <div>
-      <h1>Vigilante de vulnerabilidades</h1>
-      <p class="sub">Blue Mustache Team · modelo local, datos del laboratorio</p>
+    <div class="marca">
+      <div class="logo" aria-hidden="true">BMT</div>
+      <div>
+        <h1>Vigilante <span class="acento">de vulnerabilidades</span></h1>
+        <p class="sub">Blue Mustache Team · modelo local · datos del laboratorio</p>
+      </div>
     </div>
-    <div id="sesion" class="sesion" hidden>
-      <span id="quien"></span>
-      <button id="nueva" type="button" class="secundario">Nueva conversación</button>
-      <button id="salir" type="button" class="secundario">Salir</button>
+    <div class="herramientas-cabecera">
+      <div id="sesion" class="sesion" hidden>
+        <span><span class="estado" aria-hidden="true"></span><span id="quien"></span></span>
+        <button id="nueva" type="button" class="secundario">Nueva</button>
+        <button id="salir" type="button" class="secundario">Salir</button>
+      </div>
+      <button id="tema" type="button" class="secundario" aria-pressed="false" title="Cambiar entre modo oscuro y claro">Modo claro</button>
     </div>
   </header>
 
   <main>
     <section id="acceso" class="acceso">
-      <h2>Entrar</h2>
-      <p>Pega tu token personal. Se guarda solo en esta pestaña y se borra al cerrarla o al pulsar «Salir».</p>
+      <h2>Acceso</h2>
+      <p>Pega tu token personal. Se guarda solo en esta pestaña y se borra al cerrarla o al pulsar «Salir». Nunca lo pongas en la URL.</p>
       <form id="form-acceso" autocomplete="off">
         <label for="token">Token</label>
         <input id="token" type="password" autocomplete="off" spellcheck="false" required>
@@ -38,9 +45,9 @@
       <form id="form-pregunta" class="pregunta">
         <label for="texto" class="oculto">Pregunta</label>
         <textarea id="texto" rows="2" maxlength="1000" required
-                  placeholder="Ej.: ¿Nos afecta la CVE-2021-40438? · ¿Qué parcheo primero?"></textarea>
+                  placeholder="¿Nos afecta la CVE-2021-40438?  ·  ¿Qué parcheo primero?"></textarea>
         <div class="acciones">
-          <span id="contador" class="contador">0/1000</span>
+          <span><span id="contador" class="contador">0/1000</span> <span class="ayuda">· Enter envía, Mayús+Enter salto de línea</span></span>
           <button id="enviar" type="submit">Preguntar</button>
         </div>
       </form>
@@ -48,8 +55,7 @@
   </main>
 
   <footer class="pie">
-    Las respuestas salen de los datos del vigilante (NVD, CISA KEV, EPSS, INCIBE-CERT e inventario del laboratorio).
-    Contrasta las fuentes antes de actuar.
+    Fuentes: NVD · CISA KEV · EPSS · INCIBE-CERT · inventario del laboratorio. Contrasta las fuentes antes de actuar.
   </footer>
 </body>
 </html>

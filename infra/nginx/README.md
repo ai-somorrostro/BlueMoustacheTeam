@@ -26,6 +26,7 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
   - **CSP estricta** (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`…): no se ejecuta JavaScript en línea ni de otro sitio, no se puede meter en un `iframe` y solo puede llamar a nuestro propio servidor.
   - **Lo que escribe el modelo se pinta como texto** (`textContent`, nunca `innerHTML`): una respuesta con `<script>` o `<img onerror>` se ve como texto y no se ejecuta (probado con una API falsa en un navegador real).
   - **El token** se pega en un campo de contraseña, vive solo en `sessionStorage` de esa pestaña (se borra al cerrarla o con «Salir»), no viaja en la URL y se manda solo en la cabecera `Authorization`. Si la API responde 401, se borra y se vuelve a pedir.
+  - Tema oscuro (negro y verde lima) por defecto y modo claro con un botón; la preferencia de tema (no el token) se recuerda en `localStorage`.
   - `Cache-Control: no-store` y `Referrer-Policy: no-referrer`. La página no hace nada que la API no permita: los roles y permisos los sigue decidiendo la API.
 - **Redirecciones a URL fija** (`https://192.168.136.231/...`), nunca con `$host`: la cabecera Host la pone el cliente y se podría usar para redirigir a otro sitio (*open redirect* / *Host header injection*).
 - **Reinicio automático**: `Restart=on-failure` (drop-in de systemd) y arranca con la máquina.

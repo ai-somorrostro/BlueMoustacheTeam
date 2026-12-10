@@ -5,6 +5,7 @@
 
 const API = "/api";
 const CLAVE_TOKEN = "bmt_token";
+const CLAVE_TEMA = "bmt_tema"; // preferencia visual, no es un dato sensible: va en localStorage
 const TIEMPO_MAX_MS = 190000; // algo más que el proxy_read_timeout de Nginx (180 s)
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,26 @@ function guardarToken(t) {
 }
 function borrarToken() {
   try { sessionStorage.removeItem(CLAVE_TOKEN); } catch { /* nada */ }
+}
+
+// ------------------------------------------------------------------- tema
+function aplicarTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  const boton = $("tema");
+  boton.textContent = tema === "oscuro" ? "Modo claro" : "Modo oscuro";
+  boton.setAttribute("aria-pressed", String(tema === "claro"));
+}
+function temaInicial() {
+  try {
+    const guardado = localStorage.getItem(CLAVE_TEMA);
+    if (guardado === "oscuro" || guardado === "claro") return guardado;
+  } catch { /* sin storage */ }
+  return "oscuro"; // la identidad visual es la oscura; el claro se elige con el botón y se recuerda
+}
+function cambiarTema() {
+  const nuevo = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+  aplicarTema(nuevo);
+  try { localStorage.setItem(CLAVE_TEMA, nuevo); } catch { /* sin storage */ }
 }
 
 function el(etiqueta, clase, texto) {
@@ -111,9 +132,15 @@ function añadir(nodo) {
   nodo.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
+function burbuja(clase, quien, texto) {
+  const caja = el("div", clase);
+  caja.appendChild(el("span", "quien", quien));
+  caja.appendChild(document.createTextNode(texto));
+  return caja;
+}
+
 function pintarRespuesta(d) {
-  const caja = el("div", "msg");
-  caja.appendChild(document.createTextNode(d.respuesta));
+  const caja = burbuja("msg", "Vigilante", d.respuesta);
 
   if (Array.isArray(d.fuentes) && d.fuentes.length) {
     const lista = el("ol", "fuentes");
@@ -145,12 +172,12 @@ async function preguntar(texto) {
 
   ocupado = true;
   $("enviar").disabled = true;
-  añadir(el("div", "msg usuario", texto));
-  const espera = el("div", "msg sistema", "Pensando…");
+  añadir(burbuja("msg usuario", "Tú", texto));
+  const espera = el("div", "msg sistema pensando", "Consultando el vigilante…");
   añadir(espera);
   const inicio = Date.now();
   const reloj = setInterval(() => {
-    espera.textContent = "Pensando… " + Math.round((Date.now() - inicio) / 1000) + " s";
+    espera.textContent = "Consultando el vigilante… " + Math.round((Date.now() - inicio) / 1000) + " s ";
   }, 1000);
 
   const cuerpo = { pregunta: texto };
@@ -180,6 +207,9 @@ async function preguntar(texto) {
 
 // --------------------------------------------------------------- eventos
 document.addEventListener("DOMContentLoaded", () => {
+  aplicarTema(temaInicial());
+  $("tema").addEventListener("click", cambiarTema);
+
   $("form-acceso").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const token = $("token").value.trim();

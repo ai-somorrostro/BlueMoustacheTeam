@@ -1,111 +1,242 @@
-/* Blue Mustache Team · chat del vigilante (sin recursos externos: la CSP solo permite 'self') */
-:root {
-  --fondo: #0f1720;
-  --panel: #17212c;
-  --borde: #263445;
-  --texto: #e6edf3;
-  --suave: #93a4b5;
-  --acento: #3aa3ff;
-  --usuario: #1e3a5f;
-  --error: #ff7b72;
-  --aviso: #e3b341;
+/* Blue Mustache Team · chat del vigilante. Tema oscuro (negro + verde lima) y claro.
+   Sin fuentes ni recursos externos: la CSP solo permite 'self'. */
+:root,
+[data-tema="oscuro"] {
+  --fondo: #07090a;
+  --fondo-2: #0c1110;
+  --panel: #0f1513;
+  --borde: #1f2b26;
+  --texto: #d7ffe4;
+  --suave: #7d9a8a;
+  --acento: #a3ff12;
+  --acento-texto: #061002;
+  --brillo: 0 0 0 1px rgba(163, 255, 18, .35), 0 0 18px rgba(163, 255, 18, .12);
+  --usuario: #12210a;
+  --usuario-borde: #3d6b0c;
+  --error: #ff4d6d;
+  --aviso: #ffd23f;
+  --rejilla: rgba(163, 255, 18, .035);
+  --cabecera: rgba(7, 9, 10, .88);
+  color-scheme: dark;
 }
+[data-tema="claro"] {
+  --fondo: #f4f7f2;
+  --fondo-2: #ffffff;
+  --panel: #ffffff;
+  --borde: #cfd9cc;
+  --texto: #0d1a10;
+  --suave: #56685a;
+  --acento: #2f7d00;          /* verde oscuro: el lima sobre blanco no se lee */
+  --acento-texto: #ffffff;
+  --brillo: 0 0 0 1px rgba(47, 125, 0, .25), 0 4px 14px rgba(13, 26, 16, .06);
+  --usuario: #eaf6df;
+  --usuario-borde: #9cc77a;
+  --error: #c8102e;
+  --aviso: #8a6100;
+  --rejilla: rgba(13, 26, 16, .03);
+  --cabecera: rgba(244, 247, 242, .9);
+  color-scheme: light;
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--fondo);
   color: var(--texto);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background:
+    linear-gradient(var(--rejilla) 1px, transparent 1px) 0 0 / 100% 28px,
+    linear-gradient(90deg, var(--rejilla) 1px, transparent 1px) 0 0 / 28px 100%,
+    var(--fondo);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  transition: background-color .2s, color .2s;
 }
+h1, h2, label, button, .sesion, .meta, .contador, .ayuda, details, .pie, input {
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------------------------------------------------------------- cabecera */
 .cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding: .8rem 1.5rem;
+  padding: .75rem 1.5rem;
+  background: var(--cabecera);
+  backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--borde);
 }
-h1 { font-size: 1.2rem; margin: 0; }
-h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
-.sub { margin: 0; color: var(--suave); font-size: .85rem; }
-.sesion { display: flex; align-items: center; gap: .6rem; color: var(--suave); font-size: .9rem; }
-main { flex: 1; display: flex; justify-content: center; padding: 1rem; }
-.acceso, .chat { width: 100%; max-width: 860px; }
+.marca { display: flex; align-items: center; gap: .8rem; }
+.logo {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 1px solid var(--acento);
+  border-radius: 6px;
+  color: var(--acento);
+  font: 700 .8rem ui-monospace, Consolas, monospace;
+  box-shadow: var(--brillo);
+}
+h1 { margin: 0; font-size: 1rem; letter-spacing: .05em; text-transform: uppercase; }
+h1 .acento { color: var(--acento); }
+.sub { margin: 0; color: var(--suave); font-size: .78rem; }
+.herramientas-cabecera { display: flex; align-items: center; gap: .5rem; }
+.sesion { display: flex; align-items: center; gap: .5rem; color: var(--suave); font-size: .8rem; }
+.estado {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .35rem;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 8px var(--acento);
+}
+
+/* ------------------------------------------------------------------ layout */
+main { flex: 1; display: flex; justify-content: center; padding: 1.2rem 1rem; }
+.acceso, .chat { width: 100%; max-width: 880px; }
+
+/* ------------------------------------------------------------------ acceso */
 .acceso {
   align-self: flex-start;
-  max-width: 460px;
-  margin-top: 3rem;
-  padding: 1.5rem;
+  max-width: 470px;
+  margin-top: 3.5rem;
+  padding: 1.6rem;
   background: var(--panel);
   border: 1px solid var(--borde);
   border-radius: 10px;
+  box-shadow: var(--brillo);
 }
-.acceso p { color: var(--suave); font-size: .9rem; }
-form#form-acceso { display: grid; gap: .5rem; }
+.acceso h2 { margin: 0 0 .4rem; font-size: 1rem; color: var(--acento); }
+.acceso h2::before { content: "> "; }
+.acceso p { margin: 0 0 1rem; color: var(--suave); font-size: .88rem; }
+#form-acceso { display: grid; gap: .55rem; }
+label { font-size: .72rem; color: var(--suave); text-transform: uppercase; letter-spacing: .1em; }
+
 input, textarea {
   width: 100%;
-  padding: .6rem .7rem;
-  background: var(--fondo);
+  padding: .65rem .75rem;
+  background: var(--fondo-2);
   color: var(--texto);
   border: 1px solid var(--borde);
   border-radius: 6px;
-  font: inherit;
+  font-size: inherit;
+  caret-color: var(--acento);
 }
-textarea { resize: vertical; min-height: 3rem; }
-input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+textarea { font-family: inherit; resize: vertical; min-height: 3.2rem; }
+input:focus, textarea:focus { outline: none; border-color: var(--acento); box-shadow: var(--brillo); }
+button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
 button {
   padding: .5rem 1rem;
   background: var(--acento);
-  color: #04111f;
-  border: 0;
+  color: var(--acento-texto);
+  border: 1px solid var(--acento);
   border-radius: 6px;
-  font: inherit;
-  font-weight: 600;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .03em;
   cursor: pointer;
+  transition: filter .15s, box-shadow .15s, color .15s, border-color .15s;
 }
-button:disabled { opacity: .5; cursor: wait; }
-button.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borde); font-weight: 400; }
-.chat { display: flex; flex-direction: column; gap: .8rem; }
-.mensajes { flex: 1; display: flex; flex-direction: column; gap: .8rem; }
+button:hover { filter: brightness(1.08); box-shadow: var(--brillo); }
+button:disabled { opacity: .45; cursor: wait; box-shadow: none; }
+button.secundario { background: transparent; color: var(--texto); border-color: var(--borde); font-weight: 500; }
+button.secundario:hover { border-color: var(--acento); color: var(--acento); }
+
+/* -------------------------------------------------------------------- chat */
+.chat { display: flex; flex-direction: column; gap: .9rem; }
+.mensajes { flex: 1; display: flex; flex-direction: column; gap: .9rem; }
 .msg {
-  padding: .8rem 1rem;
-  border: 1px solid var(--borde);
-  border-radius: 10px;
+  padding: .85rem 1rem;
   background: var(--panel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--acento);
+  border-radius: 8px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   scroll-margin-bottom: 10rem; /* que la caja fija de escribir no tape el último mensaje */
 }
-.msg.usuario { align-self: flex-end; max-width: 80%; background: var(--usuario); }
-.msg.sistema { color: var(--suave); font-style: italic; }
+.quien {
+  display: block;
+  margin-bottom: .3rem;
+  color: var(--acento);
+  font: 700 .7rem ui-monospace, Consolas, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: normal;
+}
+.msg.usuario {
+  align-self: flex-end;
+  max-width: 80%;
+  background: var(--usuario);
+  border-color: var(--usuario-borde);
+  border-left-width: 1px;
+  border-right: 3px solid var(--usuario-borde);
+}
+.msg.usuario .quien { color: var(--suave); text-align: right; }
+.msg.sistema { color: var(--suave); border-left-color: var(--borde); font-size: .88rem; }
 .msg.error { border-color: var(--error); color: var(--error); }
-.meta { margin-top: .6rem; font-size: .8rem; color: var(--suave); white-space: normal; }
+.msg.pensando::after {
+  content: "\2588";
+  margin-left: .2rem;
+  color: var(--acento);
+  animation: cursor 1s steps(1) infinite;
+}
+@keyframes cursor { 50% { opacity: 0; } }
+
+.meta { margin-top: .7rem; font-size: .74rem; color: var(--suave); white-space: normal; }
 .meta .aviso { color: var(--aviso); }
-.fuentes { margin: .6rem 0 0; padding-left: 1.2rem; font-size: .85rem; white-space: normal; }
-details { margin-top: .5rem; font-size: .85rem; white-space: normal; }
+.fuentes { margin: .35rem 0 0; padding-left: 1.4rem; font-size: .8rem; white-space: normal; }
+.fuentes li { font-family: ui-monospace, Consolas, monospace; }
+.fuentes li::marker { color: var(--acento); }
+details { margin-top: .6rem; font-size: .78rem; white-space: normal; }
 details summary { cursor: pointer; color: var(--suave); }
+details summary:hover { color: var(--acento); }
 details pre {
-  margin: .3rem 0;
-  padding: .5rem;
-  background: var(--fondo);
+  margin: .35rem 0;
+  padding: .6rem .7rem;
+  background: var(--fondo-2);
+  border: 1px solid var(--borde);
   border-radius: 6px;
   overflow-x: auto;
   white-space: pre-wrap;
+  font: .76rem/1.45 ui-monospace, Consolas, monospace;
 }
+
 .pregunta {
   position: sticky;
-  bottom: 0;
+  bottom: .8rem;
   padding: .8rem;
   background: var(--panel);
   border: 1px solid var(--borde);
   border-radius: 10px;
+  box-shadow: var(--brillo);
 }
-.acciones { display: flex; justify-content: space-between; align-items: center; margin-top: .5rem; }
-.contador { color: var(--suave); font-size: .8rem; }
-.error { color: var(--error); }
+.acciones { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .55rem; }
+.contador, .ayuda { color: var(--suave); font-size: .72rem; }
+.error { color: var(--error); font-size: .88rem; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.pie { padding: .6rem 1.5rem; border-top: 1px solid var(--borde); color: var(--suave); font-size: .8rem; }
+
+.pie {
+  padding: .6rem 1.5rem;
+  border-top: 1px solid var(--borde);
+  color: var(--suave);
+  font-size: .7rem;
+  text-align: center;
+}
 [hidden] { display: none !important; }
+
+@media (max-width: 640px) {
+  .cabecera { flex-wrap: wrap; padding: .6rem .9rem; }
+  .sub, #quien, .ayuda { display: none; }
+  .msg.usuario { max-width: 92%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
