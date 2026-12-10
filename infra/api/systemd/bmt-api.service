@@ -1,0 +1,39 @@
+[Unit]
+Description=BMT API del Vigilante de vulnerabilidades (FastAPI, 127.0.0.1:8080)
+Documentation=file:///opt/bmt-api/api/README.md
+After=network-online.target postgresql.service vllm@llm.service vllm@embed.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=bmt-api
+Group=bmt-api
+WorkingDirectory=/opt/bmt-api
+Environment=PYTHONPATH=/opt/bmt-api PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Solo en localhost: desde fuera se entra por Nginx (g4-lk) y el túnel SSH. Nginx quita /api (--root-path).
+ExecStart=/opt/bmt-api/venv/bin/uvicorn --factory api.main:app_produccion \
+    --host 127.0.0.1 --port 8080 --root-path /api \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --no-server-header --no-access-log --limit-concurrency 20 --timeout-graceful-shutdown 30
+Restart=on-failure
+RestartSec=5
+
+# Endurecido (las opciones que ya funcionan en este LXC con vLLM y el túnel)
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+UMask=0077
+MemoryMax=2G
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

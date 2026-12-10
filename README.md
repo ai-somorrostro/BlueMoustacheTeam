@@ -119,12 +119,16 @@ Para priorizar usamos cuatro señales:
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
 | PostgreSQL 16 (5 tablas en `vigilante`, inventario cargado, consultas operativas, alertas KEV y `EXPLAIN ANALYZE`) y Prefect server 3.9.6 | Hecho — [infra/postgres](infra/postgres/README.md), [postgres](postgres/consultas.py) |
-| Proxy Nginx: única entrada HTTPS (`/kibana`; `/api` el viernes) | Hecho — [infra/nginx](infra/nginx/README.md) |
+| Proxy Nginx: única entrada HTTPS (`/kibana` y `/api`) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación y límite de peticiones en Nginx | Pendiente (jueves 10) |
 | Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU) | Hecho — [infra/kafka](infra/kafka/README.md) |
 | Laboratorio aislado (Docker sin internet) e inventario con nmap | Hecho — [lab](lab/README.md) |
 | Inventario del laboratorio en PostgreSQL (3 activos, 23 servicios, 481 coincidencias, 4 KEV) | Hecho — [ingesta/inventario](ingesta/inventario/cargar.py) |
-| Agente, API y evaluación | En curso |
+| Comprobador de versiones: inventario × rangos CPE del NVD (481 coincidencias, 4 en KEV; descarta configuraciones solo de otra plataforma) | Hecho — [comprobador](comprobador/README.md) |
+| RAG: fragmentos con embeddings bge-m3, búsqueda kNN y benchmarks de embeddings y de 9 versiones de LLM (Qwen3-8B FP8 elegido) | Hecho — [rag](rag/README.md) |
+| Agente con 5 herramientas de solo lectura, cita de fuentes y abstención | Hecho — [rag/AGENTE.md](rag/AGENTE.md) |
+| API FastAPI (`/preguntar`, `/historial`, `/yo`, `/salud`) con token por persona, roles e historial en Elasticsearch, detrás de Nginx | Hecho — [api](api/README.md) |
+| Evaluación (~60 preguntas con juez) y red team | Pendiente (viernes 11 y sábado 12) |
 
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
 respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a `yellow`
@@ -148,6 +152,8 @@ infra/
   metricbeat/       métricas de las 5 máquinas, salud del clúster y alertas
   firewall/         nftables en los nodos de Elasticsearch
   vllm/             LLM y embeddings en la GPU (venv + systemd)
+  api/              servicio systemd endurecido de la API (usuario bmt-api)
+  tunel/            túnel SSH inverso GPU -> g4-lk para /api
 ingesta/
   scrapers/         una fuente por fichero
   cve/              descarga y normalización masiva de CVE
@@ -159,6 +165,9 @@ mensajeria/         productor incremental (--solo-modificados), consumidor y DLQ
 orquestacion/       flows y tasks de Prefect con reintentos y backoff exponencial
 postgres/           configuración, esquema base, consultas operativas, alertas KEV y benchmark
 lab/                laboratorio aislado, escaneo nmap, parser e inventario ficticio
+comprobador/        cruce del inventario con los rangos CPE del NVD -> tabla coincidencias
+rag/                fragmentos y embeddings, búsqueda, benchmarks y agente
+api/                API FastAPI del asistente (roles, historial, logs JSON)
 docs/
   diseno-pipeline-datos.md    diseño completo del pipeline de datos y diagrama
   diseno-base-datos.md        diseño de PostgreSQL, índices y comparativa EXPLAIN ANALYZE

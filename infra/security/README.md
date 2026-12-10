@@ -12,6 +12,7 @@ aplicando el **principio de mínimo privilegio**: cada persona y cada servicio s
 | `diego`, `sendoa` | usuarios personales | `bmt_developer` | gestionar `vigilante-*`, plantillas, leer logs (`scraping-log-*`, `proxy-access-*`) y métricas, Kibana (espacio default) | tocar seguridad ni otros índices |
 | `bmt-logstash` | API key | `bmt_logstash_writer` | indexar en `vigilante-cves`, `vigilante-cve-cpe`, `vigilante-incibe-avisos` y `vigilante-incibe-vulnerabilidades`; añadir logs a `scraping-log-*` y `proxy-access-*` | leer, borrar, reescribir logs, tocar `vigilante-fragmentos` o `vigilante-historial`, gestionar plantillas |
 | `bmt-api-reader` | API key | `bmt_api_reader` | leer `vigilante-*` | escribir, borrar, leer logs |
+| `bmt-api-historial` | API key | `bmt_api_historial` | añadir documentos (`create_doc`) a `vigilante-historial` | leer, reescribir o borrar el historial, tocar cualquier otro índice |
 | `bmt-ingest` | API key | `bmt_ingest_writer` | leer, crear índices e indexar en `vigilante-*` | borrar documentos o índices, cambiar mappings |
 | `bmt-metricbeat-<máquina>` | API key (una por máquina, 5) | `bmt_metricbeat_writer` | añadir métricas a `metricbeat-*`, leer stats del nodo (`monitor`) | leer documentos, borrar, gestionar plantillas/ILM/dashboards |
 | `kibana_system` | usuario reservado | `kibana_system` | conexión Kibana → ES | (gestionado por `infra/kibana`) |
@@ -20,6 +21,7 @@ Decisiones:
 - **Usuarios personales** para tener trazabilidad (quién hizo qué) y dejar de compartir `elastic`.
 - **API keys para servicios**, no contraseñas: se revocan sin afectar a nadie, caducan (60 días por defecto) y sus privilegios se definen en el propio JSON del rol.
 - **El agente RAG solo lee**: aunque el LLM sufriera una prompt injection a través de un aviso scrapeado, la API key no permite modificar ni borrar datos.
+- **El historial lo escribe otra key, solo en modo append**: la API guarda cada pregunta con `bmt-api-historial` (`create_doc` en `vigilante-historial` y nada más). El agente sigue usando `bmt-api-reader`, que no escribe en ningún sitio, y el historial no se puede reescribir ni borrar desde la API (sirve de auditoría; lo borra ILM a los 90 días).
 - **Logs solo en modo append** (`create_doc`): Logstash puede añadir logs pero no reescribirlos ni borrarlos. Por eso los pipelines de logs usan `action => "create"`: con `action => "index"` Elasticsearch exige el permiso `index` aunque no haya `_id` y responde 403 (lo detectó Diego en la carga de prueba del 3/12).
 - **Logstash por índice exacto, no por patrón**: solo puede escribir en los 4 índices de datos que carga. `vigilante-fragmentos` (embeddings) y `vigilante-historial` (consultas al asistente) quedan fuera aunque empiecen por `vigilante-`. Lo necesita `index` (y no solo `create_doc`) porque los CVE e INCIBE se actualizan con `document_id` y `version_type => external_gte`.
 - `inigo` no tiene `manage_security`: los cambios de seguridad pasan por este script (revisado por PR), no por clics en Kibana.
