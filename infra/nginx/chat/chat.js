@@ -21,7 +21,11 @@ const $ = (id) => document.getElementById(id);
 const estado = {
   yo: null,
   conversacionId: null,
-  conversaciones: new Map(), // id -> { titulo, primera, ultima (ms), turnos: [] | null }
+  conversaciones: new Map(), // id -> { titulo, ultima (ms), turnos: [] | null }
+  ocultas: new Set(),        // eliminadas en esta sesión (por si la lista del servidor llega antes de refrescar)
+  editando: null,
+  borrando: null,
+  avisoLista: null,
   ocupado: false,
 };
 
@@ -253,43 +257,138 @@ function salir() {
   estado.yo = null;
   estado.conversacionId = null;
   estado.conversaciones.clear();
+  estado.ocultas.clear();
+  estado.editando = estado.borrando = estado.avisoLista = null;
   $("mensajes").replaceChildren();
   $("lista").replaceChildren();
   mostrarAcceso();
 }
 
 // --------------------------------------------------------------- historial
+// La lista sale de GET /api/conversaciones: tus conversaciones con su título (renombrable) y sin las que
+// ocultaste. Renombrar y eliminar solo AÑADEN eventos en el servidor: el historial de auditoría no se toca.
+const ICONO_EDITAR = ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"];
+const ICONO_BORRAR = ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"];
+
+function botonIcono(trazos, etiqueta, alPulsar) {
+  const b = el("button", "icono mini");
+  b.type = "button";
+  b.title = etiqueta;
+  b.setAttribute("aria-label", etiqueta);
+  b.appendChild(icono(trazos));
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); alPulsar(); });
+  return b;
+}
+
 function pintarLista() {
   const lista = $("lista");
   const items = [...estado.conversaciones.entries()].sort((a, b) => b[1].ultima - a[1].ultima);
   lista.replaceChildren();
   if (!items.length) { lista.appendChild(el("div", "lista-vacia", "Aún no hay conversaciones.")); return; }
   for (const [id, c] of items) {
-    const b = el("button", "item-conv" + (id === estado.conversacionId ? " activa" : ""), c.titulo);
-    b.type = "button";
-    b.title = c.titulo;
-    b.addEventListener("click", () => abrirConversacion(id));
-    lista.appendChild(b);
+    const fila = el("div", "item-conv" + (id === estado.conversacionId ? " activa" : ""));
+
+    if (estado.editando === id) {                           // renombrar: campo en línea
+      const campo = el("input", "editar-titulo");
+      campo.value = c.titulo;
+      campo.maxLength = 80;
+      campo.setAttribute("aria-label", "Nuevo título");
+      campo.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); renombrar(id, campo.value); }
+        if (ev.key === "Escape") { estado.editando = null; pintarLista(); }
+      });
+      campo.addEventListener("blur", () => { if (estado.editando === id) renombrar(id, campo.value); });
+      fila.appendChild(campo);
+      lista.appendChild(fila);
+      setTimeout(() => { campo.focus(); campo.select(); }, 0);
+      continue;
+    }
+    if (estado.borrando === id) {                           // eliminar: confirmación en línea
+      fila.classList.add("confirmar");
+      fila.appendChild(el("span", "pregunta-borrar", "¿Eliminar de tu lista?"));
+      const si = el("button", "si", "Eliminar");
+      si.type = "button";
+      si.addEventListener("click", () => eliminar(id));
+      const no = el("button", "no", "Cancelar");
+      no.type = "button";
+      no.addEventListener("click", () => { estado.borrando = null; pintarLista(); });
+      fila.append(si, no);
+      lista.appendChild(fila);
+      continue;
+    }
+    const titulo = el("button", "item-titulo", c.titulo);
+    titulo.type = "button";
+    titulo.title = c.titulo;
+    titulo.addEventListener("click", () => abrirConversacion(id));
+    titulo.addEventListener("dblclick", () => { estado.editando = id; pintarLista(); });
+    const acciones = el("div", "item-acciones");
+    acciones.append(
+      botonIcono(ICONO_EDITAR, "Renombrar", () => { estado.editando = id; estado.borrando = null; pintarLista(); }),
+      botonIcono(ICONO_BORRAR, "Eliminar", () => { estado.borrando = id; estado.editando = null; pintarLista(); }),
+    );
+    fila.append(titulo, acciones);
+    lista.appendChild(fila);
+  }
+  if (estado.avisoLista) lista.appendChild(el("div", "lista-vacia aviso-lista", estado.avisoLista));
+}
+
+function avisarLista(texto) {
+  estado.avisoLista = texto;
+  pintarLista();
+  setTimeout(() => { if (estado.avisoLista === texto) { estado.avisoLista = null; pintarLista(); } }, 5000);
+}
+
+function errorDeConversacion(r) {
+  // 404 justo después de crearla: el historial tarda ~30 s en ser visible en Elasticsearch
+  return r.estado === 404 ? "Aún se está guardando esa conversación (unos 30 s). Prueba de nuevo en un momento."
+    : mensajeDeError(r);
+}
+
+async function renombrar(id, texto) {
+  const c = estado.conversaciones.get(id);
+  const nuevo = texto.trim().slice(0, 80);
+  estado.editando = null;
+  if (!c || !nuevo || nuevo === c.titulo) { pintarLista(); return; }
+  const anterior = c.titulo;
+  c.titulo = nuevo;                                         // se ve al momento; si falla, se deshace
+  pintarLista();
+  if (id === estado.conversacionId) $("titulo-conv").textContent = nuevo;
+  const r = await llamar("/conversaciones/" + encodeURIComponent(id), {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo: nuevo }),
+  });
+  if (r.estado === 401) { salir(); mostrarAcceso(mensajeDeError(r)); return; }
+  if (r.estado !== 204) {
+    c.titulo = anterior;
+    if (id === estado.conversacionId) $("titulo-conv").textContent = anterior;
+    avisarLista(errorDeConversacion(r));
   }
 }
 
+async function eliminar(id) {
+  estado.borrando = null;
+  const r = await llamar("/conversaciones/" + encodeURIComponent(id), { method: "DELETE" });
+  if (r.estado === 401) { salir(); mostrarAcceso(mensajeDeError(r)); return; }
+  if (r.estado !== 204) { avisarLista(errorDeConversacion(r)); return; }
+  estado.conversaciones.delete(id);
+  estado.ocultas.add(id);
+  if (id === estado.conversacionId) nuevaConversacion(); else pintarLista();
+}
+
 async function cargarLista() {
-  const q = "?limite=50&usuario_id=" + encodeURIComponent(estado.yo.usuario_id);
-  const r = await llamar("/historial" + q);
+  const r = await llamar("/conversaciones?limite=200");
   if (!estado.yo) return;
-  if (r.estado !== 200 || !r.cuerpo) {
+  if (r.estado !== 200 || !Array.isArray(r.cuerpo)) {
     if (!estado.conversaciones.size) {
       $("lista").replaceChildren(el("div", "lista-vacia", "Historial no disponible ahora mismo."));
     }
     return;
   }
-  for (const t of r.cuerpo.turnos || []) {
-    const id = t.conversation_id;
-    const momento = Date.parse(t["@timestamp"]) || 0;
-    const c = estado.conversaciones.get(id) || { titulo: t.pregunta, ultima: 0, primera: Infinity, turnos: null };
-    if (momento < c.primera) { c.primera = momento; c.titulo = t.pregunta; } // el título es la primera pregunta
-    c.ultima = Math.max(c.ultima, momento);
-    estado.conversaciones.set(id, c);
+  for (const x of r.cuerpo) {
+    if (estado.ocultas.has(x.conversation_id)) continue;
+    const c = estado.conversaciones.get(x.conversation_id) || { turnos: null };
+    c.titulo = x.titulo;
+    c.ultima = Math.max(c.ultima || 0, Date.parse(x.ultima) || 0);
+    estado.conversaciones.set(x.conversation_id, c);
   }
   pintarLista();
 }
@@ -329,7 +428,7 @@ async function abrirConversacion(id) {
       .sort((a, b) => (Date.parse(a["@timestamp"]) || 0) - (Date.parse(b["@timestamp"]) || 0))
       .map(turnoDesdeHistorial);
     if (c) c.turnos = turnos;
-    else estado.conversaciones.set(id, { titulo: turnos[0]?.pregunta || "Conversación", primera: 0, ultima: Date.now(), turnos });
+    else estado.conversaciones.set(id, { titulo: turnos[0]?.pregunta || "Conversación", ultima: Date.now(), turnos });
   }
   $("mensajes").replaceChildren();
   for (const t of estado.conversaciones.get(id).turnos) {
@@ -457,7 +556,7 @@ async function preguntar(texto) {
     const d = r.cuerpo;
     const id = d.conversation_id;
     let c = estado.conversaciones.get(id);
-    if (!c) { c = { titulo: texto, primera: Date.now(), ultima: 0, turnos: [] }; estado.conversaciones.set(id, c); }
+    if (!c) { c = { titulo: texto.slice(0, 80), ultima: 0, turnos: [] }; estado.conversaciones.set(id, c); }
     if (!c.turnos) c.turnos = [];
     c.turnos.push({ ...d, pregunta: texto });
     c.ultima = Date.now();

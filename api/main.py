@@ -5,6 +5,9 @@ Escucha SOLO en 127.0.0.1:8080 de g4-gpu; desde fuera se llega por Nginx (HTTPS)
 
     POST /preguntar   pregunta al agente (con las herramientas que permite el rol)       token
     GET  /historial   preguntas anteriores (las tuyas; admin: las de cualquiera)          token
+    GET  /conversaciones            tus conversaciones (título, fechas), sin las que ocultaste      token
+    PATCH /conversaciones/{id}       renombrar una conversación tuya                                 token
+    DELETE /conversaciones/{id}      ocultarla de tu lista (el historial de auditoría no se borra)   token
     GET  /yo          quién eres para la API (ID seudónimo, rol y herramientas)           token
     GET  /salud       estado de Elasticsearch, PostgreSQL y los dos modelos de vLLM       sin token
 
@@ -30,6 +33,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.historial import estado_de, evento_conversacion
 from api.seguridad import Usuario, autenticar
 
 VERSION = "1.0.0"
@@ -89,6 +93,19 @@ class Respuesta(BaseModel):
     conversation_id: uuid.UUID
     turn_id: uuid.UUID
     historial_guardado: bool
+
+
+class Titulo(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    titulo: str = Field(min_length=1, max_length=80, examples=["Apache de la intranet"])
+
+
+class Conversacion(BaseModel):
+    conversation_id: uuid.UUID
+    titulo: str
+    primera: str
+    ultima: str
+    turnos: int
 
 
 class Yo(BaseModel):
@@ -261,6 +278,77 @@ def crear_app(servicios: Servicios | Callable[[], Servicios] = servicios_reales)
             registrar("historial_no_disponible", logging.ERROR)
             raise HTTPException(503, "Historial no disponible")
         return {"total": len(turnos), "turnos": turnos}
+
+    def turnos_propios(u: Usuario, limite: int, conversation_id: uuid.UUID | None = None) -> list[dict]:
+        try:
+            return srv().historial.leer(usuario_id=u.usuario_id,
+                                        conversation_id=str(conversation_id) if conversation_id else None,
+                                        limite=limite)
+        except Exception:
+            registrar("historial_no_disponible", logging.ERROR)
+            raise HTTPException(503, "Historial no disponible")
+
+    def estado_propio(u: Usuario) -> dict[str, dict]:
+        try:
+            return estado_de(srv().historial.eventos(usuario_id=u.usuario_id))
+        except Exception:
+            registrar("conversaciones_no_disponibles", logging.ERROR)
+            raise HTTPException(503, "Historial no disponible")
+
+    def comprobar_propia(u: Usuario, conversation_id: uuid.UUID) -> None:
+        # Solo puedes tocar conversaciones TUYAS (aunque seas admin): si no hay ningún turno tuyo con ese id,
+        # 404 igual que si no existiera, para no revelar si es de otra persona (IDOR).
+        if not turnos_propios(u, 1, conversation_id):
+            registrar("conversacion_ajena_o_inexistente", logging.WARNING, usuario_id=u.usuario_id,
+                      conversation_id=str(conversation_id))
+            raise HTTPException(404, "Conversación no encontrada")
+
+    def guardar_evento(u: Usuario, conversation_id: uuid.UUID, accion: str, titulo: str | None = None) -> None:
+        try:
+            srv().historial.registrar_evento(evento_conversacion(
+                usuario=u, conversation_id=str(conversation_id), accion=accion, titulo=titulo))
+        except Exception:
+            registrar("evento_conversacion_no_guardado", logging.ERROR, accion=accion)
+            raise HTTPException(503, "No se pudo guardar el cambio")
+        registrar("conversacion_" + accion, usuario_id=u.usuario_id, conversation_id=str(conversation_id))
+
+    @app.get("/conversaciones", response_model=list[Conversacion], tags=["asistente"])
+    def conversaciones(u: Annotated[Usuario, Depends(usuario_actual)],
+                       limite: Annotated[int, Query(ge=1, le=200)] = 200):
+        """Tus conversaciones, de la más reciente a la más antigua, con el título que les hayas puesto
+        (por defecto, la primera pregunta). No salen las que ocultaste. Solo las tuyas, también para admin."""
+        estado = estado_propio(u)
+        grupos: dict[str, dict] = {}
+        for t in turnos_propios(u, limite):
+            c = grupos.setdefault(t["conversation_id"], {"turnos": 0, "primera": t["@timestamp"],
+                                                         "ultima": t["@timestamp"], "pregunta": t["pregunta"]})
+            c["turnos"] += 1
+            if t["@timestamp"] < c["primera"]:
+                c["primera"], c["pregunta"] = t["@timestamp"], t["pregunta"]
+            c["ultima"] = max(c["ultima"], t["@timestamp"])
+        salida = []
+        for cid, c in grupos.items():
+            e = estado.get(cid, {})
+            if e.get("oculta"):
+                continue
+            salida.append(Conversacion(conversation_id=cid, titulo=e.get("titulo") or c["pregunta"][:80],
+                                       primera=c["primera"], ultima=c["ultima"], turnos=c["turnos"]))
+        return sorted(salida, key=lambda x: x.ultima, reverse=True)
+
+    @app.patch("/conversaciones/{conversation_id}", status_code=204, tags=["asistente"],
+               responses={404: {"description": "no es tuya o no existe"}})
+    def renombrar(conversation_id: uuid.UUID, t: Titulo, u: Annotated[Usuario, Depends(usuario_actual)]):
+        """Cambia el título de una conversación tuya (solo lo que ves en la lista; el historial no cambia)."""
+        comprobar_propia(u, conversation_id)
+        guardar_evento(u, conversation_id, "renombrar", t.titulo)
+
+    @app.delete("/conversaciones/{conversation_id}", status_code=204, tags=["asistente"],
+                responses={404: {"description": "no es tuya o no existe"}})
+    def ocultar(conversation_id: uuid.UUID, u: Annotated[Usuario, Depends(usuario_actual)]):
+        """La quita de tu lista. El historial de auditoría NO se borra: la API solo puede añadir documentos,
+        y el admin sigue viendo esas preguntas en /historial."""
+        comprobar_propia(u, conversation_id)
+        guardar_evento(u, conversation_id, "ocultar")
 
     @app.get("/yo", response_model=Yo, tags=["usuario"])
     def yo(u: Annotated[Usuario, Depends(usuario_actual)]):

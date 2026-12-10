@@ -12,6 +12,8 @@ from pathlib import Path
 
 ENV_ES_HISTORIAL = Path("~/bmt-secrets/es-api-historial.env").expanduser()
 ALIAS = "vigilante-historial"
+# Títulos y "eliminar" de conversaciones: eventos que se AÑADEN aparte, para no tocar nunca el historial de auditoría
+INDICE_CONVERSACIONES = "vigilante-conversaciones"
 PATRON_CVE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
 
 
@@ -56,6 +58,31 @@ def documento(*, usuario, pregunta: str, resultado: dict, conversation_id: str, 
     }
 
 
+def evento_conversacion(*, usuario, conversation_id: str, accion: str, titulo: str | None = None) -> dict:
+    """Evento con el mapping estricto de la plantilla vigilante-conversaciones (accion: renombrar | ocultar)."""
+    doc = {
+        "@timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "conversation_id": conversation_id,
+        "usuario_id": usuario.usuario_id,
+        "accion": accion,
+    }
+    if titulo is not None:
+        doc["titulo"] = titulo
+    return doc
+
+
+def estado_de(eventos: list[dict]) -> dict[str, dict]:
+    """Aplica los eventos en orden: el último título manda y "ocultar" es definitivo para el usuario."""
+    estado: dict[str, dict] = {}
+    for e in sorted(eventos, key=lambda x: x.get("@timestamp", "")):
+        c = estado.setdefault(e["conversation_id"], {"titulo": None, "oculta": False})
+        if e["accion"] == "renombrar":
+            c["titulo"] = e.get("titulo")
+        elif e["accion"] == "ocultar":
+            c["oculta"] = True
+    return estado
+
+
 class Historial:
     def __init__(self, es_escritura, es_lectura):
         self.w, self.r = es_escritura, es_lectura
@@ -79,4 +106,14 @@ class Historial:
             filtros.append({"term": {"conversation_id": conversation_id}})
         resp = self.r.pedir("POST", f"/{ALIAS}/_search", json={
             "size": limite, "sort": [{"@timestamp": "desc"}], "query": {"bool": {"filter": filtros}}})
+        return [h["_source"] for h in resp["hits"]["hits"]]
+
+    def registrar_evento(self, doc: dict) -> None:
+        # Igual que el historial: solo create_doc. refresh=wait_for para que la barra lateral lo vea ya.
+        self.w.pedir("POST", f"/{INDICE_CONVERSACIONES}/_doc?op_type=create&refresh=wait_for", json=doc)
+
+    def eventos(self, *, usuario_id: str) -> list[dict]:
+        resp = self.r.pedir("POST", f"/{INDICE_CONVERSACIONES}/_search?ignore_unavailable=true", json={
+            "size": 1000, "sort": [{"@timestamp": "asc"}],
+            "query": {"bool": {"filter": [{"term": {"usuario_id": usuario_id}}]}}})
         return [h["_source"] for h in resp["hits"]["hits"]]

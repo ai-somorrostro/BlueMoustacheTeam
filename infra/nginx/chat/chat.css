@@ -194,23 +194,47 @@ input:focus { outline: none; border-color: var(--acento); box-shadow: var(--bril
 .lateral-titulo { padding: .2rem 1.1rem .4rem; color: var(--suave); font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; }
 .lista { flex: 1; overflow-y: auto; padding: 0 .5rem .5rem; }
 .item-conv {
-  display: block;
-  width: 100%;
-  padding: .5rem .65rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .15rem;
   margin: 1px 0;
+  border-radius: 8px;
+  transition: background .12s;
+}
+.item-conv:hover, .item-conv:focus-within { background: var(--superficie-2); }
+.item-conv.activa { background: var(--acento-suave); box-shadow: inset 2px 0 0 var(--acento); }
+.item-titulo {
+  flex: 1;
+  min-width: 0;
+  padding: .5rem .65rem;
   background: transparent;
   border: 0;
-  border-radius: 8px;
   color: var(--texto-2);
   font-size: .86rem;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background .12s, color .12s;
 }
-.item-conv:hover { background: var(--superficie-2); color: var(--texto); }
-.item-conv.activa { background: var(--acento-suave); color: var(--texto); box-shadow: inset 2px 0 0 var(--acento); }
+.item-conv:hover .item-titulo, .item-conv.activa .item-titulo { color: var(--texto); }
+.item-acciones { display: flex; gap: 1px; padding-right: .25rem; opacity: 0; transition: opacity .12s; }
+.item-conv:hover .item-acciones, .item-conv:focus-within .item-acciones, .item-conv.activa .item-acciones { opacity: 1; }
+.icono.mini { width: 26px; height: 26px; border-radius: 6px; }
+.icono.mini svg { width: 14px; height: 14px; }
+.editar-titulo {
+  flex: 1;
+  margin: .15rem;
+  padding: .4rem .55rem;
+  font: .86rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.item-conv.confirmar { flex-wrap: wrap; padding: .45rem .55rem; background: var(--superficie-2); box-shadow: inset 2px 0 0 var(--error); }
+.pregunta-borrar { flex: 1 1 100%; margin-bottom: .35rem; color: var(--texto-2); font-size: .8rem; }
+.item-conv.confirmar button { padding: .25rem .6rem; border-radius: 6px; font-size: .75rem; font-weight: 600; }
+.item-conv.confirmar .si { background: var(--error); color: #fff; border: 1px solid var(--error); }
+.item-conv.confirmar .no { margin-left: .35rem; background: transparent; border: 1px solid var(--borde-fuerte); }
+.aviso-lista { color: var(--aviso); }
+@media (hover: none) { .item-acciones { opacity: 1; } }
 .lista-vacia { padding: .5rem .7rem; color: var(--suave); font-size: .8rem; }
 .lateral-pie {
   display: flex;

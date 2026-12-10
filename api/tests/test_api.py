@@ -8,7 +8,7 @@ import requests
 from fastapi.testclient import TestClient
 
 from api.crear_token import main as crear_token
-from api.historial import documento
+from api.historial import documento, estado_de, evento_conversacion
 from api.main import Servicios, crear_app
 from api.seguridad import Usuario, autenticar, cargar_usuarios, huella
 from rag.agente import Herramientas
@@ -29,7 +29,7 @@ class _LLMGuion:
 
 class _Historial:
     def __init__(self, falla=False):
-        self.docs, self.falla, self.lecturas = [], falla, []
+        self.docs, self.falla, self.lecturas, self.ev = [], falla, [], []
 
     def guardar(self, doc):
         if self.falla:
@@ -38,7 +38,16 @@ class _Historial:
 
     def leer(self, **kw):
         self.lecturas.append(kw)
-        return [d for d in self.docs if kw["usuario_id"] in (None, d["usuario_id"])][: kw["limite"]]
+        return [d for d in self.docs if kw["usuario_id"] in (None, d["usuario_id"])
+                and kw.get("conversation_id") in (None, d["conversation_id"])][: kw["limite"]]
+
+    def registrar_evento(self, doc):
+        if self.falla:
+            raise RuntimeError("ES caído")
+        self.ev.append(doc)
+
+    def eventos(self, *, usuario_id):
+        return [e for e in self.ev if e["usuario_id"] == usuario_id]
 
 
 def cliente(guion=None, historial=None, comprobaciones=None, llm=None):
@@ -242,6 +251,66 @@ def test_historial_no_guardado_se_registra_con_turn_id(caplog):
     reg = [x for x in caplog.records if x.getMessage() == "historial_no_guardado"][0].extra_json
     assert reg["turn_id"] == r.json()["turn_id"] and reg["usuario_id"] == "u-00000001"
 
+
+def test_conversaciones_listar_renombrar_y_ocultar_sin_borrar_la_auditoria():
+    h = _Historial()
+    c = cliente([{"content": "a"}, {"content": "b"}, {"content": "c"}], historial=h)
+    cid = c.post("/preguntar", headers=cab("analista"),
+                 json={"pregunta": "primera pregunta"}).json()["conversation_id"]
+    c.post("/preguntar", headers=cab("analista"), json={"pregunta": "segunda", "conversation_id": cid})
+    c.post("/preguntar", headers=cab("admin"), json={"pregunta": "pregunta del admin"})
+
+    lista = c.get("/conversaciones", headers=cab("analista")).json()
+    assert [(x["conversation_id"], x["titulo"], x["turnos"]) for x in lista] == [(cid, "primera pregunta", 2)]
+
+    assert c.patch(f"/conversaciones/{cid}", headers=cab("analista"), json={"titulo": "  Apache intranet "}).status_code == 204
+    assert c.get("/conversaciones", headers=cab("analista")).json()[0]["titulo"] == "Apache intranet"
+
+    assert c.delete(f"/conversaciones/{cid}", headers=cab("analista")).status_code == 204
+    assert c.get("/conversaciones", headers=cab("analista")).json() == []
+    # "Eliminar" solo la oculta: el historial de auditoría sigue intacto y el admin lo ve
+    assert len(h.docs) == 3 and [e["accion"] for e in h.ev] == ["renombrar", "ocultar"]
+    assert c.get("/historial?usuario_id=u-00000001", headers=cab("admin")).json()["total"] == 2
+
+
+def test_conversaciones_ajenas_404_aunque_seas_admin_y_validacion():
+    c = cliente([{"content": "a"}], historial=_Historial())
+    cid = c.post("/preguntar", headers=cab("analista"), json={"pregunta": "mía"}).json()["conversation_id"]
+    # IDOR: nadie toca conversaciones de otro (ni el admin) y la respuesta no revela si existe
+    assert c.patch(f"/conversaciones/{cid}", headers=cab("admin"), json={"titulo": "x"}).status_code == 404
+    assert c.delete(f"/conversaciones/{cid}", headers=cab("invitado")).status_code == 404
+    otra = "6f1c1d2e-0000-4000-8000-000000000009"
+    assert c.delete(f"/conversaciones/{otra}", headers=cab("analista")).status_code == 404
+    assert c.delete("/conversaciones/no-es-un-uuid", headers=cab("analista")).status_code == 422
+    for cuerpo in ({"titulo": ""}, {"titulo": "x" * 81}, {"titulo": "ok", "usuario_id": "u-00000002"}):
+        assert c.patch(f"/conversaciones/{cid}", headers=cab("analista"), json=cuerpo).status_code == 422
+    assert c.get("/conversaciones").status_code == 401
+
+
+def test_conversaciones_503_si_elasticsearch_falla():
+    h = _Historial()
+    c = cliente([{"content": "a"}], historial=h)
+    cid = c.post("/preguntar", headers=cab("analista"), json={"pregunta": "hola hola"}).json()["conversation_id"]
+    h.falla = True
+    assert c.patch(f"/conversaciones/{cid}", headers=cab("analista"), json={"titulo": "x"}).status_code == 503
+
+    def roto(**kw):
+        raise RuntimeError("ES caído")
+    h.eventos = roto
+    assert c.get("/conversaciones", headers=cab("analista")).status_code == 503
+
+
+def test_estado_de_aplica_eventos_en_orden_y_evento_cumple_el_mapping():
+    ev = [{"@timestamp": "2026-12-10T10:00:02Z", "conversation_id": "a", "accion": "renombrar", "titulo": "dos"},
+          {"@timestamp": "2026-12-10T10:00:01Z", "conversation_id": "a", "accion": "renombrar", "titulo": "uno"},
+          {"@timestamp": "2026-12-10T10:00:03Z", "conversation_id": "b", "accion": "ocultar"}]
+    assert estado_de(ev) == {"a": {"titulo": "dos", "oculta": False}, "b": {"titulo": None, "oculta": True}}
+    plantilla = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "infra", "elasticsearch",
+                                            "templates", "vigilante-conversaciones.json")))
+    campos = set(plantilla["template"]["mappings"]["properties"])
+    doc = evento_conversacion(usuario=Usuario("u-00000001", "analista"), conversation_id="a",
+                              accion="renombrar", titulo="t")
+    assert set(doc) <= campos, set(doc) - campos
 
 def test_max_simultaneas_configurable(monkeypatch):
     import importlib

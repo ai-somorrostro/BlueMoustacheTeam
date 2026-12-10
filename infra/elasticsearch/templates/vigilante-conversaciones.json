@@ -1,0 +1,26 @@
+{
+  "index_patterns": ["vigilante-conversaciones"],
+  "priority": 300,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 1,
+      "refresh_interval": "1s"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "conversation_id": {"type": "keyword"},
+        "usuario_id": {"type": "keyword"},
+        "accion": {"type": "keyword"},
+        "titulo": {"type": "text", "analyzer": "spanish", "fields": {"exacto": {"type": "keyword", "ignore_above": 120}}}
+      }
+    }
+  },
+  "_meta": {
+    "proyecto": "vigilante",
+    "version_esquema": 1,
+    "descripcion": "Eventos de las conversaciones del chat (renombrar, ocultar). Solo se añaden: el historial de auditoría (vigilante-historial) nunca se modifica ni se borra desde la API"
+  }
+}

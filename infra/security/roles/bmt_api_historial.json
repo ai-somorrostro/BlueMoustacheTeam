@@ -1,10 +1,16 @@
 {
-  "description": "API del vigilante: solo AÑADE documentos al historial de preguntas (create_doc). No puede leer, reescribir ni borrar nada: el historial sirve de auditoría aunque la API se vea comprometida.",
+  "description": "API del vigilante: solo AÑADE documentos (create_doc) al historial de preguntas y a los eventos de conversaciones (renombrar, ocultar). No puede leer, reescribir ni borrar nada: el historial sirve de auditoría aunque la API se vea comprometida.",
   "cluster": [],
   "indices": [
     {
-      "names": ["vigilante-historial", "vigilante-historial-*"],
-      "privileges": ["create_doc"]
+      "names": [
+        "vigilante-historial",
+        "vigilante-historial-*",
+        "vigilante-conversaciones"
+      ],
+      "privileges": [
+        "create_doc"
+      ]
     }
   ],
   "metadata": {
