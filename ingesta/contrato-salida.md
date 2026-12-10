@@ -151,7 +151,7 @@ python -m ingesta.ejecutar incibe_vulnerabilidades --desde 2026-11-23 --hasta 20
 - En modo ventana se recorren **todas** las páginas del rango (no se corta al
   encontrar páginas ya conocidas, para recuperar ejecuciones interrumpidas).
 - Límites de seguridad (configurables en `fuentes.yml`):
-  - `max_paginas_ventana: 100` — aborta si la ventana estimada tiene más páginas.
+  - `max_paginas_ventana: 200` — aborta si la ventana estimada tiene más páginas.
   - `max_dias_ventana: 3` — aborta si la ventana supera 3 días.
   - `--forzar` ignora ambos límites.
 - Antes de descargar ningún detalle se escribe en el log la estimación:
