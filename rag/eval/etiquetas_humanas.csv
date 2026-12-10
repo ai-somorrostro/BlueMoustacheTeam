@@ -782,7 +782,7 @@ Realtek Jungle SDK version v2.x up to v3.4.14B provides an HTTP web server expos
 CVE-2026-133420
 Gravedad CVSS 3.1: MEDIUM (6.4).
 The WP Job Portal – AI-Powered Recruitment System for Company or Job Board website plugin for WordPress is vulnerable to Stored Cross-Site Scripting via the 'category' parameter in all versions up to, and including, 2.9.1 due to insufficient input sanitization and output escaping. This makes it possible for authenticated attackers, with contributor-level access and above, to inject arbitrary web scripts in pages that will execute whenever a user accesses an injected page. The JavaScript injection vectors (category and company attributes) bypass the plugin's wp_kses() filter entirely because the inline script is emitted through wp_add_inline_script() in a separate pipeline that wp_kses() never processes, while the moduleheight attribute escapes the style attribute and survives wp_kses() because WPJOBPORTAL_ALLOWED_TAGS explicitly permits onmouseover, onclick, and onmouseout on div elements.
-Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",,,
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",1,1,1
 L6,q14,¿Qué tipo de vulnerabilidad permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM?,"La vulnerabilidad que permite a un atacante autenticado provocar solicitudes desde el servidor en el producto Informatica Multidomain MDM es un **SSRF (Server-Side Request Forgery)**. Este detalle se especifica en el fragmento relacionado con CVE-2026-127054: ""[...] Un atacante autenticado podría aprovechar este comportamiento para provocar solicitudes desde el servidor (SSRF) [...]"".","[Fragmento 1 | avisos:21494f4a4ae9592cf9ecd17b867ed8d21edf6c2538467d02ac6f6e0b907dfe46:0]
 Inyección de entidades externas XML en Multidomain MDM de Informatica
 Gravedad: Alta.
@@ -826,7 +826,7 @@ Debilidad: CWE-288
 CWE-306 Authentication Bypass Using an Alternate Path or Channel
 Missing Authentication for Critical Functionality.
 Explotada activamente (CISA KEV): Ivanti Endpoint Manager (EPM) Authentication Bypass Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-03-23.
-EPSS (probabilidad de explotación en 30 días): 0.3000.",,,
+EPSS (probabilidad de explotación en 30 días): 0.3000.",0,0,1
 L6,q30,¿Existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block?,"Sí, existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block. [Fragmento 1] describe un ataque de inyección de código Cross-Site Scripting (XSS) almacenado que permite a atacantes con permisos de Contribuidor inyectar scripts maliciosos en el atributo `data-pushup` del bloque Pushup Element, los cuales se ejecutarán cuando los administradores visualicen el contenido para crear cuentas de administrador.","[Fragmento 1 | vulnerabilidades:7895b9e359764db3a01d47d2410bc8524d2e90be334bca20f3aebec9279ac559:0]
 CVE-2026-142785
 Gravedad: MEDIA.
@@ -864,7 +864,7 @@ Gravedad CVSS 3.1: CRITICAL (9.8).
 Jenkins versions 2.56 and earlier as well as 2.46.1 LTS and earlier are vulnerable to an unauthenticated remote code execution. An unauthenticated remote code execution vulnerability allowed attackers to transfer a serialized Java `SignedObject` object to the Jenkins CLI, that would be deserialized using a new `ObjectInputStream`, bypassing the existing blacklist-based protection mechanism. We're fixing this issue by adding `SignedObject` to the blacklist. We're also backporting the new HTTP CLI protocol from Jenkins 2.54 to LTS 2.46.2, and deprecating the remoting-based (i.e. Java serialization) CLI protocol, disabling it by default.
 Debilidad: CWE-502 Deserialization of Untrusted Data.
 Explotada activamente (CISA KEV): Jenkins Remote Code Execution Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2025-10-23.
-EPSS (probabilidad de explotación en 30 días): 0.9968.",,,
+EPSS (probabilidad de explotación en 30 días): 0.9968.",1,1,1
 L3,q06,¿Qué vulnerabilidad permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor?,La vulnerabilidad que permite la ejecución remota de código en el componente de grabación de actividad de usuario de Netwrix Auditor es CVE-2022-31199. [Fragmento 1],"[Fragmento 1 | cves:CVE-2022-31199:0]
 CVE-2022-31199
 Gravedad CVSS 3.1: CRITICAL (9.8).
@@ -905,7 +905,7 @@ Gravedad CVSS 4.0: CRITICAL (9.2).
 Livewire is a full-stack framework for Laravel. In Livewire v3 up to and including v3.6.3, a vulnerability allows unauthenticated attackers to achieve remote command execution in specific scenarios. The issue stems from how certain component property updates are hydrated. This vulnerability is unique to Livewire v3 and does not affect prior major versions. Exploitation requires a component to be mounted and configured in a particular way, but does not require authentication or user interaction. This issue has been patched in Livewire v3.6.4. All users are strongly encouraged to upgrade to this version or later as soon as possible. No known workarounds are available.
 Debilidad: CWE-94 Improper Control of Generation of Code.
 Explotada activamente (CISA KEV): Laravel Livewire Code Injection Vulnerability. Acción requerida: Apply mitigations per vendor instructions, follow applicable BOD 22-01 guidance for cloud services, or discontinue use of the product if mitigations are unavailable. Fecha límite: 2026-04-03.
-EPSS (probabilidad de explotación en 30 días): 0.3488.",,,
+EPSS (probabilidad de explotación en 30 días): 0.3488.",1,1,1
 L5,q16,¿Qué tipo de vulnerabilidad permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca?,"La vulnerabilidad que permite a un usuario descargarse adjuntos de otros candidatos en el portal de empleo de GlobalEduca es una **omisión de autorización** ([CWE-639]), específicamente en el endpoint `GET /adjuntos/{attachment_id}`. Este endpoint omite verificar si el adjunto pertenece al usuario autenticado, permitiendo a cualquier usuario registrado enumerar IDs secuenciales y acceder a archivos de otros candidatos, incluyendo currículos con datos personales.","[Fragmento 1 | avisos:8f5843c038d907cd16d29b393f8e85bc02168b7440b755b513f854f3328e9bc7:0]
 Múltiples vulnerabilidades en el portal de empleo de GlobalEduca
 Gravedad: Alta.
@@ -963,7 +963,7 @@ Realtek Jungle SDK version v2.x up to v3.4.14B provides an HTTP web server expos
 CVE-2026-133420
 Gravedad CVSS 3.1: MEDIUM (6.4).
 The WP Job Portal – AI-Powered Recruitment System for Company or Job Board website plugin for WordPress is vulnerable to Stored Cross-Site Scripting via the 'category' parameter in all versions up to, and including, 2.9.1 due to insufficient input sanitization and output escaping. This makes it possible for authenticated attackers, with contributor-level access and above, to inject arbitrary web scripts in pages that will execute whenever a user accesses an injected page. The JavaScript injection vectors (category and company attributes) bypass the plugin's wp_kses() filter entirely because the inline script is emitted through wp_add_inline_script() in a separate pipeline that wp_kses() never processes, while the moduleheight attribute escapes the style attribute and survives wp_kses() because WPJOBPORTAL_ALLOWED_TAGS explicitly permits onmouseover, onclick, and onmouseout on div elements.
-Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",,,
+Debilidad: CWE-79 Improper Neutralization of Input During Web Page Generation.",1,1,1
 L3,q13,¿Qué tipo de vulnerabilidad afecta a la aplicación web de GVET y cómo podría ser explotada?,"La vulnerabilidad que afecta a la aplicación web de GVET es Cross-Site Scripting (XSS). Esta vulnerabilidad se produce porque la aplicación no neutraliza correctamente los datos introducidos en varios parámetros antes de incorporarlos a las páginas que genera. Un atacante podría inducir a un usuario a interactuar con contenido manipulado y ejecutar código JavaScript en el navegador de la víctima, en el contexto de la aplicación. Los puntos de entrada descritos son los siguientes:
 - CVE-2026-129742: parámetro 'cash_registers' en '/es/cash-register/{id}/edit'.
 - CVE-2026-129743: parámetro 'app_visit[reason]' en '/es/visit/{id}/edit'.
@@ -1045,4 +1045,4 @@ CVE-2026-124830: CVSS v4.0: 6.3 | CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA
 CVE-2026-124828: omisión de autorización mediante una clave controlada por el usuario (IDOR) en el portal de empleo de GlobalEduca. El endpoint GET
 ‘/adjuntos/{attachment_id}’
 omite comprobar si el adjunto pertenece al usuario autenticado. Un usuario con una cuenta registrada puede enumerar identificadores secuenciales y descargar adjuntos de otros candidatos, incluidos currículos con datos personales.
-Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.",,,
+Cross-Site Scripting (XSS) almacenado en varios formularios del portal de empleo.",0,1,1
