@@ -354,21 +354,25 @@ def flow_pipeline_completo(
     return {"informe": informe, "kafka": kafka_res}
 
 
+FUENTES_CVE_DIARIAS = ("nvd", "kev", "epss")
+
+
 @flow(name="ejecucion-diaria")
 def flow_ejecucion_diaria(
     max_paginas_avisos=2,
     dias_vulns=2,
-    fuentes_cve=None,
+    fuentes_cve=FUENTES_CVE_DIARIAS,
     publicar_kafka=True,
     limite_kafka=None,
     solo_modificados=True,
     comprobar_seco=False,
 ):
     """Flow diario: ingesta -> Polars -> Kafka incremental -> comprobador -> alertas KEV."""
+    fuentes = list(fuentes_cve) if fuentes_cve is not None else list(FUENTES_CVE_DIARIAS)
     t_av = tarea_scrapear_incibe("incibe_avisos", max_paginas=max_paginas_avisos)
     t_vu = tarea_scrapear_incibe("incibe_vulnerabilidades", dias=dias_vulns)
-    t_desc = tarea_descargar_cve(fuentes=fuentes_cve)
-    t_norm = tarea_normalizar_cve(fuentes=fuentes_cve, wait_for=[t_desc])
+    t_desc = tarea_descargar_cve(fuentes=fuentes)
+    t_norm = tarea_normalizar_cve(fuentes=fuentes, wait_for=[t_desc])
     informe = tarea_procesar_polars(wait_for=[t_av, t_vu, t_norm])
     kafka_res = None
     if publicar_kafka:

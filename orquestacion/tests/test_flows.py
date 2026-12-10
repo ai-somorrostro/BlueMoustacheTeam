@@ -330,9 +330,11 @@ def test_flow_ejecucion_diaria_encadena_ingesta_comprobador_y_alertas(monkeypatc
         or {"total_nuevas": 0, "total_alertas": 4, "nuevas": []},
     )
 
-    res = flows.flow_ejecucion_diaria(max_paginas_avisos=1, dias_vulns=1, fuentes_cve=["kev"])
+    res = flows.flow_ejecucion_diaria(max_paginas_avisos=1, dias_vulns=1)
     assert res["comprobador"] == {"servicios": 6, "coincidencias": 481}
     assert res["alertas_kev"]["total_alertas"] == 4
+    assert ("ingesta.cve.descargar", ["--nvd", "--kev", "--epss"]) in orden
+    assert ("ingesta.cve.normalizar", ["--nvd", "--kev", "--epss"]) in orden
     modulos = [x[0] for x in orden]
     assert modulos.index("polars") < modulos.index("kafka_cves")
     assert modulos.index("kafka_cves") < modulos.index("comprobador.comprobar")
