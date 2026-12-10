@@ -96,6 +96,8 @@ instalar() {
   install -d -o "$SVC" -g "$SVC" -m 700 "$SECRETOS" "$SECRETOS/es-certs"
   for f in "${FICHEROS_SECRETOS[@]}"; do install -o "$SVC" -g "$SVC" -m 600 "$ORIGEN_SECRETOS/$f" "$SECRETOS/$f"; done
   install -o "$SVC" -g "$SVC" -m 644 "$ORIGEN_SECRETOS/es-certs/ca.crt" "$SECRETOS/es-certs/ca.crt"
+  # Los .env del equipo traen rutas de /home/<usuario> que bmt-worker no puede leer: la CA pasa a su copia
+  sed -i "s#^KAFKA_CA=.*#KAFKA_CA=$SECRETOS/es-certs/ca.crt#" "$SECRETOS/kafka-ingesta.env"
 
   echo "-- deployment re-registrado desde $APP (no desde un home personal)"
   ( cd "$APP" && como_worker "$VENV/bin/python" -m orquestacion.worker --desplegar )
@@ -136,6 +138,9 @@ verificar() {
   done
   (( mal )) || ok "secretos 600 de $SVC (es-ingest, postgres-ingesta, kafka-ingesta)"
   [[ "$(stat -c '%a' "$SECRETOS")" == 700 ]] && ok "$SECRETOS 700" || fallo "$SECRETOS no es 700"
+  grep -q -E '=/home/' "$SECRETOS"/*.env && fallo "algún .env de $SVC apunta a /home (bmt-worker no puede leerlo)" \
+    || ok "ningún .env de $SVC apunta a /home"
+  sudo -u "$SVC" test -r "$SECRETOS/es-certs/ca.crt" && ok "$SVC lee la CA" || fallo "$SVC no lee la CA"
   systemctl is-enabled --quiet "$SVC" && ok "$SVC habilitado al arranque" || fallo "$SVC no habilitado"
   systemctl is-active --quiet "$SVC" && ok "$SVC activo" || fallo "$SVC parado"
   [[ "$(systemctl show -p User --value "$SVC")" == "$SVC" ]] && ok "corre como $SVC" || fallo "no corre como $SVC"

@@ -38,3 +38,24 @@ sudo -u bmt-worker -H env HOME=/var/lib/bmt-worker PYTHONPATH=/srv/bmt-worker/ap
 ```
 
 Actualizar el código del worker: `git pull` en el clon y relanzar `install_worker.sh` (conserva `data/`).
+
+## Antes de la primera ejecución (lo que aprendimos el 10/12)
+
+1. **`data/` no puede empezar vacío.** `--solo-modificados` compara el `hash_contenido` de cada CVE con
+   `cves_publicados` (PostgreSQL). Si el worker procesa sin el histórico, los hashes cambian y se republica casi todo
+   el catálogo en Kafka (como el 4/12). Se sembró copiando el `data/` con el que se calcularon los hashes:
+
+   ```bash
+   sudo rsync -a --chown=bmt-worker:bmt-worker --chmod=D750,F640 --exclude='tmp/' --exclude='logs/' \
+     /home/sendoa/BlueMoustacheTeam/data/ /srv/bmt-worker/app/data/
+   ```
+
+   Comprobación antes de publicar: 416.625/416.625 hashes iguales con esos datos; tras la descarga del 10/12,
+   8.277 nuevos + 4.156 modificados = **12.433 publicados** (0 DLQ, 0 errores), 412.461 omitidos.
+2. **Prueba sin efectos:** `python -m orquestacion.flows --flow diario --dias 1 --sin-kafka --seco` (como `bmt-worker`,
+   con los `.env` cargados y `PREFECT_API_URL` exportado; si no, Prefect levanta un servidor temporal).
+3. **`KAFKA_CA`:** los `.env` del equipo la apuntan a `/home/g4/...`, que `bmt-worker` no puede leer. El instalador
+   la reescribe a `/var/lib/bmt-worker/bmt-secrets/es-certs/ca.crt` y `--verify` comprueba que ningún `.env` apunte a `/home`.
+4. **Pausa:** el deployment se puede pausar sin parar el worker:
+   `curl -X PATCH http://127.0.0.1:4200/api/deployments/<id> -H 'Content-Type: application/json' -d '{"paused": true}'`
+   (`false` para reanudar). Relanzar `install_worker.sh` vuelve a registrar el deployment: comprueba después si sigue pausado.
