@@ -114,7 +114,7 @@ Para priorizar usamos cuatro señales:
 | Descarga de NVD, cvelistV5, KEV, EPSS y CWE → Parquet con Polars | Hecho — [ingesta/cve](ingesta/cve/README.md) |
 | Procesamiento, calidad e integración final → `data/processed/cves.parquet` | Hecho — [procesamiento](procesamiento/pipeline.py) |
 | Mensajería Kafka (`productor`, `consumidor`, DLQ y `--solo-modificados`) | Hecho — [mensajeria](mensajeria/consumidor.py) |
-| Orquestación Prefect (`incibe-avisos`, `incibe-vulnerabilidades`, `cve-masiva`, `completo`, `alertas-kev`, `demo-fallo`) | Hecho — [orquestacion](orquestacion/flows.py) |
+| Orquestación Prefect (`incibe-avisos`, `incibe-vulnerabilidades`, `cve-masiva`, `completo`, `diario`, `alertas-kev`, `demo-fallo`, worker `vigilante-pool`) | Hecho — [orquestacion](orquestacion/flows.py), [worker](orquestacion/worker.py) |
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y 2 alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
@@ -232,10 +232,16 @@ DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow incibe-avisos --max
 DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow incibe-vulnerabilidades --dias 3 --api-url http://127.0.0.1:4200/api
 DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow cve-masiva --solo-modificados --api-url http://127.0.0.1:4200/api
 
-# Flow maestro, alertas KEV y demo de fallo recuperable
+# Flow maestro, ejecución diaria (ingesta + comprobador + alertas KEV) y demo de fallo recuperable
 DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow completo --solo-modificados --api-url http://127.0.0.1:4200/api
+DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow diario --api-url http://127.0.0.1:4200/api
 DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow alertas-kev --api-url http://127.0.0.1:4200/api
 DO_NOT_TRACK=1 .venv/bin/python -m orquestacion.flows --flow demo-fallo --fallos-simulados 2
+
+# Work pool y worker diario programado (03:00 Europe/Madrid)
+.venv/bin/python -m orquestacion.worker --desplegar
+.venv/bin/python -m orquestacion.worker --iniciar
+.venv/bin/python -m orquestacion.worker --ejecutar-ahora
 ```
 
 ### 4. Mensajería Kafka (productor, consumidor y DLQ)

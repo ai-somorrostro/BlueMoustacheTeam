@@ -192,6 +192,26 @@ def tarea_publicar_kafka(fuentes, limite=None, solo_modificados=False):
 
 
 @task(
+    name="comprobar-versiones",
+    retries=2,
+    retry_delay_seconds=exponential_backoff(backoff_factor=10),
+)
+def tarea_comprobar_versiones(seco=False):
+    """Cruza inventario con rangos CPE en Elasticsearch y actualiza `coincidencias`."""
+    log = get_run_logger()
+    args = ["--seco"] if seco else []
+    log.info("Ejecutando comprobador de versiones con args=%s", args)
+    salida = _ejecutar_modulo("comprobador.comprobar", args, timeout_s=1800)
+    ultima = salida.splitlines()[-1].strip() if salida else ""
+    if ultima:
+        try:
+            return json.loads(ultima)
+        except json.JSONDecodeError:
+            pass
+    return {"salida": salida}
+
+
+@task(
     name="generar-alertas-kev",
     retries=2,
     retry_delay_seconds=exponential_backoff(backoff_factor=5),
@@ -334,6 +354,47 @@ def flow_pipeline_completo(
     return {"informe": informe, "kafka": kafka_res}
 
 
+FUENTES_CVE_DIARIAS = ("nvd", "kev", "epss")
+
+
+@flow(name="ejecucion-diaria")
+def flow_ejecucion_diaria(
+    max_paginas_avisos=2,
+    dias_vulns=2,
+    fuentes_cve=FUENTES_CVE_DIARIAS,
+    publicar_kafka=True,
+    limite_kafka=None,
+    solo_modificados=True,
+    comprobar_seco=False,
+):
+    """Flow diario: ingesta -> Polars -> Kafka incremental -> comprobador -> alertas KEV."""
+    fuentes = list(fuentes_cve) if fuentes_cve is not None else list(FUENTES_CVE_DIARIAS)
+    t_av = tarea_scrapear_incibe("incibe_avisos", max_paginas=max_paginas_avisos)
+    t_vu = tarea_scrapear_incibe("incibe_vulnerabilidades", dias=dias_vulns)
+    t_desc = tarea_descargar_cve(fuentes=fuentes)
+    t_norm = tarea_normalizar_cve(fuentes=fuentes, wait_for=[t_desc])
+    informe = tarea_procesar_polars(wait_for=[t_av, t_vu, t_norm])
+    kafka_res = None
+    if publicar_kafka:
+        kafka_res = tarea_publicar_kafka(
+            ["todo"],
+            limite=limite_kafka,
+            solo_modificados=solo_modificados,
+            wait_for=[informe],
+        )
+    espera_comp = [kafka_res] if kafka_res is not None else [informe]
+    comp = tarea_comprobar_versiones(seco=comprobar_seco, wait_for=espera_comp)
+    alertas = None
+    if not comprobar_seco:
+        alertas = tarea_alertas_kev(wait_for=[comp])
+    return {
+        "informe": informe,
+        "kafka": kafka_res,
+        "comprobador": comp,
+        "alertas_kev": alertas,
+    }
+
+
 @flow(name="alertas-kev")
 def flow_alertas_kev():
     """Flow de comprobación de nuevas alertas KEV en el inventario."""
@@ -358,6 +419,7 @@ def main():
             "incibe-vulnerabilidades",
             "cve-masiva",
             "completo",
+            "diario",
             "alertas-kev",
             "demo-fallo",
         ],
@@ -379,6 +441,7 @@ def main():
     )
     ap.add_argument("--fallos-simulados", type=int, default=2)
     ap.add_argument("--sin-kafka", action="store_true")
+    ap.add_argument("--seco", action="store_true", help="Ejecuta el comprobador sin escribir en PostgreSQL (en --flow diario)")
     ap.add_argument("--limite-kafka", type=int, default=None)
     ap.add_argument(
         "--solo-modificados",
@@ -426,6 +489,15 @@ def main():
             publicar_kafka=publicar,
             limite_kafka=args.limite_kafka,
             solo_modificados=args.solo_modificados,
+        )
+    elif args.flow == "diario":
+        salida = flow_ejecucion_diaria(
+            max_paginas_avisos=max_paginas,
+            dias_vulns=args.dias,
+            publicar_kafka=publicar,
+            limite_kafka=args.limite_kafka,
+            solo_modificados=True,
+            comprobar_seco=args.seco,
         )
     elif args.flow == "alertas-kev":
         salida = flow_alertas_kev()
