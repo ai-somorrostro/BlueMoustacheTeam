@@ -135,7 +135,7 @@ verificar() {
   comprobar "TLS 1.3 aceptado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_3 2>/dev/null | grep -q 'TLSv1.3'"
   comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
   comprobar "/api sin barra -> 301 a /api/" test "$(codigo "https://$IP/api")" = 301
-  comprobar "/api/ pasa al túnel de la GPU (no es el 404 de Nginx)" test "$(codigo "https://$IP/api/")" != 404
+  comprobar "/api/ pasa al túnel de la GPU (/api/salud no es el 404 de Nginx)" test "$(codigo "https://$IP/api/salud")" != 404
   comprobar "/chat sin barra -> 301 a /chat/" test "$(codigo "https://$IP/chat")" = 301
   comprobar "/chat/ sirve la página (200)" test "$(codigo "https://$IP/chat/")" = 200
   comprobar "/chat/ con CSP (solo 'self', sin inline)" bash -c "curl -sI --cacert '$CA_CRT' https://$IP/chat/ | tr -d '\r' | grep -qi \"^content-security-policy: default-src 'none'; script-src 'self'\""
