@@ -136,6 +136,7 @@ verificar() {
   comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
   comprobar "/api sin barra -> 301 a /api/" test "$(codigo "https://$IP/api")" = 301
   comprobar "/api/ pasa al túnel de la GPU (/api/salud no es el 404 de Nginx)" test "$(codigo "https://$IP/api/salud")" != 404
+  comprobar "/api/ limita la ráfaga (11 peticiones rápidas -> al menos un 429)" bash -c "for i in \$(seq 1 11); do curl -s -o /dev/null -w '%{http_code}\n' --cacert '$CA_CRT' https://$IP/api/salud; done | grep -q 429"
   comprobar "/chat sin barra -> 301 a /chat/" test "$(codigo "https://$IP/chat")" = 301
   comprobar "/chat/ sirve la página (200)" test "$(codigo "https://$IP/chat/")" = 200
   comprobar "/chat/ con CSP (solo 'self', sin inline)" bash -c "curl -sI --cacert '$CA_CRT' https://$IP/chat/ | tr -d '\r' | grep -qi \"^content-security-policy: default-src 'none'; script-src 'self'\""

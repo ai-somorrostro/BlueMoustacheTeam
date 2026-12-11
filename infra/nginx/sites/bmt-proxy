@@ -60,6 +60,9 @@ server {
     }
     location /api/ {
         include snippets/bmt-cabeceras.conf;
+        limit_req zone=bmt_api burst=5 nodelay;
+        limit_req_status 429;
+        limit_req_log_level warn;
         proxy_pass http://127.0.0.1:8080/;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
