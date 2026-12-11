@@ -68,6 +68,7 @@ instalar() {
   info "== 3. Configuración =="
   copiar "$DIR/conf/bmt-endurecimiento.conf" /etc/nginx/conf.d/bmt-endurecimiento.conf 644
   copiar "$DIR/conf/bmt-logformat.conf"      /etc/nginx/conf.d/bmt-logformat.conf      644
+  copiar "$DIR/conf/bmt-limites.conf"        /etc/nginx/conf.d/bmt-limites.conf        644
   copiar "$DIR/conf/bmt-cabeceras.conf"      /etc/nginx/snippets/bmt-cabeceras.conf    644
   copiar "$DIR/sites/bmt-default"            /etc/nginx/sites-available/bmt-default    644
   copiar "$DIR/sites/bmt-proxy"              /etc/nginx/sites-available/bmt-proxy      644
@@ -145,6 +146,8 @@ verificar() {
   if ! ss -ltnH 'sport = :8080' | grep -q .; then echo "  [INFO]  /api/salud -> $api: túnel CAÍDO (nada escucha en 127.0.0.1:8080 de g4-lk)"
   elif [[ "$api" == 200 ]]; then echo "  [INFO]  /api/salud -> 200: túnel y API funcionando"
   else echo "  [INFO]  /api/salud -> $api: el túnel está arriba pero la API de la GPU no responde"; fi
+  comprobar "rate limiting: una ráfaga de 40 peticiones a /api/ recibe 429" bash -c \
+    "for i in \$(seq 40); do curl -s -o /dev/null -w '%{http_code}\n' --cacert '$CA_CRT' https://$IP/api/salud; done | grep -q '^429$'"
   comprobar "8080 (túnel) no está abierto a la red, solo en 127.0.0.1" bash -c "! ss -ltnH 'sport = :8080' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "Kibana (5601) solo escucha en 127.0.0.1" bash -c "ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -q . && ! ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "access.log en el formato de Logstash (log_format vigilante)" bash -c \
