@@ -84,7 +84,7 @@ def tarea_scrapear_incibe(
         args.append("--refrescar")
     if forzar:
         args.append("--forzar")
-    carga_larga = completa or forzar or (max_paginas is not None and max_paginas > 10)
+    carga_larga = completa or forzar or (dias is not None and dias >= 2) or (max_paginas is not None and max_paginas > 10)
     timeout_s = 10800 if carga_larga else 1800
     log.info("Lanzando scraper %s con args=%s (timeout=%ss)", fuente, args, timeout_s)
     return _ejecutar_modulo("ingesta.ejecutar", args, timeout_s=timeout_s)
