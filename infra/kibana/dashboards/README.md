@@ -34,7 +34,7 @@ Creadas el 10/12 en Stack Management → Data Views (antes solo existía `metric
 - `vigilante-cves` (54 campos, campo temporal `publicado`)
 - `vigilante-cve-cpe` (28 campos, `@timestamp`)
 - `vigilante-historial` (18 campos, `@timestamp`)
-- `proxy-access` (12 campos, `@timestamp`: `@timestamp`, `@version`, `bytes`, `codigo`, `host`, `ip`, `message`, `metodo`, `path`, `ruta`, `tiempo_respuesta`, `usuario`)
+- `proxy-access-*` (12 campos, `@timestamp`: `@timestamp`, `@version`, `bytes`, `codigo`, `host`, `ip`, `message`, `metodo`, `path`, `ruta`, `tiempo_respuesta`, `usuario`)
 
 `metricbeat-*` ya existía por defecto y es la que usa el dashboard Estado de las VMs.
 
@@ -152,15 +152,15 @@ Interpretación: es el número de documentos en `vigilante-historial` en el rang
 
 ## Dashboard 3. Seguridad del proxy
 
-Creado el 10/12. Rango de tiempo: Last 7 days. Data view: `proxy-access` (12 campos, `@timestamp`). Campos usados: `codigo`, `ip`, `ruta`, `tiempo_respuesta` (en segundos), `@timestamp`.
+Creado el 10/12. Rango de tiempo: Last 7 days. Data view: `proxy-access-*` (12 campos, `@timestamp`). Campos usados: `codigo`, `ip`, `ruta`, `tiempo_respuesta` (en segundos), `@timestamp`.
 
-La data view `proxy-access` se creó el 10/12 porque Lens no encontraba `proxy-access-*` como data view guardada, aunque en Discover sí se veían los documentos (202 documentos en los últimos 15 minutos en esa comprobación).
+La data view `proxy-access-*` se creó el 10/12 porque Lens no encontraba `proxy-access-*` como data view guardada, aunque en Discover sí se veían los documentos (202 documentos en los últimos 15 minutos en esa comprobación).
 
 Aviso sobre las IPs: en este documento no se copia ninguna IP en números. La IP que domina el tráfico es la nuestra, la de la VPN, y las rutas son casi todas internas de Kibana, no rutas del asistente (`/api/`). Eso es lo normal: el proxy registra sobre todo el uso interno de Kibana del equipo.
 
 ### Códigos de estado en el tiempo
 
-Barras por tiempo. Data view `proxy-access`. Eje horizontal: `@timestamp`, histograma. Eje vertical: Count of records. Desglose: `codigo`.
+Barras por tiempo. Data view `proxy-access-*`. Eje horizontal: `@timestamp`, histograma. Eje vertical: Count of records. Desglose: `codigo`.
 
 Resultado el 10/12: casi todo 200, con picos el 9/12 (~550 en un intervalo) y el 10/12 (~1.750 en un intervalo). El resto de códigos (302, 404, 301, 202, 204, 304, 499, 503, 401, 403, 422, 405, 201, 400, 504) son minoría.
 
@@ -184,7 +184,7 @@ Interpretación: las rutas más pedidas son internas de Kibana, no las del asist
 
 ### 401/403 por minuto
 
-Barras por minuto. Data view `proxy-access`. Filtro KQL dentro de la visualización: `codigo: 401 or codigo: 403`. Eje horizontal: `@timestamp`, histograma de 1 minuto. Eje vertical: Count of records.
+Barras por minuto. Data view `proxy-access-*`. Filtro KQL dentro de la visualización: `codigo: 401 or codigo: 403`. Eje horizontal: `@timestamp`, histograma de 1 minuto. Eje vertical: Count of records.
 
 Resultado el 10/12: casi siempre 0, con picos de 2 el 9/12 y de 3 y 1 el 10/12.
 
@@ -192,7 +192,7 @@ Interpretación: confirma la Q9 del documento de consultas (solo 2 respuestas 40
 
 ### Latencia p95 de `/api/`
 
-Línea por tiempo. Data view `proxy-access`. Eje horizontal: `@timestamp`. Eje vertical: Percentile 95 de `tiempo_respuesta`. Filtro `ruta: /api/*` **dentro de la visualización** (no en el dashboard, para no filtrar el resto de paneles).
+Línea por tiempo. Data view `proxy-access-*`. Eje horizontal: `@timestamp`. Eje vertical: Percentile 95 de `tiempo_respuesta`. Filtro `ruta: /api/*` **dentro de la visualización** (no en el dashboard, para no filtrar el resto de paneles).
 
 Resultado el 10/12: p95 el 9/12 ~1,6 s y el 10/12 ~2,9 s, ~6,1 s y ~3,8 s según el momento. Sin el filtro de `/api/`, el p95 de todas las rutas llega a picos de ~18 s el 3/12 y ~30 s el 4/12, que no son del asistente.
 
@@ -243,24 +243,28 @@ Creadas el 11/12 por Diego en Stack Management → Rules, tipo **Elasticsearch q
 ### 1. Alerta 401/403 proxy - más de 20 en 5 minutos
 
 - Data view: `proxy-access-*`
-- Query KQL: `codigo: 401 or codigo: 403`
+- Query KQL: `codigo: (401 or 403 or 429)`
 - Condición: `count() IS ABOVE 20 FOR THE LAST 5 minutes`
 - Revisión: cada 1 minuto
-- Prueba (Test query) el 11/12: 0 documentos en los últimos 5 minutos
-- Estado el 11/12: 0 alertas, 0 activas
+- Prueba (Test query) el 11/12: 0 documentos en los últimos 5 minutos (con la query anterior, sin el 429)
+- Estado el 11/12 tras la edición: 77 ejecuciones en las últimas 24 h, última respuesta Succeeded, 0 alertas, 0 activas
 
-Interpretación: el umbral de 20 está muy por encima del ruido normal (picos de 2-3 por minuto el 10/12, ver Dashboard 3). Si salta, es una ráfaga real de errores de autenticación o de peticiones no permitidas y habrá que mirar el Top IPs y el Top rutas de ese momento.
+Interpretación: el umbral de 20 está muy por encima del ruido normal (picos de 2-3 por minuto el 10/12, ver Dashboard 3). Si salta, es una ráfaga real de errores de autenticación o de peticiones no permitidas y habrá que mirar el Top IPs y el Top rutas de ese momento. La query incluye también el 429, que es el código de rate limiting de Nginx: así la alerta cubre tanto los errores de autenticación (401/403) como alguien chocando con el límite de peticiones.
 
 ### 2. Alerta nuevo CVE en KEV
 
-- Data view: `vigilante-cves*`
-- Query KQL: `en_kev: true`
+- Tipo: Elasticsearch query con **Query DSL** (corregido el 11/12 tras la revisión de la PR: antes era KQL sobre la data view `vigilante-cves*`)
+- Índice: `vigilante-cves`
+- Campo de tiempo: `kev_fecha`
+- Query: `{"query":{"term":{"en_kev":true}}}`
 - Condición: `count() IS ABOVE 0 FOR THE LAST 1 day`
 - Revisión: cada 1 hora
 - Opción activada: Exclude matches from previous runs, para no repetir la alerta con el mismo CVE cada hora
-- Estado el 11/12: 0 alertas, 0 activas
+- Estado el 11/12 tras la edición: 2 ejecuciones en las últimas 24 h, última respuesta Succeeded, estado Ok (ya no Pending), 0 alertas, 0 activas
 
 Interpretación: avisa cuando aparece un CVE nuevo en KEV, que es el subconjunto de CVE explotados en la realidad y por tanto lo primero que hay que revisar para el laboratorio. Al revisar cada hora y con ventana de 1 día, un CVE nuevo no se pierde aunque se publique de noche.
+
+Por qué el campo de tiempo es `kev_fecha` y no `publicado`: la data view `vigilante-cves*` usa `publicado` como campo de tiempo, así que con la versión anterior un CVE antiguo que entrara hoy en KEV no disparaba la alerta, porque su fecha de publicación quedaba fuera de la ventana de 1 día. Con `kev_fecha` la ventana mira la fecha en que el CVE entró en KEV, no la fecha en que se publicó el CVE: un CVE de 2024 que entre hoy en KEV sí dispara la alerta, que es justo lo que se quiere detectar.
 
 ## Resumen para la presentación
 
