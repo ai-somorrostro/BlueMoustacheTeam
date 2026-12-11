@@ -65,7 +65,7 @@ El diseño separa dos planos complementarios:
 | Fuente | Origen | Formato bruto | Frecuencia | Volumen observado | Regla de adquisición |
 |---|---|---|---|---|---|
 | `incibe_avisos` | INCIBE-CERT | HTML (scraping) → JSONL | Cada hora | `1.596` válidos (`1.029` históricos rechazados por `id_ausente`) | Pausa `2,5 s`, `User-Agent` identificativo, corte incremental por hash |
-| `incibe_vulnerabilidades` | INCIBE-CERT | HTML (scraping) → JSONL | Cada hora | `1.128` válidos | Pausa `2,5 s`, techo seguro `3 días` / `100 páginas` salvo `--forzar` |
+| `incibe_vulnerabilidades` | INCIBE-CERT | HTML (scraping) → JSONL | Cada hora | `1.128` válidos | Pausa `2,5 s`, techo seguro `3 días` / `200 páginas` salvo `--forzar` |
 | `NVD` (`JSON 2.0`) y `cvelistV5` | NIST / CVE | JSON / ZIP → Parquet | Diaria | `436.037` CVEs (`3.306.263` filas `cve_cpe`) | Descarga condicional y normalización por año a `data/clean/cve/` |
 | `CISA KEV` | CISA | JSON → Parquet | Diaria | `1.810` registros | Catálogo de vulnerabilidades explotadas activamente |
 | `EPSS` | FIRST | CSV diario → Parquet | Diaria | `416.103` registros | Probabilidad `[0, 1]` de explotación en 30 días |
