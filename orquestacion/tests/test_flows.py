@@ -188,6 +188,21 @@ def test_tarea_scrapear_incibe_usa_timeout_largo_con_forzar_o_muchas_paginas(mon
     ]
 
 
+def test_tarea_scrapear_incibe_usa_timeout_largo_con_dias_2_sin_max_paginas(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(flows, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(
+        flows,
+        "_ejecutar_modulo",
+        lambda _mod, args=None, timeout_s=None: llamadas.append((list(args or []), timeout_s)) or "ok",
+    )
+
+    flows.tarea_scrapear_incibe.fn("incibe_vulnerabilidades", dias=2)
+    assert llamadas == [
+        (["incibe_vulnerabilidades", "--dias", "2"], 10800),
+    ]
+
+
 def test_main_propaga_forzar_a_incibe_vulnerabilidades(monkeypatch):
     recibido = {}
 
