@@ -108,7 +108,8 @@ if [[ "$MODE" == "apply" ]]; then
     vigilante-fragmentos \
     scraping-log \
     proxy-access \
-    vigilante-historial; do
+    vigilante-historial \
+    vigilante-conversaciones; do
     file="$SCRIPT_DIR/$name.json"
     [[ -s "$file" ]] || die "Falta el fichero de plantilla $file."
     log "Aplicando plantilla $name"
@@ -130,6 +131,17 @@ if [[ "$MODE" == "apply" ]]; then
     ' "$HTTP_BODY" >/dev/null || die "El alias vigilante-historial existe pero no tiene índice write."
     log "El alias write vigilante-historial ya existe; se conserva."
   fi
+
+  # Índice de eventos de conversaciones: se crea aquí porque la key de la API solo tiene create_doc
+  # (sin create_index), así no puede crear índices por su cuenta.
+  es_request GET "/vigilante-conversaciones"
+  if [[ "$HTTP_STATUS" == "404" ]]; then
+    log "Creando índice vigilante-conversaciones"
+    es_request PUT "/vigilante-conversaciones"
+    [[ "$HTTP_STATUS" == "200" ]] || die "No se pudo crear vigilante-conversaciones (HTTP $HTTP_STATUS)."
+  else
+    log "El índice vigilante-conversaciones ya existe; se conserva."
+  fi
 fi
 
 verify_template vigilante-cves vigilante-cves
@@ -140,6 +152,7 @@ verify_template vigilante-fragmentos vigilante-fragmentos
 verify_template scraping-log 'scraping-log-*'
 verify_template proxy-access 'proxy-access-*'
 verify_template vigilante-historial 'vigilante-historial-*'
+verify_template vigilante-conversaciones vigilante-conversaciones
 verify_policy bmt-scraping-log-delete-30d
 verify_policy bmt-proxy-access-delete-30d
 verify_policy bmt-vigilante-historial-rollover-90d
@@ -151,4 +164,6 @@ jq -e '
   [to_entries[] | .value.aliases["vigilante-historial"].is_write_index == true]
   | any
 ' "$HTTP_BODY" >/dev/null || die "El alias vigilante-historial no tiene un índice de escritura."
-log "Plantillas, políticas ILM y alias inicial verificados."
+es_request GET "/vigilante-conversaciones"
+[[ "$HTTP_STATUS" == "200" ]] || die "No existe el índice vigilante-conversaciones."
+log "Plantillas, políticas ILM, alias inicial e índice de conversaciones verificados."

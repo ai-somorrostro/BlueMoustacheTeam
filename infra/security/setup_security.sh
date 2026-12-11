@@ -53,6 +53,7 @@ PRIVILEGE_CHECKS=(
   "bmt-api-reader|proxy-access-2026.12.02||read"
   # Historial de la API: solo añadir en vigilante-historial (auditoría), nada más en ningún índice
   "bmt-api-historial|vigilante-historial-000001|create_doc|read,index,delete,delete_index,manage"
+  "bmt-api-historial|vigilante-conversaciones|create_doc|read,index,delete,delete_index,manage"
   "bmt-api-historial|vigilante-cves||create_doc,read,index"
   "bmt-ingest|vigilante-cves|read,index,create_index|delete,delete_index,manage"
   # ... y solo puede borrar documentos en vigilante-fragmentos (trozos sobrantes), nunca el índice

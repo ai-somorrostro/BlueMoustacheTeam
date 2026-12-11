@@ -71,6 +71,9 @@ instalar() {
   copiar "$DIR/conf/bmt-cabeceras.conf"      /etc/nginx/snippets/bmt-cabeceras.conf    644
   copiar "$DIR/sites/bmt-default"            /etc/nginx/sites-available/bmt-default    644
   copiar "$DIR/sites/bmt-proxy"              /etc/nginx/sites-available/bmt-proxy      644
+  sudo install -d -m 755 -o root -g root /var/www/bmt /var/www/bmt/chat
+  local f
+  for f in index.html chat.css chat.js; do copiar "$DIR/chat/$f" "/var/www/bmt/chat/$f" 644; done
   local s
   for s in bmt-default bmt-proxy; do
     if [[ ! -L /etc/nginx/sites-enabled/$s ]]; then
@@ -132,7 +135,11 @@ verificar() {
   comprobar "TLS 1.3 aceptado" bash -c "echo | timeout 10 openssl s_client -connect $IP:443 -tls1_3 2>/dev/null | grep -q 'TLSv1.3'"
   comprobar "Kibana responde a través del proxy (/kibana/api/status 200)" test "$(codigo "https://$IP/kibana/api/status")" = 200
   comprobar "/api sin barra -> 301 a /api/" test "$(codigo "https://$IP/api")" = 301
-  comprobar "/api/ pasa al túnel de la GPU (no es el 404 de Nginx)" test "$(codigo "https://$IP/api/")" != 404
+  comprobar "/api/ pasa al túnel de la GPU (/api/salud no es el 404 de Nginx)" test "$(codigo "https://$IP/api/salud")" != 404
+  comprobar "/chat sin barra -> 301 a /chat/" test "$(codigo "https://$IP/chat")" = 301
+  comprobar "/chat/ sirve la página (200)" test "$(codigo "https://$IP/chat/")" = 200
+  comprobar "/chat/ con CSP (solo 'self', sin inline)" bash -c "curl -sI --cacert '$CA_CRT' https://$IP/chat/ | tr -d '\r' | grep -qi \"^content-security-policy: default-src 'none'; script-src 'self'\""
+  comprobar "/chat/chat.js servido como JavaScript" bash -c "curl -sI --cacert '$CA_CRT' https://$IP/chat/chat.js | tr -d '\r' | grep -qi '^content-type: .*javascript'"
   # Estado de la API (informativo, no cuenta como fallo: la API real llega el Ma 8). Revisión de Diego.
   local api; api="$(codigo "https://$IP/api/salud")"
   if ! ss -ltnH 'sport = :8080' | grep -q .; then echo "  [INFO]  /api/salud -> $api: túnel CAÍDO (nada escucha en 127.0.0.1:8080 de g4-lk)"
