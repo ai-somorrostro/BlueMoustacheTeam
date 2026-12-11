@@ -102,7 +102,8 @@ def ejecutar(args) -> int:
     if jsonl.exists() and not args.sobrescribir:
         log.error("%s ya existe: usa otra etiqueta o --sobrescribir", jsonl)
         return 1
-    llm, herramientas = LLM(), crear_herramientas()
+    herramientas = crear_herramientas()  # primero: carga los .env de solo lectura y el de vLLM
+    llm = LLM()
     resultados = []
     for i, fila in enumerate(filas, 1):
         r = evaluar_fila(fila, llm, herramientas)
