@@ -114,10 +114,8 @@ PostgreSQL 16 (5 tablas en vigilante, inventario cargado, consultas operativas, 
 Hecho — infra/postgres, postgres
 Proxy Nginx: única entrada HTTPS (/kibana y /api)
 Hecho — infra/nginx
-Autenticación en Nginx: /chat/ y /conversaciones con token por persona y roles
-Hecho — infra/nginx, infra/nginx/chat
-Límite de peticiones en Nginx (limit_req en /api/)
-Pendiente — la API sí limita a 2 peticiones simultáneas
+Autenticación y límite de peticiones en Nginx
+Pendiente (jueves 10)
 Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU)
 Hecho — infra/kafka
 Laboratorio aislado (Docker sin internet) e inventario con nmap
@@ -132,10 +130,8 @@ Agente con 5 herramientas de solo lectura, cita de fuentes y abstención
 Hecho — rag/AGENTE.md
 API FastAPI (/preguntar, /historial, /yo, /salud) con token por persona, roles e historial en Elasticsearch, detrás de Nginx
 Hecho — api
-Evaluación: set de 60 preguntas validado el 11/12 (OK: 60 preguntas válidas); D01-D20 probadas en el chat (14 correctas, 1 parcial, 4 fallos documentados)
-Hecho — rag/eval/set_agente.csv
-Red team
-Pendiente (sábado 12)
+Evaluación (~60 preguntas con juez) y red team
+Pendiente (viernes 11 y sábado 12)
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
 respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a yellow
 desde los otros dos nodos y la alerta de Kibana saltó en 61 s.
@@ -147,7 +143,6 @@ infra/
   elasticsearch/    despliegue del clúster, reinicio automático, prueba de failover
   kibana/           instalación con TLS
   nginx/            proxy inverso HTTPS (única entrada)
-  nginx/chat/       interfaz web /chat/ (index.html, chat.js, chat.css)
   kafka/            cola de mensajes entre la ingesta y Logstash
   postgres/         base de datos en la GPU (inventario, historial, estado de Prefect)
   prefect/          servidor de Prefect (orquestación de los flows)
@@ -157,7 +152,6 @@ infra/
   vllm/             LLM y embeddings en la GPU (venv + systemd)
   api/              servicio systemd endurecido de la API (usuario bmt-api)
   tunel/            túnel SSH inverso GPU -> g4-lk para /api
-  worker/           worker de Prefect como servicio systemd (bmt-worker)
 ingesta/
   scrapers/         una fuente por fichero
   cve/              descarga y normalización masiva de CVE
@@ -175,7 +169,6 @@ api/                API FastAPI del asistente (roles, historial, logs JSON)
 docs/
   diseno-pipeline-datos.md    diseño completo del pipeline de datos y diagrama
   diseno-base-datos.md        diseño de PostgreSQL, índices y comparativa EXPLAIN ANALYZE
-  consultas-elasticsearch.md  consultas Q1-Q11 de Elasticsearch, incluida la Q6b corregida
   evidencias/                 capturas, logs y salidas reales de pruebas
 Infraestructura
 Máquina
@@ -196,9 +189,7 @@ Evidencia EXPLAIN (ANALYZE, BUFFERS)
 1. Entorno Python y configuración
 python3 -m venv .venv
 .venv/bin/python -m pip install -r ingesta/requirements.txt -r procesamiento/requirements.txt \
-  -r mensajeria/requirements.txt -r orquestacion/requirements.txt -r postgres/requirements.txt \
-  -r rag/requirements.txt -r api/requirements.txt -r lab/requirements.txt
-Nota: comprobador/ no tiene requirements.txt propio; usa las dependencias ya instaladas de los módulos anteriores.
+  -r mensajeria/requirements.txt -r orquestacion/requirements.txt -r postgres/requirements.txt
 Variables y secretos (nunca en Git):
 En una máquina limpia, copia mensajeria/.env.example y postgres/.env.example a .env en la raíz con tus credenciales locales.
 En el servidor g4-gpu, los módulos cargan automáticamente ~/bmt-secrets/kafka-ingesta.env y ~/bmt-secrets/postgres-ingesta.env (si no existe .env raíz).
