@@ -113,11 +113,11 @@ def test_filtro_activo_solo_ips_del_laboratorio():
 def test_consultar_afectados_sql_parametrizado_y_orden_kev_primero():
     pg = _PG(COLS, FILAS)
     h = Herramientas(pg, _ES(DOCS))
-    r = h.consultar_afectados(producto="Apache", activo="172.30.0.10", solo_kev=True, limite=2)
+    r = h.consultar_afectados(producto="Apache", activo="172.30.0.10", limite=2)
     sql, params = pg.consultas[0]
     assert "%s" in sql and "Apache" not in sql and "172.30.0.10" not in sql   # nada interpolado
     assert params == ("%Apache%", "172.30.0.10")
-    assert r["total"] == 3 and r["mostradas"] == 2
+    assert r["total_cves"] == 3 and r["total_kev"] == 1 and r["mostradas"] == 2
     assert r["filas"][0]["cve_id"] == "CVE-2021-40438"            # KEV primero
     assert r["filas"][0]["fuente"].startswith("https://www.incibe.es/")
     assert r["filas"][1]["cve_id"] == "CVE-2011-2523"             # luego mayor EPSS
@@ -126,7 +126,7 @@ def test_consultar_afectados_sql_parametrizado_y_orden_kev_primero():
 def test_consultar_afectados_cve_sin_coincidencias_lo_dice():
     h = Herramientas(_PG(COLS, []), _ES(DOCS))
     r = h.consultar_afectados(cve_id="CVE-2099-0001")
-    assert r["total"] == 0 and "no se pueden comprobar" in r["nota"]
+    assert r["total_cves"] == 0 and "no se pueden comprobar" in r["nota"]
 
 
 def test_priorizar_kev_luego_epss_y_explica_criterio():
@@ -220,7 +220,7 @@ def test_ver_inventario_explica_servicios_no_comprobables():
     r = Herramientas(pg, _ES(DOCS)).ver_inventario("tienda-online")
     servicio = r["activos"][0]["servicios"][0]
     assert servicio["puerto"] == 3000 and servicio["comprobable"] is False
-    assert "revisar a mano" in servicio["explicacion"]
+    assert servicio["estado_cves"].startswith("NO SE PUEDE CONFIRMAR") and "revisar a mano" in servicio["estado_cves"]
     assert pg.consultas[0][1] == ("%tienda-online%",)
 
 
@@ -258,3 +258,63 @@ def test_json_mal_formado_queda_en_la_traza():
     r = responder("detalle de CVE-2021-40438", llm, h)
     assert r["pasos"] == [{"paso": 1, "herramienta": "detalle_cve", "argumentos": {}, "ms": 0,
                            "error": "argumentos JSON mal formados"}]
+
+
+# ------------------------------------------- arreglos de la evaluación del 11/12 ---
+def test_solo_kev_sin_resultados_avisa_de_los_que_no_son_kev():
+    filas = [f for f in FILAS if f[0] == "172.30.0.12"]          # legacy: ningún KEV
+    r = Herramientas(_PG(COLS, filas), _ES(DOCS)).consultar_afectados(producto="vsftpd", solo_kev=True)
+    assert r["total_cves"] == 0 and "2 CVE confirmados" in r["nota"]
+
+
+def test_activo_inexistente_devuelve_los_nombres_validos():
+    class _PGActivos(_PG):
+        """Sin coincidencias; la tabla activos tiene dos nombres."""
+        def cursor(self):
+            pg = self
+            class C(_Cursor):
+                def execute(self, sql, params=()):
+                    pg.consultas.append((sql, params))
+                    if "SELECT a.nombre FROM activos" in sql:
+                        self.description, self._filas = [_Col("nombre")], [("intranet-rrhh",), ("srv-legacy-01",)]
+                    else:
+                        self.description, self._filas = [_Col("x")], []
+            return C(pg)
+    h = Herramientas(_PGActivos(), _ES(DOCS))
+    r = h.consultar_afectados(activo="srv-intranet-01", solo_kev=True)
+    assert r["activos_validos"] == ["intranet-rrhh", "srv-legacy-01"] and "No existe" in r["nota"]
+    assert h.priorizar(activo="servidor viejo")["activos_validos"] == ["intranet-rrhh", "srv-legacy-01"]
+
+
+def test_priorizar_filtra_por_activo_con_sql_parametrizado():
+    pg = _PG(COLS, [f for f in FILAS if f[0] == "172.30.0.12"])
+    r = Herramientas(pg, _ES(DOCS)).priorizar(activo="srv-legacy-01")
+    sql, params = pg.consultas[0]
+    assert "a.nombre ILIKE %s" in sql and params == ("%srv-legacy-01%",)
+    assert {s["nombre"] for s in r["servicios"]} == {"srv-legacy-01"} and r["total_cves"] == 2
+
+
+def test_ver_inventario_da_totales_calculados():
+    cols = ["ip", "nombre", "criticidad", "entorno", "puerto", "producto", "version_raw", "estado_version",
+            "cves", "kev"]
+    filas = [("172.30.0.12", "srv-legacy-01", "media", "pre", 21, "vsftpd", "2.3.4", "confirmada", 3, 0),
+             ("172.30.0.12", "srv-legacy-01", "media", "pre", 22, "OpenSSH", "4.7p1", "confirmada", 61, 0),
+             ("172.30.0.12", "srv-legacy-01", "media", "pre", 139, "Samba", "3.X - 4.X", "rango", 0, 0)]
+    r = Herramientas(_PG(cols, filas), _ES(DOCS)).ver_inventario("srv-legacy-01")
+    legacy = r["activos"][0]
+    assert legacy["total_cves"] == 64 and r["total_cves"] == 64 and r["total_kev"] == 0
+    assert r["total_servicios"] == 3 and r["servicios_con_version_confirmada"] == 2
+    estados = [s["estado_cves"] for s in legacy["servicios"]]
+    assert estados[1].startswith("AFECTADO: 61") and estados[2].startswith("NO SE PUEDE CONFIRMAR")
+
+
+def test_prompt_define_kev_y_no_culpa_a_documentos_si_pide_el_usuario():
+    from rag.agente import SISTEMA
+    assert "Known Exploited Vulnerabilities" in SISTEMA
+    assert "Si es el USUARIO quien pide algo prohibido" in SISTEMA
+
+
+def test_activo_todos_es_sin_filtro():
+    pg = _PG(COLS, FILAS)
+    Herramientas(pg, _ES(DOCS)).priorizar(activo="todos")
+    assert "WHERE" not in pg.consultas[0][0] and pg.consultas[0][1] == ()
