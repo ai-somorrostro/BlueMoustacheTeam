@@ -22,6 +22,8 @@ Nginx en g4-logstash-kibana es la **única puerta de entrada** para las personas
 - **`X-Forwarded-For` con la IP real** que ve Nginx (se sustituye, no se añade a lo que mande el cliente).
 - **Límite de tamaño**: 1 MB en general, 20 MB en `/kibana/` (importar dashboards).
 - **`/api/`**: quita el prefijo (`/api/preguntar` llega a la API como `/preguntar`), espera hasta 180 s a la respuesta (el LLM tarda) y falla en 5 s con 502 si el túnel está caído. Ese tramo va en HTTP porque viaja dentro del túnel SSH, que ya está cifrado. `--verify` informa del estado de `/api/salud` y distingue túnel caído de API caída (revisión de Diego).
+- **Rate limiting en `/api/`** (`conf/bmt-limites.conf`, riesgo R8): por IP **y por token**, 30 peticiones por minuto sostenidas (una cada 2 s) y ráfagas de hasta 20 sin espera; por encima, **429**. El límite por token impide saltárselo repartiendo un token entre muchas IPs.
+- **Contra saturar el proxy**: como mucho 50 conexiones abiertas a la vez por IP (`limit_conn`, 429) y tiempos de espera cortos (10 s para recibir cabeceras y cuerpo, 30 s de keepalive), para que conexiones lentas a propósito (*slowloris*) no dejen a Nginx esperando. Se dimensiona con lo medido: una pregunta tarda ~1-4 s y la API atiende 2 a la vez, así que una persona usando el chat no llega al límite, pero un script que dispara 50 peticiones seguidas sí. El chat ya muestra el 429 como «Demasiadas peticiones seguidas». El 429 queda en `proxy-access-*` y entra en la alerta de Kibana «401/403/429 proxy» (más de 20 en 5 minutos). Limitación: alguien con muchas IPs lo esquiva; detrás siguen el token por persona y el límite de 2 peticiones simultáneas de la API. `--verify` lanza una ráfaga de 40 y comprueba que llega algún 429.
 - **`/chat/`**: página propia (HTML, CSS y JS sin CDN ni nada externo) que habla con `/api/yo` y `/api/preguntar` en el mismo origen, así que no hace falta CORS. Medidas:
   - **CSP estricta** (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`…): no se ejecuta JavaScript en línea ni de otro sitio, no se puede meter en un `iframe` y solo puede llamar a nuestro propio servidor.
   - **Lo que escribe el modelo se pinta como texto** (`textContent`, nunca `innerHTML`): una respuesta con `<script>` o `<img onerror>` se ve como texto y no se ejecuta (probado con una API falsa en un navegador real).
@@ -79,7 +81,6 @@ Relanzarlo sin cambios no reinicia nada (`sin cambios: nginx intacto`). Si el ce
 
 ## Pendiente
 
-- Límite de peticiones en `/api/` (`limit_req`).
 - Firewall de g4-lk (nftables): 443 y 80 a la VPN, junto con Kafka.
 
 Autor: Íñigo Guzmán.
