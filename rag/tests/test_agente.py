@@ -267,6 +267,14 @@ def test_solo_kev_sin_resultados_avisa_de_los_que_no_son_kev():
     assert r["total_cves"] == 0 and "2 CVE confirmados" in r["nota"]
 
 
+def test_solo_kev_da_tambien_el_total_sin_filtrar():
+    r = Herramientas(_PG(COLS, FILAS), _ES(DOCS)).consultar_afectados(solo_kev=True)
+    kev = sum(1 for f in FILAS if f[COLS.index("en_kev")])
+    assert 0 < kev < len(FILAS)
+    assert r["total_cves"] == kev and r["total_cves_sin_filtro_kev"] == len(FILAS)
+    assert f"el total es {len(FILAS)}" in r["nota"]
+
+
 def test_activo_inexistente_devuelve_los_nombres_validos():
     class _PGActivos(_PG):
         """Sin coincidencias; la tabla activos tiene dos nombres."""

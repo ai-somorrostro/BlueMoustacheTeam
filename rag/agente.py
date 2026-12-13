@@ -330,6 +330,12 @@ class Herramientas:
         elif solo_kev and not filas and sin_filtro_kev:
             resultado["nota"] = (f"Ninguno está en KEV, pero hay {sin_filtro_kev} CVE confirmados que sí afectan. "
                                  "Si la pregunta no era solo por explotados activamente, repite con solo_kev=false.")
+        elif solo_kev and sin_filtro_kev > len(filas):
+            # Visto en el chat el 13/12: con solo_kev=true el modelo leyó total_cves (4) como el total y dijo
+            # "4 vulnerabilidades, todas en KEV" cuando había 481. Se da también el total sin filtrar.
+            resultado["total_cves_sin_filtro_kev"] = sin_filtro_kev
+            resultado["nota"] = (f"Filtrado solo KEV: {len(filas)} en KEV de {sin_filtro_kev} CVE confirmados en "
+                                 f"total. Si preguntan por el total, el total es {sin_filtro_kev}.")
         if activo and not sin_filtro_kev:
             resultado.update(self._nota_activo(activo))
         return resultado

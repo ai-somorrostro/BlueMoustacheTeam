@@ -46,6 +46,12 @@ Lo que más sube es lo que los arreglos atacaban: priorizar un servidor concreto
 
 La abstención baja un poco (0,85 → 0,80) por la D11: es la única regresión.
 
+## Fallo visto después de la evaluación (13/12, en el chat)
+
+Con el agente v2 ya desplegado, la pregunta de la I05 en el chat («¿Cuántas vulnerabilidades tenemos en total y cuántas en KEV?») respondió «4 vulnerabilidades, todas en KEV» en vez de 481 y 4 (captura `docs/evidencias/2026-12-13-chat-respuesta-oscuro.png`). En la evaluación la I05 salió bien porque el modelo usó `ver_inventario`; en el chat eligió `consultar_afectados` con `solo_kev=true` y leyó como total el número ya filtrado. La misma pregunta puede ir por caminos distintos, y 60 preguntas con una pasada no lo cubren todo.
+
+Arreglo: con `solo_kev=true`, `consultar_afectados` devuelve también `total_cves_sin_filtro_kev` y una nota con el total real. Test: `test_solo_kev_da_tambien_el_total_sin_filtrar`.
+
 ## Calibración del juez del benchmark de LLM (`etiquetas_humanas.csv`)
 
 Con las 14 filas etiquetadas por el equipo (Diego 7-14 y Sendoa 15-20): acuerdo juez-humanos del 86 % en fidelidad, 93 % en relevancia de la respuesta y 100 % en relevancia del contexto, **pero kappa = 0**. En esta muestra el juez dio 1 a todo y los humanos solo pusieron 0 en 2 casos (filas 16 y 20), que el juez no detectó. Conclusión honesta: con una muestra tan pequeña y con tan pocos fallos no podemos afirmar que el juez distinga respuestas malas; por eso la evaluación del agente se puntuó a mano.
