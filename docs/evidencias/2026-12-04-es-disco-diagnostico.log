@@ -1,0 +1,22 @@
+Fri Dec  4 09:41:33 UTC 2026
+== Nodos:
+name         heap.percent cpu load_1m
+g4-es-node-2           20   3   15.95
+g4-es-node-1           34   2    0.66
+g4-es-node-3           32   2   18.22
+== Salud:
+{
+  "status" : "green",
+  "number_of_nodes" : 3,
+  "relocating_shards" : 2,
+  "initializing_shards" : 0,
+  "unassigned_shards" : 0
+}
+== Recuperaciones en curso:
+index shard source_node target_node stage bytes_percent
+== Procesos esperando disco (D) en g4-lk y g4-gpu:
+    PID STAT COMMAND
+== Presión de disco:
+192.168.136.208  some avg10=0.00 avg60=0.00 avg300=0.00 total=455274777
+192.168.136.191  some avg10=26.66 avg60=27.67 avg300=40.94 total=20271285391
+192.168.136.222  some avg10=37.02 avg60=50.71 avg300=51.87 total=11996131436
