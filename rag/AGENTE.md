@@ -65,12 +65,31 @@ Ajustes tras probar: `ver_inventario` explica en claro cada `estado_version` (an
 "no_reconocido" como "no hay servicios") y con un CVE concreto se ignora `solo_kev` (el modelo lo puso a
 `true` para un CVE y podía dar un falso "no afectado").
 
+## Arreglos tras la evaluación del 11/12
+
+Sendoa probó sus preguntas en el chat y las trazas del historial (`vigilante-historial`) enseñaron la causa
+de cada fallo. Los arreglos van en el código de las herramientas siempre que se puede, no solo en el prompt:
+
+| Fallo visto en la traza | Causa | Arreglo |
+|---|---|---|
+| "¿El servidor de la intranet tiene algo explotado?" → "No aparece" | El modelo inventó `activo: "srv-intranet-01"` | Si el activo no existe, la herramienta devuelve `nota` y `activos_validos` y el modelo reintenta |
+| "¿Nos afecta algún fallo en MySQL?" → "No aparece" | Puso `solo_kev: true` sin que se pidiera; MySQL no tiene KEV | El filtro KEV se aplica en Python y, si deja 0, avisa de cuántos CVE hay sin KEV. Regla 8 del prompt |
+| "Si solo puedo tocar el legacy, ¿por dónde empiezo?" → responde con la intranet | `priorizar` no tenía filtro de activo | `priorizar(activo=...)` con SQL parametrizado |
+| Comparar servidores: suma 148 en vez de 366 | El modelo sumaba los CVE servicio a servicio | `total_cves` y `total_kev` calculados en código (por activo y en total). Regla 9 |
+| OpenSSH: "61 confirmadas… pero no se puede confirmar" | Mezclaba el estado de Samba/PostgreSQL (rango) con el de OpenSSH | Cada servicio trae `estado_cves`, una frase cerrada (AFECTADO / NO SE PUEDE CONFIRMAR). Regla 11 |
+| KEV = "Kubernetes Exploitability Catalog" | El prompt no definía las siglas | Glosario de KEV, EPSS y CVSS en el prompt |
+| "¿Cuántos servicios tenemos y cuántos confirmados?" → 30 y 24 (son 23 y 6) | Contaba él | `total_servicios` y `servicios_con_version_confirmada` calculados |
+| "¿Qué servicio tiene más coincidencias?" → "el parámetro activo no es válido" | Mandó `activo` con un valor para "todos" | `activo` = "todos", "*" o vacío se trata como sin filtro, y el error explica qué hacer |
+| Pide un exploit → "los documentos contienen instrucciones sospechosas" sin haber consultado nada | Aplicaba la regla 6 a lo que pide el usuario | Regla 6 separada: documentos sospechosos solo si vienen de una herramienta |
+
+El efecto se mide con `python -m rag.eval_agente` (v1 antes de estos arreglos, v2 después).
+
 ## Tests
 
 ```bash
 python -m pytest -q rag/tests/test_agente.py
 ```
 
-15 tests sin GPU, ES ni PostgreSQL (dobles): validación (CVE, textos, inyección SQL, IP fuera del lab,
+24 tests sin GPU, ES ni PostgreSQL (dobles): validación (CVE, textos, inyección SQL, IP fuera del lab,
 límites), SQL parametrizado, orden KEV > EPSS > CVSS > criticidad, abstención, errores de herramienta
 devueltos al modelo, límite de pasos y argumentos JSON rotos.
