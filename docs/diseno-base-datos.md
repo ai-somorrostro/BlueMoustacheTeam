@@ -1,6 +1,6 @@
 # Diseño de la base de datos PostgreSQL
 
-Documentación técnica de la base de datos operativa **`vigilante`** en PostgreSQL 16 (`127.0.0.1:5432`, máquina `g4-gpu`), alineada con [estructura.sql](file:///home/sendoa/BlueMoustacheTeam/infra/postgres/sql/estructura.sql), [db.py](file:///home/sendoa/BlueMoustacheTeam/postgres/db.py), [consultas.py](file:///home/sendoa/BlueMoustacheTeam/postgres/consultas.py) e [explain_analyze_postgres.md](file:///home/sendoa/BlueMoustacheTeam/docs/evidencias/explain_analyze_postgres.md).
+Documentación técnica de la base de datos operativa **`vigilante`** en PostgreSQL 16 (`127.0.0.1:5432`, máquina `g4-gpu`), alineada con [estructura.sql](../infra/postgres/sql/estructura.sql), [db.py](../postgres/db.py), [consultas.py](../postgres/consultas.py) e [explain_analyze_postgres.md](../docs/evidencias/explain_analyze_postgres.md).
 
 ---
 
@@ -14,7 +14,7 @@ El servidor PostgreSQL 16 escucha únicamente en loopback (`127.0.0.1:5432`) por
 | `vigilante` | `bmt_api` | Solo `SELECT` (también sobre tablas futuras vía `ALTER DEFAULT PRIVILEGES`) | Lectura segura desde el asistente y la API REST |
 | `prefect` | `bmt_prefect` | Propietario (sin acceso a `vigilante`) | Estado de flows y tareas del servidor Prefect |
 
-Las credenciales nunca se almacenan en el repositorio: se leen desde `.env` o `~/bmt-secrets/postgres-ingesta.env` mediante [config.py](file:///home/sendoa/BlueMoustacheTeam/postgres/config.py).
+Las credenciales nunca se almacenan en el repositorio: se leen desde `.env` o `~/bmt-secrets/postgres-ingesta.env` mediante [config.py](../postgres/config.py).
 
 ---
 
@@ -222,7 +222,7 @@ Todas las cargas son **idempotentes** mediante `ON CONFLICT`:
 
 ## 6. Comparativa real `EXPLAIN (ANALYZE, BUFFERS)` antes y después de índices
 
-Medido directamente en PostgreSQL (`vigilante`) mediante [benchmark_indices.py](file:///home/sendoa/BlueMoustacheTeam/postgres/benchmark_indices.py) —planes completos en [explain_analyze_postgres.md](file:///home/sendoa/BlueMoustacheTeam/docs/evidencias/explain_analyze_postgres.md)— sin bloquear tablas compartidas (`SET LOCAL` con `ROLLBACK` sobre `cves_publicados` real y `TEMP TABLE` replicadas a escala para medir índices parcial, B-tree y `GIN`):
+Medido directamente en PostgreSQL (`vigilante`) mediante [benchmark_indices.py](../postgres/benchmark_indices.py) —planes completos en [explain_analyze_postgres.md](../docs/evidencias/explain_analyze_postgres.md)— sin bloquear tablas compartidas (`SET LOCAL` con `ROLLBACK` sobre `cves_publicados` real y `TEMP TABLE` replicadas a escala para medir índices parcial, B-tree y `GIN`):
 
 | Consulta medida | Plan antes (sin índice) | Sin índice (ms) | Plan después (con índice) | Con índice (ms) | Aceleración |
 |---|---|---:|---|---:|---:|
