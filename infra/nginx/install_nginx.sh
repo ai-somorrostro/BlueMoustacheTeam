@@ -149,6 +149,13 @@ verificar() {
   else echo "  [INFO]  /api/salud -> $api: el túnel está arriba pero la API de la GPU no responde"; fi
   comprobar "rate limiting: una ráfaga de 40 peticiones a /api/ recibe 429" bash -c \
     "for i in \$(seq 40); do curl -s -o /dev/null -w '%{http_code}\n' --cacert '$CA_CRT' https://$IP/api/salud; done | grep -q '^429$'"
+  # Con token (revisión de Diego en la #43): /api/yo exige token, así que esto prueba el límite en peticiones
+  # autenticadas. Desde una sola IP no se puede separar el límite por token del límite por IP (los dos son de
+  # 30/min); por eso se comprueba además que la zona por token usa el token normalizado y no la cabecera entera.
+  comprobar "rate limiting con token: una ráfaga de 40 peticiones a /api/yo con 'Bearer' recibe 429" bash -c \
+    "for i in \$(seq 40); do curl -s -o /dev/null -w '%{http_code}\n' --cacert '$CA_CRT' -H 'Authorization: Bearer bmtu_prueba_limite' https://$IP/api/yo; done | grep -q '^429$'"
+  comprobar "límite por token con la clave normalizada (\$bmt_token, no la cabecera entera)" bash -c \
+    "sudo nginx -T 2>/dev/null | grep -q 'limit_req_zone \$bmt_token zone=bmt_api_token'"
   comprobar "8080 (túnel) no está abierto a la red, solo en 127.0.0.1" bash -c "! ss -ltnH 'sport = :8080' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "Kibana (5601) solo escucha en 127.0.0.1" bash -c "ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -q . && ! ss -ltnH 'sport = :5601' | awk '{print \$4}' | grep -vq '^127.0.0.1:'"
   comprobar "access.log en el formato de Logstash (log_format vigilante)" bash -c \
