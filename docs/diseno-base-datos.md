@@ -165,8 +165,9 @@ Registro persistente de alertas por vulnerabilidades KEV activas en el inventari
 
 ### 3.6 `cves_validados` (tabla nueva; carga opcional)
 Almacena filas CVE que el consumidor Kafka ya validó con Polars. Solo se escribe al activar `--postgres` en
-`mensajeria.consumidor`; el modo por defecto no conecta con PostgreSQL. El DDL está en
-`postgres/sql/001_cves_validados.sql` y se aplica con `python -m postgres.db --crear-tablas-base`.
+`mensajeria.consumidor`; el modo por defecto no conecta con PostgreSQL. El DDL está en el bloque de ingesta de
+`infra/postgres/sql/estructura.sql`, que aplican tanto `bash infra/postgres/install_postgres.sh` como
+`python -m postgres.db --crear-tablas-base`.
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
@@ -186,8 +187,7 @@ por `cve_id` actualiza solo si cambia el hash; la transacción PostgreSQL se con
 
 ## 4. Índices definidos e idempotencia
 
-Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` define 7 índices secundarios y la migración
-de `cves_validados` añade 2 índices:
+Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` define 9 índices secundarios:
 
 | Tabla | Índice | Tipo / Definición | Propósito |
 |---|---|---|---|

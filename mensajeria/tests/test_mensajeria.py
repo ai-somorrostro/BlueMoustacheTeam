@@ -1,6 +1,7 @@
 """Pruebas unitarias de mensajería (configuración, productor, consumidor y DLQ)."""
 import json
 import math
+from datetime import date
 
 import polars as pl
 import pytest
@@ -293,6 +294,68 @@ def test_consumidor_aisla_rotos_en_dlq_sin_caerse(monkeypatch, tmp_path):
     assert ruta_rech.is_file() and len(ruta_rech.read_text(encoding="utf-8").splitlines()) == 4
     topics_recibidos = {t for t, _ in recibidos}
     assert topics_recibidos == {"vigilante.cves", "vigilante.incibe.avisos"}
+
+
+def test_consumidor_envia_epss_invalido_a_dlq_y_persiste_el_valido(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    filas_persistidas = []
+
+    def persistir_falso(_conn, topic, df):
+        filas_persistidas.extend((topic, cve_id) for cve_id in df["cve_id"].to_list())
+        return df.height
+
+    monkeypatch.setattr("postgres.db.persistir_cves_validados", persistir_falso)
+    manejador = crear_manejador_postgres(object(), cfg)
+    mensajes = [
+        MensajeFalso(
+            "vigilante.cves",
+            json.dumps({
+                "cve_id": "CVE-2026-1010",
+                "estado": "Analyzed",
+                "publicado": "2026-12-01",
+                "modificado": "2026-12-01",
+                "cvss_v31_puntuacion": 7.5,
+                "epss": 1.5,
+            }).encode("utf-8"),
+            key=b"CVE-2026-1010",
+            offset=0,
+        ),
+        MensajeFalso(
+            "vigilante.cves",
+            json.dumps({
+                "cve_id": "CVE-2026-1011",
+                "estado": "Analyzed",
+                "publicado": "2026-12-01",
+                "modificado": "2026-12-01",
+                "cvss_v31_puntuacion": 7.5,
+                "epss": 0.3,
+            }).encode("utf-8"),
+            key=b"CVE-2026-1011",
+            offset=1,
+        ),
+    ]
+    consumidor = ConsumidorFalso(mensajes)
+    productor_dlq = ProductorFalso()
+
+    resultado = consumir_mensajes(
+        consumidor,
+        productor_dlq,
+        cfg,
+        topics=[cfg.topic_cves],
+        manejador=manejador,
+        max_mensajes=2,
+        tamano_lote=2,
+        max_vueltas_vacias=1,
+        ruta_rechazados=tmp_path / "rechazados.jsonl",
+        hoy=date(2026, 12, 1),
+    )
+
+    assert resultado == {"leidos": 2, "validos": 1, "dlq": 1, "errores_broker": 0}
+    assert filas_persistidas == [(cfg.topic_cves, "CVE-2026-1011")]
+    assert len(productor_dlq.mensajes) == 1
+    sobre_dlq = json.loads(productor_dlq.mensajes[0]["value"])
+    assert sobre_dlq["key"] == "CVE-2026-1010"
+    assert sobre_dlq["motivo"] == "epss_fuera_de_rango"
 
 
 def test_reprocesar_dlq_reenvia_valido(monkeypatch, tmp_path):

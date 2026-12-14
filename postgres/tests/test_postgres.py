@@ -96,6 +96,7 @@ def test_extraer_bloque_tablas_estructura():
     assert "CREATE TABLE IF NOT EXISTS activos" in bloque
     assert "CREATE TABLE IF NOT EXISTS inventario" in bloque
     assert "CREATE TABLE IF NOT EXISTS cves_publicados" in bloque
+    assert "CREATE TABLE IF NOT EXISTS cves_validados" in bloque
     assert "CREATE TABLE IF NOT EXISTS coincidencias" in bloque
     assert "CREATE TABLE IF NOT EXISTS alertas_kev" in bloque
     assert "idx_inventario_cpe23_gin" in bloque
@@ -108,8 +109,8 @@ def test_extraer_bloque_tablas_estructura():
 
     conn = _ConexionFalsa()
     aplicar_tablas_base(conn)
-    assert len(conn.cur.consultas) == 2
-    assert "CREATE TABLE IF NOT EXISTS cves_validados" in conn.cur.consultas[1][0]
+    assert len(conn.cur.consultas) == 1
+    assert "CREATE TABLE IF NOT EXISTS cves_validados" in conn.cur.consultas[0][0]
     assert conn.commits == 1
 
 

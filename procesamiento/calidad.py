@@ -88,7 +88,7 @@ def resumir_calidad(df, nombre):
 
 
 def validar_cves(df, hoy=None):
-    """Valida CVEs (NVD o INCIBE): formato CVE, estado no Rejected, CVSS 0-10 y fechas no futuras."""
+    """Valida CVEs: formato, estado, fechas y rangos de CVSS, gravedad y EPSS."""
     limite = (hoy or date.today()) + timedelta(days=1)
     reglas = [
         (
@@ -131,6 +131,8 @@ def validar_cves(df, hoy=None):
             reglas.extend(_reglas_rango(col, 0.0, 10.0, "cvss_fuera_de_rango"))
     if "gravedad_num" in df.columns:
         reglas.extend(_reglas_rango("gravedad_num", 0.0, 5.0, "gravedad_fuera_de_rango"))
+    if "epss" in df.columns:
+        reglas.extend(_reglas_rango("epss", 0.0, 1.0, "epss_fuera_de_rango"))
     return _separar_por_reglas(df, reglas)
 
 

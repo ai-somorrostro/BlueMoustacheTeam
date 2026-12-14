@@ -14,7 +14,6 @@ from postgres.config import ConfigPostgres
 log = logging.getLogger("postgres.db")
 
 RUTA_ESTRUCTURA_SQL = RAIZ / "infra" / "postgres" / "sql" / "estructura.sql"
-RUTA_CVES_VALIDADOS_SQL = Path(__file__).resolve().parent / "sql" / "001_cves_validados.sql"
 RUTA_CVES_PARQUET = RAIZ / "data" / "processed" / "cves.parquet"
 
 
@@ -42,10 +41,8 @@ def extraer_bloque_tablas_estructura(ruta_sql=None):
 def aplicar_tablas_base(conn, ruta_sql=None):
     """Aplica las tablas e índices de ingesta de forma idempotente."""
     bloque = extraer_bloque_tablas_estructura(ruta_sql=ruta_sql)
-    bloque_cves_validados = RUTA_CVES_VALIDADOS_SQL.read_text(encoding="utf-8")
     with conn.cursor() as cur:
         cur.execute(bloque)
-        cur.execute(bloque_cves_validados)
     conn.commit()
 
 
