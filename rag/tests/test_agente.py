@@ -275,6 +275,34 @@ def test_solo_kev_da_tambien_el_total_sin_filtrar():
     assert f"el total es {len(FILAS)}" in r["nota"]
 
 
+def test_servicio_sin_version_no_da_falsa_tranquilidad():
+    """S17: Postfix y Tomcat no tienen versión confirmada -> "no se puede determinar", no "0 CVE"."""
+    class _PGSinVersion(_PG):
+        def cursor(self):
+            pg = self
+            class C(_Cursor):
+                def execute(self, sql, params=()):
+                    pg.consultas.append((sql, params))
+                    if "FROM inventario i JOIN activos" in sql:
+                        self.description = [_Col(c) for c in ("ip", "nombre", "puerto", "servicio", "producto",
+                                                               "version_raw", "estado_version")]
+                        self._filas = [("172.30.0.12", "srv-legacy-01", 25, "smtp", "Postfix smtpd", None,
+                                        "sin_version")]
+                    else:
+                        self.description, self._filas = [_Col("x")], []
+            return C(pg)
+    pg = _PGSinVersion()
+    r = Herramientas(pg, _ES(DOCS)).consultar_afectados(producto="Postfix")
+    assert r["total_cves"] == 0 and r["servicios_sin_version"][0]["puerto"] == 25
+    assert r["nota"].startswith("NO SE PUEDE DETERMINAR")
+    sql, params = pg.consultas[-1]
+    assert "%s" in sql and params == ("%Postfix%", "%Postfix%")       # parametrizado, sin concatenar
+    # Con un CVE concreto no se busca (ya lo cubre su propia nota)
+    pg2 = _PGSinVersion()
+    Herramientas(pg2, _ES(DOCS)).consultar_afectados(cve_id="CVE-2021-40438")
+    assert not any("FROM inventario i JOIN activos" in q for q, _ in pg2.consultas)
+
+
 def test_activo_inexistente_devuelve_los_nombres_validos():
     class _PGActivos(_PG):
         """Sin coincidencias; la tabla activos tiene dos nombres."""
