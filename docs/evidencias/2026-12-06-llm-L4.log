@@ -1,0 +1,25 @@
+17:32:58 [INFO] q01  1779 ms  197 tok  Para evitar la competencia entre el proceso de eliminación del controlador y la gestión de
+17:32:59 [INFO] q04   976 ms  106 tok  El problema de seguridad que afecta a React Router en versiones anteriores a 7.18.4 y 8.4.
+17:33:00 [INFO] q06   518 ms   43 tok  La vulnerabilidad que permite la ejecución remota de código en el componente de grabación 
+17:33:02 [INFO] q07  1632 ms  183 tok  El problema de seguridad en el producto Acclaim USAHERDS hasta la versión 7.4.0.1 es el us
+17:33:03 [INFO] q09  1332 ms  152 tok  Sí, el servidor de búsqueda de documentación del producto jpmorgan-payments/ai antes del c
+17:33:04 [INFO] q10   917 ms   90 tok  La vulnerabilidad que afecta al componente de la interfaz web local en VMware NSX SD-WAN E
+17:33:05 [INFO] q11  1513 ms  164 tok  Se debe mantener el objetivo de salto indirecto en el proceso de eliminación de nops en el
+17:33:07 [INFO] q12  1324 ms  146 tok  Sí, el FV Player 8 tiene problemas de seguridad relacionados con la inyección de scripts. 
+17:33:08 [INFO] q13  1370 ms  141 tok  La vulnerabilidad que afecta a la aplicación web de GVET es Cross-Site Scripting (XSS). Es
+17:33:09 [INFO] q14   592 ms   52 tok  La vulnerabilidad que permite a un atacante autenticado provocar solicitudes desde el serv
+17:33:10 [INFO] q15  1012 ms  101 tok  La condición de carrera en la gestión de sesiones PHP en los productos de Cisco representa
+17:33:11 [INFO] q16  1065 ms  105 tok  La vulnerabilidad que permite a un usuario descargarse adjuntos de otros candidatos en el 
+17:33:12 [INFO] q17  1158 ms  120 tok  Sí, la interrupción de la escritura de archivos de sesión en Carbon Black App Control Serv
+17:33:13 [INFO] q18  1158 ms  121 tok  La omisión del control de acceso en el instalador de Drupal, si está accesible de forma re
+17:33:14 [INFO] q19  1491 ms  162 tok  El problema de seguridad que afecta a phpMiniAdmin de Osalabs es una omisión de autenticac
+17:33:16 [INFO] q20  1538 ms  164 tok  El uso de credenciales codificadas en Bizum Pay para Android representa un riesgo de auten
+17:33:17 [INFO] q21  1307 ms  132 tok  La vulnerabilidad en Synchronet BBS cuando el servicio SSH está habilitado representa un r
+17:33:18 [INFO] q23   833 ms   77 tok  La vulnerabilidad que afecta a la funcionalidad de importación de productos en Medusa (Med
+17:33:23 [INFO] q24  4439 ms  501 tok  Los equipos HPE afectados por el desbordamiento de búfer en sus versiones de BIOS incluyen
+17:33:24 [INFO] q25   988 ms  105 tok  Sí, existe una vulnerabilidad en GPAC que permite la lectura fuera de los límites de memor
+17:33:24 [INFO] q27   426 ms   43 tok  Sí, un atacante autenticado puede acceder a archivos arbitrarios en el sistema mediante un
+17:33:25 [INFO] q28   789 ms   87 tok  Sí, un atacante con permisos de creación de base de conocimiento podría obtener informació
+17:33:26 [INFO] q29  1088 ms  114 tok  La vulnerabilidad en el QuantumCloud AI ChatBot antes de la versión 9.4 es una vulnerabili
+17:33:27 [INFO] q30   807 ms   82 tok  Sí, existe una vulnerabilidad de inyección de scripts en el producto Senff Sticky Block an
+17:33:27 [INFO] 24 respuestas -> /home/g4/bmt/rag/eval/llm/L4.jsonl

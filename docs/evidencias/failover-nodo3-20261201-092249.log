@@ -1,0 +1,28 @@
+[09:22:49] Prueba de failover: víctima g4-es-node-3 (192.168.136.222), observador 192.168.136.208
+[09:22:49] Antes: green 3 0 · g4-es-node-3 con Restart=on-failure
+Contraseña de sudo de g4: 
+[09:22:53] Matando con SIGKILL el proceso principal de Elasticsearch en g4-es-node-3
+PID 25985
+t (s)    estado   nodos  sin asignar  búsqueda
++5       yellow   2      35           HTTP 200
++10      yellow   2      35           HTTP 200
++15      yellow   2      35           HTTP 200
++20      yellow   2      35           HTTP 200
++25      yellow   2      35           HTTP 200
++30      yellow   2      35           HTTP 200
++35      yellow   2      35           HTTP 200
++40      yellow   2      35           HTTP 200
++45      yellow   2      35           HTTP 200
++50      yellow   2      35           HTTP 200
++55      yellow   2      35           HTTP 200
++60      yellow   3      22           HTTP 200
++65      yellow   3      0            HTTP 200
++70      green    3      0            HTTP 200
+
+[09:24:04] RESULTADO
+  Caída detectada:          5 s
+  Nodo de vuelta (3 nodos): 60 s
+  Clúster en verde:         70 s
+  Búsquedas fallidas:       0 de 14
+  Log:                      /home/g4/bmt-infra/evidencias/failover-nodo3-20261201-092249.log
+[09:24:04] OK: el clúster siguió dando servicio y se recuperó solo, sin intervención

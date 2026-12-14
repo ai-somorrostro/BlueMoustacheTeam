@@ -1,0 +1,47 @@
+[1;32m[ok][0m Conectado a https://192.168.136.208:9200 (estado green)
+Contraseña de sudo de g4: 
+
+[1;34m[*][0m Paquete metricbeat-9.5.5-amd64.deb (descarga única en g4-lk, sha512 verificado)
+[1;32m[ok][0m sha512 correcto
+[1;32m[ok][0m Plantilla y dashboards ya cargados (usa --setup para forzar)
+
+[1;34m[*][0m Máquina g4-logstash-kibana (local, rol kibana)
+   [g4-logstash-kibana] metricbeat 9.5.5 ya instalado
+   [g4-logstash-kibana] sin cambios: servicio intacto
+   [g4-logstash-kibana] OK: metricbeat activo (always en caso de fallo), módulos: kibana,system
+
+[1;34m[*][0m Máquina g4-es-node-1 (192.168.136.208, rol es)
+   [g4-es-node-1] metricbeat 9.5.5 ya instalado
+   [g4-es-node-1] apt-mark hold aplicado
+   [g4-es-node-1] sin cambios: servicio intacto
+   [g4-es-node-1] OK: metricbeat activo (always en caso de fallo), módulos: elasticsearch,system
+
+[1;34m[*][0m Máquina g4-es-node-2 (192.168.136.191, rol es)
+   [g4-es-node-2] metricbeat 9.5.5 ya instalado
+   [g4-es-node-2] sin cambios: servicio intacto
+   [g4-es-node-2] OK: metricbeat activo (always en caso de fallo), módulos: elasticsearch,system
+
+[1;34m[*][0m Máquina g4-es-node-3 (192.168.136.222, rol es)
+   [g4-es-node-3] metricbeat 9.5.5 ya instalado
+   [g4-es-node-3] sin cambios: servicio intacto
+   [g4-es-node-3] OK: metricbeat activo (always en caso de fallo), módulos: elasticsearch,system
+
+[1;34m[*][0m Máquina g4-gpu (192.168.136.211, rol gpu)
+   [g4-gpu] metricbeat 9.5.5 ya instalado
+   [g4-gpu] sin cambios: servicio intacto
+   [g4-gpu] OK: metricbeat activo (always en caso de fallo), módulos: system
+
+[1;34m[*][0m Alerta de disco en Kibana (umbral 0.85)
+[1;32m[ok][0m Conector Server log ya existe
+[1;32m[ok][0m Regla actualizada (umbral 0.85)
+
+[1;34m[*][0m Verificando que llegan métricas (últimos 3 min)
+   g4-es-node-2	docs=192	módulos=system,elasticsearch	último=2026-12-01T08:21:02.761Z
+   g4-es-node-3	docs=187	módulos=system,elasticsearch	último=2026-12-01T08:21:01.865Z
+   g4-es-node-1	docs=180	módulos=system,elasticsearch	último=2026-12-01T08:21:03.368Z
+   g4-logstash-kibana	docs=178	módulos=system,kibana	último=2026-12-01T08:21:09.542Z
+   g4-gpu	docs=173	módulos=system	último=2026-12-01T08:21:11.854Z
+[1;32m[ok][0m Llegan métricas de todas las máquinas y módulos esperados
+
+Dashboards: Kibana > Dashboards > "[Metricbeat System] Host overview ECS" y "[Metricbeat System] Overview ECS".
+Alerta:     Kibana > Stack Management > Rules > "BMT · Disco por encima del umbral".

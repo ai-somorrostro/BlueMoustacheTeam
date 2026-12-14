@@ -1,0 +1,39 @@
+name: bmt-lab
+
+networks:
+  lab:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+services:
+  dvwa:
+    image: vulnerables/web-dvwa
+    networks:
+      lab:
+        ipv4_address: 172.30.0.10
+
+  juice-shop:
+    image: bkimminich/juice-shop
+    networks:
+      lab:
+        ipv4_address: 172.30.0.11
+
+  metasploitable:
+    image: tleemcjr/metasploitable2
+    command: sh -c "/bin/services.sh && tail -f /dev/null"
+    networks:
+      lab:
+        ipv4_address: 172.30.0.12
+
+  scanner:
+    image: instrumentisto/nmap
+    profiles: ["scan"]
+    command: ["-sV", "-T3", "--open", "-oX", "/out/scan.xml", "172.30.0.10-12"]
+    volumes:
+      # Mismo sitio que lee el parser (lab/datos/scan.xml): revisión de Diego en #27
+      - ./datos:/out
+    networks:
+      - lab

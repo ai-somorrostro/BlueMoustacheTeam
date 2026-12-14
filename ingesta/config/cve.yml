@@ -1,0 +1,29 @@
+# Configuración de la carga masiva de datos CVE (NVD, CISA KEV y EPSS).
+# No contiene secretos: todas las fuentes son públicas.
+nvd:
+  url_base: "https://nvd.nist.gov/feeds/json/cve/2.0"
+  desde_anio: 2002
+  # null = año actual
+  hasta_anio: null
+  # recent = últimos días; modified = cambios recientes
+  ficheros_extra: ["recent", "modified"]
+
+kev:
+  url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+
+epss:
+  url: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+
+cvelistv5:
+  # Release baseline diario: <fecha>_all_CVEs_at_midnight.zip
+  url_api: "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+  patron_asset: "_all_CVEs_at_midnight.zip"
+
+cwe:
+  # Catálogo MITRE CWE completo (nombres y jerarquía ChildOf)
+  url: "https://cwe.mitre.org/data/xml/cwec_latest.xml.zip"
+
+user_agent: "BlueMustacheTeam-Educativo/1.0 (proyecto formativo, CIFP Somorrostro)"
+timeout_segundos: 60
+pausa_segundos: 2
+max_reintentos: 4

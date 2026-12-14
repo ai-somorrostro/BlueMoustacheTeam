@@ -1,0 +1,40 @@
+# Despliegue con Docker de la API del Vigilante. En el laboratorio la API corre con systemd
+# (infra/api/install_api.sh); este compose es la alternativa portable, con el mismo código, las mismas
+# versiones fijadas y las mismas medidas de seguridad. Explicación: docs/docker.md
+#
+#   docker compose run --rm tests     tests de la API, el agente y PostgreSQL (sin red, en cualquier PC)
+#   docker compose up -d api          API en 127.0.0.1:8081 (necesita ~/bmt-secrets y los servicios)
+
+x-endurecido: &endurecido
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  api:
+    build: .
+    image: bmt-api:local
+    <<: *endurecido
+    # Red del host: la API habla con PostgreSQL y vLLM en 127.0.0.1 de g4-gpu y con Elasticsearch por la VPN.
+    network_mode: host
+    command: ["uvicorn", "--factory", "api.main:app_produccion", "--host", "127.0.0.1", "--port", "8081",
+              "--root-path", "/api", "--no-server-header", "--limit-concurrency", "20"]
+    environment:
+      BMT_API_MAX_SIMULTANEAS: "2"
+    volumes:
+      # Secretos fuera de la imagen y en solo lectura (los mismos ficheros que usa el servicio systemd)
+      - ${BMT_SECRETS:-~/bmt-secrets}:/home/bmt/bmt-secrets:ro
+    restart: unless-stopped
+    mem_limit: 2g
+    pids_limit: 128
+
+  tests:
+    image: bmt-api:local
+    build: .
+    <<: *endurecido
+    network_mode: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "api/tests", "rag/tests", "postgres/tests"]
+    profiles: [tests]

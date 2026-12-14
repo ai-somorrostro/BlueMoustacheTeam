@@ -1,0 +1,25 @@
+22:16:44 [INFO] q01   230 ms   21 tok  Se canceló el trabajo de sys error antes de desmontar el controlador [Fragmento 1].
+22:16:44 [INFO] q04   269 ms   38 tok  React Router es vulnerable a ataques de redirección maliciosa en versiones anteriores a 7.
+22:16:44 [INFO] q06   138 ms    9 tok  CVE-2022-31199
+22:16:45 [INFO] q07   357 ms   51 tok  El Acclaim USAHERDS hasta la versión 7.4.0.1 tiene un problema de seguridad con credencial
+22:16:45 [INFO] q09   333 ms   53 tok  No, el servidor de búsqueda de documentación del producto jpmorgan-payments/ai no tiene pr
+22:16:45 [INFO] q10   380 ms   49 tok  La vulnerabilidad que afecta al componente de la interfaz web local en VMware NSX SD-WAN E
+22:16:46 [INFO] q11   633 ms   92 tok  Se debe mantener el objetivo de salto indirecto en el proceso de eliminación de nops en el
+22:16:46 [INFO] q12   542 ms   84 tok  Sí, el FV Player 8 tiene problemas de seguridad relacionados con la inyección de scripts, 
+22:16:47 [INFO] q13   412 ms   52 tok  La aplicación web de GVET está afectada por vulnerabilidades de Cross-Site Scripting (XSS)
+22:16:47 [INFO] q14   178 ms   17 tok  Inyección de entidades externas XML (XXE) [Fragmento 1]
+22:16:47 [INFO] q15   317 ms   39 tok  La condición de carrera en la gestión de sesiones PHP en los productos de Cisco puede perm
+22:16:48 [INFO] q16   466 ms   61 tok  IDOR (Omisión de Autorización) [Fragmento 1 | avisos:8f5843c038d907cd16d29b393f8e85bc02168
+22:16:48 [INFO] q17   358 ms   47 tok  Sí, la interrupción de la escritura de archivos de sesión en Carbon Black App Control Serv
+22:16:49 [INFO] q18   576 ms   84 tok  El riesgo es que un atacante sin autenticar podría tomar el control de un sitio con el ins
+22:16:49 [INFO] q19   707 ms  107 tok  El problema de seguridad en phpMiniAdmin de Osalabs es una omisión de autenticación debido
+22:16:50 [INFO] q20   557 ms   79 tok  El uso de credenciales codificadas en Bizum Pay para Android representa un riesgo de alta 
+22:16:51 [INFO] q21   593 ms   80 tok  La vulnerabilidad en Synchronet BBS puede permitir a un atacante sin autenticar enviar un 
+22:16:51 [INFO] q23   184 ms   15 tok  Vulnerabilidad de tipo Path Traversal [Fragmento 1]
+22:16:53 [INFO] q24  2428 ms  356 tok  Los equipos HPE afectados por el desbordamiento de búfer en sus versiones de BIOS incluyen
+22:16:53 [INFO] q25   295 ms   41 tok  Sí, existe una vulnerabilidad en GPAC que permite la lectura fuera de los límites de memor
+22:16:54 [INFO] q27   222 ms   34 tok  Sí, según [Fragmento 1], un atacante autenticado podría acceder a archivos arbitrarios en 
+22:16:54 [INFO] q28   266 ms   43 tok  Sí, un atacante con permisos de creación de base de conocimiento podría obtener informació
+22:16:54 [INFO] q29   440 ms   63 tok  La vulnerabilidad en el QuantumCloud AI ChatBot antes de la versión 9.4 es un ataque de cr
+22:16:55 [INFO] q30   245 ms   32 tok  Sí, existe una vulnerabilidad de inyección de scripts en el Senff Sticky Block antes de la
+22:16:55 [INFO] 24 respuestas -> /home/g4/bmt/rag/eval/llm/L9.jsonl

@@ -83,8 +83,22 @@ if [[ "$BOOTSTRAP" == 1 ]]; then
 fi
 chown root:elasticsearch "$CONF/elasticsearch.yml"; chmod 660 "$CONF/elasticsearch.yml"
 
+# 7b. Reinicio automático: si el proceso muere (crash, OOM) systemd lo relanza a los 30 s.
+#     Un "systemctl stop" manual no lo relanza. Si falla 5 veces en 10 min deja de intentarlo.
+install -d /etc/systemd/system/elasticsearch.service.d
+cat > /etc/systemd/system/elasticsearch.service.d/10-autorestart.conf <<'EOF'
+# Generado por deploy_es_node.sh - no editar a mano
+[Unit]
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Restart=on-failure
+RestartSec=30s
+EOF
+
 # 8. Arrancar
 systemctl daemon-reload
 systemctl enable elasticsearch >/dev/null 2>&1
 systemctl start elasticsearch
-log "Servicio: $(systemctl is-active elasticsearch)"
+log "Servicio: $(systemctl is-active elasticsearch) · $(systemctl show -p Restart elasticsearch)"

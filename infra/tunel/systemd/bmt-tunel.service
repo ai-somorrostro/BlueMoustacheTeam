@@ -1,0 +1,21 @@
+[Unit]
+Description=BMT tunel SSH inverso g4-gpu -> g4-lk (127.0.0.1:8080)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bmt-tunel
+Group=bmt-tunel
+ExecStart=/usr/bin/ssh -N -i /var/lib/bmt-tunel/.ssh/id_ed25519 -o BatchMode=yes -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:8080:127.0.0.1:8080 bmt-tunel@192.168.136.231
+Restart=always
+RestartSec=10
+
+# Endurecido (las mismas opciones que ya funcionan en el LXC con vLLM/Kafka)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

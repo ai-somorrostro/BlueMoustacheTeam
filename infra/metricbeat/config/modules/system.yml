@@ -1,0 +1,19 @@
+# Métricas del sistema en las 5 máquinas (alimenta los dashboards [Metricbeat System]).
+- module: system
+  period: 15s
+  metricsets: ["cpu", "load", "memory", "network", "process", "process_summary", "socket_summary"]
+  cpu.metrics: ["percentages", "normalized_percentages"]
+  process.include_top_n:
+    by_cpu: 5
+    by_memory: 5
+
+- module: system
+  period: 1m
+  metricsets: ["filesystem", "fsstat"]
+  processors:
+    - drop_event.when.regexp:
+        system.filesystem.mount_point: '^/(sys|cgroup|proc|dev|etc|host|lib|snap|run)($|/)'
+
+- module: system
+  period: 15m
+  metricsets: ["uptime"]

@@ -1,0 +1,16 @@
+#!/usr/sbin/nft -f
+# Blue Mustache Team · firewall de g4-logstash-kibana: Kafka (9093) solo para la GPU y la propia máquina
+table inet bmt_filter
+delete table inet bmt_filter
+table inet bmt_filter {
+    set kafka_clientes {
+        type ipv4_addr
+        elements = { 192.168.136.212, 192.168.136.231 }
+    }
+    chain entrada {
+        type filter hook input priority 0; policy accept;
+        iif "lo" accept
+        tcp dport 9093 ip saddr @kafka_clientes accept
+        tcp dport 9093 counter drop
+    }
+}

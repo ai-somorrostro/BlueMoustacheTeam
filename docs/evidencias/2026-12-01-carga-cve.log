@@ -1,0 +1,64 @@
+Carga masiva inicial de CVE, KEV y EPSS
+Fecha: 2026-12-01
+Rama: feature/cve-carga-masiva
+
+Comandos:
+  python -m ingesta.cve.descargar --todo
+  python -m ingesta.cve.normalizar --todo
+
+Descarga (data/raw, 254 MB):
+  NVD JSON 2.0: 25 feeds anuales (2002-2026) + recent + modified, 27 ficheros
+  CISA KEV: known_exploited_vulnerabilities-2026-12-01.json (1,9 MB)
+  EPSS: epss_scores-2026-12-01.csv.gz (2,9 MB), score_date 2026-11-30T12:00:22Z
+  Todos los feeds del NVD verificados con el sha256 de su .meta.
+
+Normalizacion (data/clean/cve, 255 MB):
+  cve_total:        435452 (435452 cve_id unicos)
+  cpe_rangos_total: 3304558
+  kev_total:        1810
+  epss_total:       414463
+  anios:            2002..2026
+  con CWE:          353199
+  con CVSS 3.1:     285119
+  con EPSS:         414463
+  en KEV:           1810
+
+Ficheros generados:
+  cve.parquet (58 MB), cve_cpe.parquet (33 MB),
+  cve_enriquecido.parquet (72 MB), kev.parquet (179 KB),
+  epss.parquet (2,8 MB), cve-<anio>.parquet x25, cpe-<anio>.parquet x25.
+
+Pruebas:
+  pytest ingesta/tests/test_cve_normalizar.py -> 3 passed
+  El resto de la suite: 32 passed, 1 failed preexistente por una ruta
+  /home/sendoa hardcodeada en test_ejecutar_help_muestra_las_nuevas_opciones.
+
+Nota: data/ esta en .gitignore; los datos no se suben al repositorio.
+
+Actualizacion 2026-12-02: cvelistV5, CWE y procesamiento
+Comandos:
+  python -m ingesta.cve.descargar --cwe
+  python -m ingesta.cve.normalizar --cwe
+  python -m ingesta.cve.descargar --cvelistv5
+  python -m ingesta.cve.normalizar --cvelistv5
+  python -m procesamiento.pipeline
+
+Fuentes nuevas:
+  cvelistV5: 2026-12-02_all_CVEs_at_midnight.zip.zip (ZIP con cves.zip anidado)
+  CWE: cwec-2026-12-02.xml.zip (984 debilidades)
+
+Normalizacion combinada:
+  cve_total:        435993 (NVD + cvelistV5, 13979 filas de cvelistV5)
+  cpe_rangos_total: 3304558 (se conservan los CPE del NVD)
+  kev_total:        1810
+  epss_total:       414463
+  cwe_total:        984
+  anios:            1999..2026
+
+Procesamiento (data/processed):
+  cves.parquet:     435993 CVEs con KEV, EPSS, INCIBE y cwe_nombres
+  cwe.parquet:      984 CWE validos
+  salidas:          avisos, vulnerabilidades INCIBE, cve_cpe, kev, epss y cves
+
+Pruebas:
+  pytest -q -> 133 passed (incluye ingesta y procesamiento)

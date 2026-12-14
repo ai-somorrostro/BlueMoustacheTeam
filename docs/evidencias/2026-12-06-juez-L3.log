@@ -1,0 +1,25 @@
+18:51:42 [INFO] q01 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=0
+18:51:48 [INFO] q04 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:51:54 [INFO] q06 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:01 [INFO] q07 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:05 [INFO] q09 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:12 [INFO] q10 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:18 [INFO] q11 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:25 [INFO] q12 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:31 [INFO] q13 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:37 [INFO] q14 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:44 [INFO] q15 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:51 [INFO] q16 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:52:57 [INFO] q17 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:03 [INFO] q18 fidelidad=0 relevancia_respuesta=1 relevancia_contexto=1
+18:53:11 [INFO] q19 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:17 [INFO] q20 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:24 [INFO] q21 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:29 [INFO] q23 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:34 [INFO] q24 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:40 [INFO] q25 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:45 [INFO] q27 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:53:50 [INFO] q28 fidelidad=0 relevancia_respuesta=1 relevancia_contexto=1
+18:53:56 [INFO] q29 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:54:01 [INFO] q30 fidelidad=1 relevancia_respuesta=1 relevancia_contexto=1
+18:54:01 [INFO] L3: {'fidelidad': np.float64(0.92), 'relevancia_respuesta': np.float64(1.0), 'relevancia_contexto': np.float64(0.96)} -> /home/g4/bmt/rag/eval/llm/L3-juez.jsonl

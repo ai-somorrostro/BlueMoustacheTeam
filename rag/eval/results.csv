@@ -1,0 +1,6 @@
+version,tecnica,modelo_embeddings,corpus,n_preguntas,recall@5,recall@10,MRR@10,latencia_p50_ms,latencia_p95_ms,recall@5_cves,recall@5_avisos,recall@5_vulnerabilidades,fecha
+V0,denso,bge-m3,4240 fragmentos,24,0.9583,0.9583,0.9583,8.5551,18.6092,0.875,1.0,1.0,2026-12-04 10:11
+V2,bm25,-,4240 fragmentos,24,0.8333,0.9167,0.7695,0.4395,0.5815,0.875,1.0,0.4,2026-12-04 10:11
+V3,hibrido,bge-m3,4240 fragmentos,24,0.9583,0.9583,0.9097,10.3605,17.201,0.875,1.0,1.0,2026-12-04 10:11
+E1,denso,qwen3-embedding,4240 fragmentos,24,0.9583,0.9583,0.9062,9.5354,17.7395,0.875,1.0,1.0,2026-12-04 10:21
+E2,denso,e5-large-instruct,4240 fragmentos,24,0.7917,0.875,0.75,10.0417,18.8676,0.75,1.0,0.4,2026-12-04 10:28

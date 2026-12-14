@@ -1,0 +1,4 @@
+ip,nombre,criticidad,entorno,notas
+172.30.0.10,intranet-rrhh,alta,produccion,Intranet de empleados con datos de nóminas (en el laboratorio es DVWA)
+172.30.0.11,tienda-online,critica,produccion,Tienda expuesta a clientes con pagos (en el laboratorio es OWASP Juice Shop)
+172.30.0.12,srv-legacy-01,media,preproduccion,Servidor heredado pendiente de migrar (en el laboratorio es Metasploitable 2)

@@ -1,0 +1,55 @@
+09:18:49 [INFO]  install_postgres.sh modo=instalar
+09:18:49 [INFO]  == 1. Paquete ==
+09:18:49 [INFO]  psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+09:18:49 [INFO]  == 2. Reinicio automático (systemd) ==
+09:18:54 [INFO]  actualizado el reinicio automático
+09:18:54 [INFO]  == 3. Contraseñas (aleatorias, ficheros 600, nunca en Git) ==
+09:18:54 [INFO]  == 4. Bases, usuarios y permisos ==
+09:18:54 [INFO]  bases vigilante y prefect, 3 usuarios y permisos aplicados
+09:18:54 [INFO]  == 5. Credenciales para cada programa ==
+09:18:54 [INFO]  g4: ~/bmt-secrets/postgres-ingesta.env, postgres-api.env y postgres-prefect.env
+09:18:54 [INFO]  sendoa: /home/sendoa/bmt-secrets/ (postgres-ingesta.env, kafka-ingesta.env, es-certs/ca.crt)
+09:18:54 [INFO]  == Comprobaciones ==
+  [OK]    PostgreSQL activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    5432 solo dentro de la GPU (127.0.0.1)
+  [OK]    bases vigilante y prefect
+  [OK]    contraseñas guardadas cifradas (SCRAM)
+  [OK]    secretos en 600
+  [OK]    ingesta crea una tabla y escribe -> permitido
+  [OK]    api lee esa tabla -> permitido
+  [OK]    api NO puede escribir -> denegado
+  [OK]    api NO puede crear tablas -> denegado
+  [OK]    api NO entra en la base de Prefect -> denegado
+  [OK]    prefect entra en su base -> permitido
+  [OK]    prefect NO entra en vigilante -> denegado
+  [OK]    contraseña incorrecta: no entra -> denegado
+
+09:18:55 [INFO]  Resultado: 14 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-postgres-instalar.log
+09:18:55 [INFO]  install_postgres.sh modo=instalar
+09:18:55 [INFO]  == 1. Paquete ==
+09:18:55 [INFO]  psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+09:18:55 [INFO]  == 2. Reinicio automático (systemd) ==
+09:18:55 [INFO]  == 3. Contraseñas (aleatorias, ficheros 600, nunca en Git) ==
+09:18:56 [INFO]  == 4. Bases, usuarios y permisos ==
+09:18:56 [INFO]  bases vigilante y prefect, 3 usuarios y permisos aplicados
+09:18:56 [INFO]  == 5. Credenciales para cada programa ==
+09:18:56 [INFO]  g4: ~/bmt-secrets/postgres-ingesta.env, postgres-api.env y postgres-prefect.env
+09:18:56 [INFO]  sendoa: /home/sendoa/bmt-secrets/ (postgres-ingesta.env, kafka-ingesta.env, es-certs/ca.crt)
+09:18:56 [INFO]  == Comprobaciones ==
+  [OK]    PostgreSQL activo y arranca con la máquina
+  [OK]    systemd lo reinicia si se cae (Restart=on-failure)
+  [OK]    5432 solo dentro de la GPU (127.0.0.1)
+  [OK]    bases vigilante y prefect
+  [OK]    contraseñas guardadas cifradas (SCRAM)
+  [OK]    secretos en 600
+  [OK]    ingesta crea una tabla y escribe -> permitido
+  [OK]    api lee esa tabla -> permitido
+  [OK]    api NO puede escribir -> denegado
+  [OK]    api NO puede crear tablas -> denegado
+  [OK]    api NO entra en la base de Prefect -> denegado
+  [OK]    prefect entra en su base -> permitido
+  [OK]    prefect NO entra en vigilante -> denegado
+  [OK]    contraseña incorrecta: no entra -> denegado
+
+09:18:56 [INFO]  Resultado: 14 OK, 0 FALLO · log en /home/g4/bmt-infra/evidencias/2026-12-03-postgres-instalar.log

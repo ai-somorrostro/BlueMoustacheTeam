@@ -1,0 +1,47 @@
+{
+  "index_patterns": ["vigilante-fragmentos"],
+  "priority": 300,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 1,
+      "refresh_interval": "30s",
+      "analysis": {
+        "normalizer": {
+          "cve_id_uppercase": {
+            "type": "custom",
+            "filter": ["uppercase"]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "@version": {"type": "keyword"},
+        "host": {"type": "keyword"},
+        "path": {"type": "keyword"},
+        "tags": {"type": "keyword"},
+        "message": {"type": "text"},
+        "fragmento_id": {"type": "keyword"},
+        "texto": {"type": "text", "analyzer": "spanish"},
+        "cve_ids": {"type": "keyword", "normalizer": "cve_id_uppercase"},
+        "fuente": {"type": "keyword"},
+        "fecha": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "url": {"type": "keyword"},
+        "embedding": {
+          "type": "dense_vector",
+          "dims": 1024,
+          "index": true,
+          "similarity": "cosine"
+        }
+      }
+    }
+  },
+  "_meta": {
+    "proyecto": "vigilante",
+    "version_esquema": 1,
+    "descripcion": "Fragmentos RAG con embeddings BAAI/bge-m3"
+  }
+}

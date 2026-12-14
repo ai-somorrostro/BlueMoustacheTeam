@@ -193,9 +193,13 @@ sudo tee "$KBN_CONF/kibana.yml" >/dev/null <<YML
 
 # --- Servidor (HTTPS) ---
 server.port: 5601
-server.host: "0.0.0.0"
+# Solo en localhost: se entra por Nginx (https://$KIBANA_IP/kibana), infra/nginx
+server.host: "127.0.0.1"
 server.name: "$KIBANA_HOSTNAME"
-server.publicBaseUrl: "https://$KIBANA_IP:5601"
+server.publicBaseUrl: "https://$KIBANA_IP/kibana"
+server.basePath: "/kibana"
+server.rewriteBasePath: true
+server.securityResponseHeaders.disableEmbedding: true
 server.ssl.enabled: true
 server.ssl.certificate: $KBN_CONF/certs/kibana.crt
 server.ssl.key: $KBN_CONF/certs/kibana.key
@@ -235,7 +239,7 @@ sudo systemctl restart kibana
 st=""
 for _ in $(seq 1 40); do
   st=$(curl -s --max-time 5 --cacert "$CA_CRT" -K <(curl_auth elastic "$ES_PASS") \
-        https://localhost:5601/api/status \
+        https://localhost:5601/kibana/api/status \
       | python3 -c 'import sys,json; print(json.load(sys.stdin)["status"]["overall"]["level"])' 2>/dev/null || true)
   [[ "$st" == "available" ]] && break
   printf '.'; sleep 10
@@ -247,6 +251,6 @@ if [[ "$st" != "available" ]]; then
   die "Kibana no llegó a 'available' en ~7 min (estado: '${st:-sin respuesta}')."
 fi
 
-log "Kibana $KIBANA_VERSION disponible en https://$KIBANA_IP:5601"
+log "Kibana $KIBANA_VERSION disponible en https://$KIBANA_IP/kibana (a través de Nginx; 5601 solo en localhost)"
 echo "  Conectado a: ${ES_HOSTS[*]}"
 echo "  Secretos:    $KBN_PASS_FILE, $KBN_KEYS_FILE, $KBN_CERTS_DIR/"

@@ -1,0 +1,84 @@
+{
+  "index_patterns": ["vigilante-cves"],
+  "priority": 300,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 1,
+      "refresh_interval": "30s",
+      "analysis": {
+        "normalizer": {
+          "cve_id_uppercase": {
+            "type": "custom",
+            "filter": ["uppercase"]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "@version": {"type": "keyword"},
+        "host": {"type": "keyword"},
+        "path": {"type": "keyword"},
+        "tags": {"type": "keyword"},
+        "message": {"type": "text"},
+        "cve_id": {"type": "keyword", "normalizer": "cve_id_uppercase"},
+        "anio": {"type": "short"},
+        "fuente": {"type": "keyword"},
+        "publicado": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "modificado": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "estado": {"type": "keyword"},
+        "descripcion": {"type": "text", "analyzer": "english"},
+        "descripcion_es": {"type": "text", "analyzer": "spanish"},
+        "cvss_v40_puntuacion": {"type": "float"},
+        "cvss_v40_gravedad": {"type": "keyword"},
+        "cvss_v40_vector": {"type": "keyword"},
+        "cvss_v31_puntuacion": {"type": "float"},
+        "cvss_v31_gravedad": {"type": "keyword"},
+        "cvss_v31_vector": {"type": "keyword"},
+        "cvss_v30_puntuacion": {"type": "float"},
+        "cvss_v30_gravedad": {"type": "keyword"},
+        "cvss_v30_vector": {"type": "keyword"},
+        "cvss_v2_puntuacion": {"type": "float"},
+        "cvss_v2_gravedad": {"type": "keyword"},
+        "cvss_v2_vector": {"type": "keyword"},
+        "idioma": {"type": "keyword"},
+        "url_incibe": {"type": "keyword"},
+        "gravedad_incibe": {"type": "keyword"},
+        "gravedad_num": {"type": "byte"},
+        "cwe": {"type": "keyword"},
+        "cwe_nombres": {"type": "text", "analyzer": "english"},
+        "referencias": {
+          "type": "nested",
+          "dynamic": "strict",
+          "properties": {
+            "url": {"type": "keyword"},
+            "tags": {"type": "keyword"}
+          }
+        },
+        "tiene_cwe": {"type": "boolean"},
+        "tiene_referencias": {"type": "boolean"},
+        "tiene_descripcion": {"type": "boolean"},
+        "kev_fabricante": {"type": "keyword"},
+        "kev_producto": {"type": "keyword"},
+        "kev_nombre": {"type": "text", "analyzer": "english"},
+        "kev_fecha": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "kev_accion": {"type": "text", "analyzer": "english"},
+        "kev_fecha_limite": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "kev_ransomware": {"type": "keyword"},
+        "en_kev": {"type": "boolean"},
+        "epss": {"type": "float"},
+        "epss_percentil": {"type": "float"},
+        "epss_fecha": {"type": "date", "format": "strict_date_optional_time||yyyy-MM-dd"},
+        "hash_contenido": {"type": "keyword"}
+      }
+    }
+  },
+  "_meta": {
+    "proyecto": "vigilante",
+    "version_esquema": 2,
+    "descripcion": "Dataset integrado CVE de procesamiento.pipeline"
+  }
+}

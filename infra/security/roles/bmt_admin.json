@@ -3,7 +3,7 @@
   "cluster": ["monitor", "manage", "manage_own_api_key"],
   "indices": [
     {
-      "names": ["vigilante-*", "logs-*-bmt", "metricbeat-*"],
+      "names": ["vigilante-*", "scraping-log-*", "proxy-access-*", "metricbeat-*"],
       "privileges": ["all"]
     },
     {

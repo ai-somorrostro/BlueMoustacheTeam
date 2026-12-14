@@ -42,18 +42,48 @@ PERSONAL_USERS=(
 SERVICE_KEYS=(
   "bmt-logstash|bmt_logstash_writer|Logstash (Kafka -> Elasticsearch)"
   "bmt-api-reader|bmt_api_reader|API del vigilante / agente RAG"
+  "bmt-api-historial|bmt_api_historial|API del vigilante (añade el historial de preguntas)"
   "bmt-ingest|bmt_ingest_writer|Flujos Prefect de ingesta y embeddings"
 )
 
 # Pruebas de mínimo privilegio: API key | índice de prueba | DEBE tener | NO debe tener
 PRIVILEGE_CHECKS=(
   "bmt-api-reader|vigilante-cves|read|write,index,delete,delete_index,manage"
-  "bmt-api-reader|logs-nginx.access-bmt||read"
+  "bmt-api-reader|scraping-log-2026.12.02||read"
+  "bmt-api-reader|proxy-access-2026.12.02||read"
+  # Historial de la API: solo añadir en vigilante-historial (auditoría), nada más en ningún índice
+  "bmt-api-historial|vigilante-historial-000001|create_doc|read,index,delete,delete_index,manage"
+  "bmt-api-historial|vigilante-conversaciones|create_doc|read,index,delete,delete_index,manage"
+  "bmt-api-historial|vigilante-cves||create_doc,read,index"
   "bmt-ingest|vigilante-cves|read,index,create_index|delete,delete_index,manage"
-  "bmt-ingest|logs-nginx.access-bmt||read"
-  "bmt-logstash|vigilante-cves|index,create_index|read,delete,delete_index,manage"
-  "bmt-logstash|logs-nginx.access-bmt|create_doc|read,index,delete"
+  # ... y solo puede borrar documentos en vigilante-fragmentos (trozos sobrantes), nunca el índice
+  "bmt-ingest|vigilante-fragmentos|read,index,delete|delete_index,manage"
+  "bmt-ingest|proxy-access-2026.12.02||read"
+  # Logstash: solo los 4 índices de datos que carga (con external_gte necesita index) ...
+  "bmt-logstash|vigilante-cves|index,create_index,auto_configure|read,delete,delete_index,manage"
+  "bmt-logstash|vigilante-cve-cpe|index,create_index|read,delete"
+  "bmt-logstash|vigilante-incibe-avisos|index,create_index|read,delete"
+  "bmt-logstash|vigilante-incibe-vulnerabilidades|index,create_index|read,delete"
+  # ... ni embeddings ni historial (los escriben la ingesta y la API) ...
+  "bmt-logstash|vigilante-fragmentos||create_doc,index,read"
+  "bmt-logstash|vigilante-historial-000001||create_doc,index,read"
+  # ... y logs solo en modo append: puede añadir, no reescribir, leer ni borrar
+  "bmt-logstash|scraping-log-2026.12.02|create_doc,create_index,auto_configure|read,index,delete,delete_index,manage"
+  "bmt-logstash|proxy-access-2026.12.02|create_doc,create_index,auto_configure|read,index,delete,delete_index"
+  "bmt-logstash|logs-nginx.access-bmt||create_doc"
 )
+
+# Metricbeat: una API key por máquina (si una máquina se ve comprometida se revoca solo la suya).
+# Los nombres tienen que coincidir con MB_HOSTS de infra/metricbeat/hosts.env.
+METRICBEAT_HOSTS=(g4-logstash-kibana g4-es-node-1 g4-es-node-2 g4-es-node-3 g4-gpu)
+for _mb_host in "${METRICBEAT_HOSTS[@]}"; do
+  SERVICE_KEYS+=("bmt-metricbeat-$_mb_host|bmt_metricbeat_writer|Metricbeat en $_mb_host")
+  PRIVILEGE_CHECKS+=(
+    "bmt-metricbeat-$_mb_host|metricbeat-9.5.5|create_doc,auto_configure|read,index,delete,delete_index,manage"
+    "bmt-metricbeat-$_mb_host|vigilante-cves||read,create_doc,index"
+  )
+done
+unset _mb_host
 
 # ---------------------------------------------------------------- utilidades
 log()  { printf '\033[1;34m[*]\033[0m %s\n' "$*"; }

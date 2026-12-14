@@ -1,0 +1,23 @@
+[Unit]
+Description=Prefect server 3.9.6 · Blue Mustache Team
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+User=prefect
+Group=prefect
+EnvironmentFile=/etc/prefect/prefect.env
+ExecStart=/opt/prefect/venv/bin/prefect server start --host 127.0.0.1 --port 4200
+Restart=on-failure
+RestartSec=10s
+
+# Endurecimiento: no puede ganar privilegios ni escribir fuera de su carpeta
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/prefect
+
+[Install]
+WantedBy=multi-user.target

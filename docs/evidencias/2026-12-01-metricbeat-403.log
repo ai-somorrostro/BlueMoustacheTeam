@@ -1,0 +1,7 @@
+== 2026-12-01T08:26:06+00:00 · API key bmt-metricbeat-g4-gpu usada como si la hubieran robado
+GET /                        (autenticarse)      -> HTTP 200
+GET vigilante-*/_search      (leer datos)        -> HTTP 403
+GET metricbeat-*/_search     (leer métricas)    -> HTTP 403
+DELETE metricbeat-no-existe  (borrar índice)    -> HTTP 403
+PUT _index_template/bmt-x    (crear plantilla)   -> HTTP 403
+GET _security/user           (ver usuarios)      -> HTTP 403

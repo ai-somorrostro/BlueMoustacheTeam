@@ -1,0 +1,31 @@
+[Unit]
+Description=vLLM %i (Blue Mustache Team)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=vllm
+Group=vllm
+WorkingDirectory=/srv/vllm
+EnvironmentFile=/etc/vllm/comun.env
+EnvironmentFile=/etc/vllm/secret.env
+EnvironmentFile=/etc/vllm/%i.env
+# Solo localhost: la API, Prefect y Nginx viven en g4-gpu. Desde fuera, túnel SSH.
+# La API key llega por la variable VLLM_API_KEY (no sale en ps).
+ExecStart=/opt/vllm/venv/bin/vllm serve ${VLLM_MODELO} \
+    --host 127.0.0.1 --port ${VLLM_PUERTO} \
+    --served-model-name ${VLLM_NOMBRE} \
+    --gpu-memory-utilization ${VLLM_GPU_UTIL} \
+    --max-model-len ${VLLM_MAX_LEN} \
+    $VLLM_ARGS_EXTRA
+Restart=on-failure
+RestartSec=30s
+TimeoutStopSec=60
+LimitNOFILE=65536
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+[Unit]
+Description=BMT worker de Prefect (pool vigilante-pool: flow diario a las 03:00)
+Documentation=file:///srv/bmt-worker/app/infra/worker/README.md
+After=network-online.target prefect-server.service postgresql.service
+Wants=network-online.target
+Requires=prefect-server.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=bmt-worker
+Group=bmt-worker
+WorkingDirectory=/srv/bmt-worker/app
+Environment=HOME=/var/lib/bmt-worker PYTHONPATH=/srv/bmt-worker/app PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=PREFECT_API_URL=http://127.0.0.1:4200/api PREFECT_HOME=/var/lib/bmt-worker/.prefect
+Environment=DO_NOT_TRACK=1 PREFECT_SERVER_ANALYTICS_ENABLED=false
+ExecStart=/opt/bmt-worker/venv/bin/python -m orquestacion.worker --iniciar
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+
+# Endurecido: el código es de root; solo puede escribir en data/ y en su home (secretos y estado de Prefect)
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/bmt-worker/app/data /var/lib/bmt-worker
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+UMask=0027
+MemoryMax=8G
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

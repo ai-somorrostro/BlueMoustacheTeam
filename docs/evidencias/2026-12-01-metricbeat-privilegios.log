@@ -1,0 +1,81 @@
+[1;32m[ok][0m Conectado a https://192.168.136.208:9200 (clúster bmt-vigilante, estado green)
+[1;34m[*][0m Verificando privilegios efectivos de las API keys (_has_privileges, no escribe nada)
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           read           = true
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           write          = false
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           index          = false
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           delete         = false
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           delete_index   = false
+   [1;32mOK[0m   bmt-api-reader  vigilante-cves           manage         = false
+   [1;32mOK[0m   bmt-api-reader  logs-nginx.access-bmt    read           = false
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           read           = true
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           index          = true
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           create_index   = true
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           delete         = false
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           delete_index   = false
+   [1;32mOK[0m   bmt-ingest      vigilante-cves           manage         = false
+   [1;32mOK[0m   bmt-ingest      logs-nginx.access-bmt    read           = false
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           index          = true
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           create_index   = true
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           delete         = false
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           delete_index   = false
+   [1;32mOK[0m   bmt-logstash    vigilante-cves           manage         = false
+   [1;32mOK[0m   bmt-logstash    logs-nginx.access-bmt    create_doc     = true
+   [1;32mOK[0m   bmt-logstash    logs-nginx.access-bmt    read           = false
+   [1;32mOK[0m   bmt-logstash    logs-nginx.access-bmt    index          = false
+   [1;32mOK[0m   bmt-logstash    logs-nginx.access-bmt    delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         create_doc     = true
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         auto_configure = true
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         delete_index   = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana metricbeat-9.5.5         manage         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana vigilante-cves           create_doc     = false
+   [1;32mOK[0m   bmt-metricbeat-g4-logstash-kibana vigilante-cves           index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         create_doc     = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         auto_configure = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         delete_index   = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 metricbeat-9.5.5         manage         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 vigilante-cves           create_doc     = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-1 vigilante-cves           index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         create_doc     = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         auto_configure = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         delete_index   = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 metricbeat-9.5.5         manage         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 vigilante-cves           create_doc     = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-2 vigilante-cves           index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         create_doc     = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         auto_configure = true
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         delete_index   = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 metricbeat-9.5.5         manage         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 vigilante-cves           create_doc     = false
+   [1;32mOK[0m   bmt-metricbeat-g4-es-node-3 vigilante-cves           index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         create_doc     = true
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         auto_configure = true
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         index          = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         delete         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         delete_index   = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu metricbeat-9.5.5         manage         = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu vigilante-cves           read           = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu vigilante-cves           create_doc     = false
+   [1;32mOK[0m   bmt-metricbeat-g4-gpu vigilante-cves           index          = false
+[1;34m[*][0m Usuarios personales en el clúster:
+   diego: roles=bmt_developer enabled=true
+   sendoa: roles=bmt_developer enabled=true
+   inigo: roles=bmt_admin,kibana_admin enabled=true
+[1;32m[ok][0m Todas las comprobaciones de mínimo privilegio pasan

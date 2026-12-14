@@ -1,0 +1,35 @@
+- pipeline.id: vigilante-cves
+  path.config: /etc/logstash/pipeline/vigilante-cves.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-cve-cpe
+  path.config: /etc/logstash/pipeline/vigilante-cve-cpe.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-incibe-avisos
+  path.config: /etc/logstash/pipeline/vigilante-incibe-avisos.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-incibe-vulnerabilidades
+  path.config: /etc/logstash/pipeline/vigilante-incibe-vulnerabilidades.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-scraping-log
+  path.config: /etc/logstash/pipeline/vigilante-scraping-log.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-proxy-access
+  path.config: /etc/logstash/pipeline/vigilante-proxy-access.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50

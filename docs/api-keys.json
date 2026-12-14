@@ -1,0 +1,295 @@
+[
+  {
+    "name": "Alerting: .es-query/Alerta 401/403 proxy - más de 20 en 5 minutos",
+    "id": "fJ9kZKIB3UN9eh2TzuPj",
+    "creada": "2026-12-11",
+    "caduca": null,
+    "creada_por": "diego",
+    "permisos_propios": "los del usuario que la creó"
+  },
+  {
+    "name": "Alerting: .es-query/Alerta nuevo CVE en KEV",
+    "id": "NJ9iZKIB3UN9eh2Tk-Kr",
+    "creada": "2026-12-11",
+    "caduca": null,
+    "creada_por": "diego",
+    "permisos_propios": "los del usuario que la creó"
+  },
+  {
+    "name": "Alerting: .es-query/BMT · Clúster Elasticsearch no está en verde",
+    "id": "9fAFMaIBXfrYclCRMIrO",
+    "creada": "2026-12-01",
+    "caduca": null,
+    "creada_por": "elastic",
+    "permisos_propios": "los del usuario que la creó"
+  },
+  {
+    "name": "Alerting: .es-query/BMT · Disco por encima del umbral",
+    "id": "8fAFMaIBXfrYclCRJ4pw",
+    "creada": "2026-12-01",
+    "caduca": null,
+    "creada_por": "elastic",
+    "permisos_propios": "los del usuario que la creó"
+  },
+  {
+    "name": "bmt-api-historial",
+    "id": "F9qJWKIBQPmm_wlIwE86",
+    "creada": "2026-12-09",
+    "caduca": "2027-02-07",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_api_historial": {
+        "cluster": [],
+        "indices": [
+          {
+            "names": [
+              "vigilante-historial",
+              "vigilante-historial-*",
+              "vigilante-conversaciones"
+            ],
+            "privileges": [
+              "create_doc"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-api-reader",
+    "id": "NMMDLKIBQPmm_wlIVNA7",
+    "creada": "2026-11-30",
+    "caduca": "2027-01-29",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_api_reader": {
+        "cluster": [],
+        "indices": [
+          {
+            "names": [
+              "vigilante-*"
+            ],
+            "privileges": [
+              "read",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-ingest",
+    "id": "NsMDLKIBQPmm_wlIWNAp",
+    "creada": "2026-11-30",
+    "caduca": "2027-01-29",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_ingest_writer": {
+        "cluster": [],
+        "indices": [
+          {
+            "names": [
+              "vigilante-*"
+            ],
+            "privileges": [
+              "read",
+              "view_index_metadata",
+              "create_index",
+              "index",
+              "auto_configure"
+            ]
+          },
+          {
+            "names": [
+              "vigilante-fragmentos"
+            ],
+            "privileges": [
+              "delete"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-logstash",
+    "id": "MsMDLKIBQPmm_wlIUNBO",
+    "creada": "2026-11-30",
+    "caduca": "2027-01-29",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_logstash_writer": {
+        "cluster": [
+          "monitor"
+        ],
+        "indices": [
+          {
+            "names": [
+              "vigilante-cves",
+              "vigilante-cve-cpe",
+              "vigilante-incibe-avisos",
+              "vigilante-incibe-vulnerabilidades"
+            ],
+            "privileges": [
+              "create_index",
+              "index",
+              "auto_configure"
+            ]
+          },
+          {
+            "names": [
+              "scraping-log-*",
+              "proxy-access-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "create_index",
+              "auto_configure"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-metricbeat-g4-es-node-1",
+    "id": "GMSbMKIBQPmm_wlIqh2J",
+    "creada": "2026-12-01",
+    "caduca": "2027-01-30",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_metricbeat_writer": {
+        "cluster": [
+          "monitor",
+          "read_ilm",
+          "read_pipeline"
+        ],
+        "indices": [
+          {
+            "names": [
+              "metricbeat-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "auto_configure",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-metricbeat-g4-es-node-2",
+    "id": "GsSbMKIBQPmm_wlIrh11",
+    "creada": "2026-12-01",
+    "caduca": "2027-01-30",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_metricbeat_writer": {
+        "cluster": [
+          "monitor",
+          "read_ilm",
+          "read_pipeline"
+        ],
+        "indices": [
+          {
+            "names": [
+              "metricbeat-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "auto_configure",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-metricbeat-g4-es-node-3",
+    "id": "HMSbMKIBQPmm_wlIsh1j",
+    "creada": "2026-12-01",
+    "caduca": "2027-01-30",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_metricbeat_writer": {
+        "cluster": [
+          "monitor",
+          "read_ilm",
+          "read_pipeline"
+        ],
+        "indices": [
+          {
+            "names": [
+              "metricbeat-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "auto_configure",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-metricbeat-g4-gpu",
+    "id": "HsSbMKIBQPmm_wlIth1R",
+    "creada": "2026-12-01",
+    "caduca": "2027-01-30",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_metricbeat_writer": {
+        "cluster": [
+          "monitor",
+          "read_ilm",
+          "read_pipeline"
+        ],
+        "indices": [
+          {
+            "names": [
+              "metricbeat-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "auto_configure",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bmt-metricbeat-g4-logstash-kibana",
+    "id": "FsSbMKIBQPmm_wlIph3V",
+    "creada": "2026-12-01",
+    "caduca": "2027-01-30",
+    "creada_por": "elastic",
+    "permisos_propios": {
+      "bmt_metricbeat_writer": {
+        "cluster": [
+          "monitor",
+          "read_ilm",
+          "read_pipeline"
+        ],
+        "indices": [
+          {
+            "names": [
+              "metricbeat-*"
+            ],
+            "privileges": [
+              "create_doc",
+              "auto_configure",
+              "view_index_metadata"
+            ]
+          }
+        ]
+      }
+    }
+  }
+]

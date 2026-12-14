@@ -1,0 +1,18 @@
+# Solo en los 3 nodos ES: salud del clúster vista desde cada nodo (GET /_cluster/health cada 30 s).
+# Así, si cae un nodo, los otros dos siguen informando y se ve el paso a yellow (o red) en Kibana.
+# Campos: http.es_health.status, .number_of_nodes, .unassigned_shards, .active_shards_percent_as_number
+# El módulo http no admite api_key: la key va en la cabecera, en base64 (ES_API_KEY_B64 del keystore).
+- module: http
+  metricsets: ["json"]
+  period: 30s
+  hosts: ["https://localhost:9200"]
+  namespace: "es_health"
+  path: "/_cluster/health"
+  method: "GET"
+  headers:
+    Authorization: "ApiKey ${ES_API_KEY_B64}"
+  ssl.certificate_authorities: ["/etc/metricbeat/certs/ca.crt"]
+  ssl.verification_mode: full
+  processors:
+    # Si la petición falla (401/403...), no se indexa la respuesta de error como si fuera el estado
+    - drop_event.when.has_fields: ["http.es_health.error"]
