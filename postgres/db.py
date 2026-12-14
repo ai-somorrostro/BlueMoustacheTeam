@@ -1,5 +1,8 @@
 """Conexión, inicialización de tablas y control incremental en PostgreSQL."""
 import argparse
+from datetime import date, datetime
+import hashlib
+import json
 import logging
 from pathlib import Path
 
@@ -11,6 +14,7 @@ from postgres.config import ConfigPostgres
 log = logging.getLogger("postgres.db")
 
 RUTA_ESTRUCTURA_SQL = RAIZ / "infra" / "postgres" / "sql" / "estructura.sql"
+RUTA_CVES_VALIDADOS_SQL = Path(__file__).resolve().parent / "sql" / "001_cves_validados.sql"
 RUTA_CVES_PARQUET = RAIZ / "data" / "processed" / "cves.parquet"
 
 
@@ -36,11 +40,74 @@ def extraer_bloque_tablas_estructura(ruta_sql=None):
 
 
 def aplicar_tablas_base(conn, ruta_sql=None):
-    """Aplica las tablas e índices del bloque `bmt_ingesta` de forma idempotente."""
+    """Aplica las tablas e índices de ingesta de forma idempotente."""
     bloque = extraer_bloque_tablas_estructura(ruta_sql=ruta_sql)
+    bloque_cves_validados = RUTA_CVES_VALIDADOS_SQL.read_text(encoding="utf-8")
     with conn.cursor() as cur:
         cur.execute(bloque)
+        cur.execute(bloque_cves_validados)
     conn.commit()
+
+
+def _json_canonico(valor):
+    """Serializa valores de Polars de forma estable para calcular el hash del mensaje."""
+    if isinstance(valor, (date, datetime)):
+        return valor.isoformat()
+    raise TypeError(f"Tipo no serializable en el contenido CVE: {type(valor).__name__}")
+
+
+def persistir_cves_validados(conn, topic, df):
+    """Guarda un lote ya validado por Polars; confirma PostgreSQL antes del offset Kafka."""
+    if df.is_empty():
+        return 0
+
+    sql = """
+        INSERT INTO cves_validados (
+            cve_id, topic, contenido, hash_contenido, gravedad_num, epss, modificado
+        )
+        VALUES (%s, %s, %s::jsonb, %s, %s, %s, %s)
+        ON CONFLICT (cve_id) DO UPDATE
+        SET topic = EXCLUDED.topic,
+            contenido = EXCLUDED.contenido,
+            hash_contenido = EXCLUDED.hash_contenido,
+            gravedad_num = EXCLUDED.gravedad_num,
+            epss = EXCLUDED.epss,
+            modificado = EXCLUDED.modificado,
+            validado_at = now()
+        WHERE cves_validados.hash_contenido <> EXCLUDED.hash_contenido
+    """
+    registros = []
+    for fila in df.to_dicts():
+        cve_id = fila.get("cve_id")
+        if not isinstance(cve_id, str) or not cve_id.strip():
+            raise ValueError("El lote validado contiene un cve_id vacío o inválido.")
+        contenido = json.dumps(
+            fila,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+            default=_json_canonico,
+        )
+        hash_contenido = hashlib.sha256(contenido.encode("utf-8")).hexdigest()
+        registros.append((
+            cve_id,
+            topic,
+            contenido,
+            hash_contenido,
+            fila.get("gravedad_num"),
+            fila.get("epss"),
+            fila.get("modificado"),
+        ))
+
+    try:
+        with conn.cursor() as cur:
+            cur.executemany(sql, registros)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return len(registros)
 
 
 def leer_hashes_publicados(conn):

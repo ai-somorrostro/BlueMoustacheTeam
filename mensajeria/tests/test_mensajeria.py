@@ -10,7 +10,7 @@ from mensajeria.config import (
     conf_librdkafka_consumidor,
     conf_librdkafka_productor,
 )
-from mensajeria.consumidor import consumir_mensajes, reprocesar_dlq
+from mensajeria.consumidor import crear_manejador_postgres, consumir_mensajes, reprocesar_dlq
 from mensajeria.productor import (
     publicar_cves,
     publicar_jsonl,
@@ -394,6 +394,54 @@ def test_consumidor_no_hace_commit_si_falla_entrega_dlq(monkeypatch, tmp_path):
         )
     assert cons.commits == 0
     assert cons.cerrado is True
+
+
+def test_consumidor_no_confirma_offset_si_falla_persistencia(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    mensaje = MensajeFalso(
+        "vigilante.cves",
+        b'{"cve_id":"CVE-2026-1234","estado":"Analyzed",'
+        b'"publicado":"2026-12-01","modificado":"2026-12-02",'
+        b'"cvss_v31_puntuacion":7.5}',
+        key=b"CVE-2026-1234",
+    )
+    cons = ConsumidorFalso([mensaje])
+    productor_dlq = ProductorFalso()
+
+    def persistencia_fallida(_topic, _df):
+        raise RuntimeError("fallo PostgreSQL simulado")
+
+    with pytest.raises(RuntimeError, match="fallo PostgreSQL simulado"):
+        consumir_mensajes(
+            cons,
+            productor_dlq,
+            cfg,
+            manejador=persistencia_fallida,
+            max_mensajes=1,
+            ruta_rechazados=tmp_path / "rechazados.jsonl",
+        )
+
+    assert cons.commits == 0
+    assert cons.cerrado is True
+
+
+def test_manejador_postgres_persiste_solo_el_topic_cve(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    llamadas = []
+
+    def persistir(conn, topic, df):
+        llamadas.append((conn, topic, df))
+        return df.height
+
+    monkeypatch.setattr("postgres.db.persistir_cves_validados", persistir)
+    conexion = object()
+    manejar = crear_manejador_postgres(conexion, cfg)
+    cves = pl.DataFrame({"cve_id": ["CVE-2026-1234"]})
+    avisos = pl.DataFrame({"id": ["INCIBE-2026-1"]})
+
+    assert manejar(cfg.topic_cves, cves) == 1
+    assert manejar(cfg.topic_incibe_avisos, avisos) == 0
+    assert llamadas == [(conexion, cfg.topic_cves, cves)]
 
 
 def test_publicar_cves_solo_modificados_filtra_y_registra(monkeypatch, tmp_path):
