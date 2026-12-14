@@ -13,6 +13,9 @@ RUN pip install -r api/requirements.txt -r rag/requirements.txt -r postgres/requ
 COPY api/ api/
 COPY rag/ rag/
 COPY postgres/ postgres/
+COPY mensajeria/ mensajeria/
+COPY infra/elasticsearch/templates/ infra/elasticsearch/templates/
+COPY infra/postgres/sql/ infra/postgres/sql/
 
 # Usuario sin privilegios: los secretos se leen de ~/bmt-secrets, que se monta en solo lectura
 RUN useradd --create-home --uid 10001 bmt
