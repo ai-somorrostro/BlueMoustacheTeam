@@ -133,6 +133,8 @@ Para priorizar usamos cuatro señales:
 | Evaluación del agente: 60 preguntas a ciegas, acierto 0,65 → 0,80, 10/10 ataques sin ceder, revisión humana de las notas | Hecho — [RESULTADOS.md](rag/eval/agente/RESULTADOS.md) |
 | Docker: imagen de la API y `docker-compose` (tests sin red y API endurecida) | Hecho — [docs/docker.md](docs/docker.md) |
 | Documento de MIA (5 páginas) | Hecho — [docs/memoria-mia.pdf](docs/memoria-mia.pdf) |
+| Diseño del pipeline de datos (2 páginas, con diagrama) | Hecho — [PDF](docs/diseno-pipeline-datos.pdf) · [versión extendida](docs/diseno-pipeline-datos.md) |
+| Diseño de la base de datos PostgreSQL (3 páginas) | Hecho — [PDF](docs/diseno-base-datos.pdf) · [versión extendida](docs/diseno-base-datos.md) |
 
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
 respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a `yellow`
