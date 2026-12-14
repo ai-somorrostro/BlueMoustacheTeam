@@ -455,6 +455,18 @@ def reprocesar_dlq(
     }
 
 
+def crear_manejador_postgres(conn, cfg):
+    """Persiste solo el topic de CVE; los demás topics mantienen sus destinos actuales."""
+    from postgres.db import persistir_cves_validados
+
+    def manejar(topic, df):
+        if topic == cfg.topic_cves:
+            return persistir_cves_validados(conn, topic, df)
+        return 0
+
+    return manejar
+
+
 def main():
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
@@ -467,31 +479,57 @@ def main():
     ap.add_argument("--timeout-seg", type=float, default=1.0)
     ap.add_argument("--max-vueltas-vacias", type=int, default=3)
     ap.add_argument("--reprocesar-dlq", action="store_true")
+    ap.add_argument(
+        "--postgres",
+        action="store_true",
+        help="Persiste los CVE validados en PostgreSQL antes de confirmar offsets Kafka",
+    )
+    ap.add_argument(
+        "--group-id",
+        default=None,
+        help="Grupo Kafka opcional (por defecto, KAFKA_GROUP_ID)",
+    )
     args = ap.parse_args()
 
-    cfg = ConfigKafka.desde_entorno()
-    consumidor = crear_consumidor(cfg)
-    productor = crear_productor(cfg)
+    if args.postgres and args.reprocesar_dlq:
+        ap.error("--postgres solo se puede usar en el consumo normal, no al reprocesar la DLQ")
 
-    if args.reprocesar_dlq:
-        resumen = reprocesar_dlq(
-            consumidor,
-            productor,
-            cfg,
-            max_mensajes=args.max_mensajes,
-            timeout_seg=args.timeout_seg,
-            max_vueltas_vacias=args.max_vueltas_vacias,
-        )
-    else:
-        resumen = consumir_mensajes(
-            consumidor,
-            productor,
-            cfg,
-            max_mensajes=args.max_mensajes,
-            tamano_lote=args.tamano_lote,
-            timeout_seg=args.timeout_seg,
-            max_vueltas_vacias=args.max_vueltas_vacias,
-        )
+    cfg = ConfigKafka.desde_entorno()
+    conn_pg = None
+    try:
+        manejador = None
+        if args.postgres:
+            from postgres.db import conectar
+
+            conn_pg = conectar()
+            manejador = crear_manejador_postgres(conn_pg, cfg)
+
+        consumidor = crear_consumidor(cfg, group_id=args.group_id)
+        productor = crear_productor(cfg)
+
+        if args.reprocesar_dlq:
+            resumen = reprocesar_dlq(
+                consumidor,
+                productor,
+                cfg,
+                max_mensajes=args.max_mensajes,
+                timeout_seg=args.timeout_seg,
+                max_vueltas_vacias=args.max_vueltas_vacias,
+            )
+        else:
+            resumen = consumir_mensajes(
+                consumidor,
+                productor,
+                cfg,
+                manejador=manejador,
+                max_mensajes=args.max_mensajes,
+                tamano_lote=args.tamano_lote,
+                timeout_seg=args.timeout_seg,
+                max_vueltas_vacias=args.max_vueltas_vacias,
+            )
+    finally:
+        if conn_pg is not None:
+            conn_pg.close()
     print(json.dumps(resumen, ensure_ascii=False, indent=2))
 
 

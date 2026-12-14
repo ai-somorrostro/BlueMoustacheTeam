@@ -1,6 +1,7 @@
 """Pruebas unitarias de mensajería (configuración, productor, consumidor y DLQ)."""
 import json
 import math
+from datetime import date
 
 import polars as pl
 import pytest
@@ -10,7 +11,7 @@ from mensajeria.config import (
     conf_librdkafka_consumidor,
     conf_librdkafka_productor,
 )
-from mensajeria.consumidor import consumir_mensajes, reprocesar_dlq
+from mensajeria.consumidor import crear_manejador_postgres, consumir_mensajes, reprocesar_dlq
 from mensajeria.productor import (
     publicar_cves,
     publicar_jsonl,
@@ -295,6 +296,68 @@ def test_consumidor_aisla_rotos_en_dlq_sin_caerse(monkeypatch, tmp_path):
     assert topics_recibidos == {"vigilante.cves", "vigilante.incibe.avisos"}
 
 
+def test_consumidor_envia_epss_invalido_a_dlq_y_persiste_el_valido(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    filas_persistidas = []
+
+    def persistir_falso(_conn, topic, df):
+        filas_persistidas.extend((topic, cve_id) for cve_id in df["cve_id"].to_list())
+        return df.height
+
+    monkeypatch.setattr("postgres.db.persistir_cves_validados", persistir_falso)
+    manejador = crear_manejador_postgres(object(), cfg)
+    mensajes = [
+        MensajeFalso(
+            "vigilante.cves",
+            json.dumps({
+                "cve_id": "CVE-2026-1010",
+                "estado": "Analyzed",
+                "publicado": "2026-12-01",
+                "modificado": "2026-12-01",
+                "cvss_v31_puntuacion": 7.5,
+                "epss": 1.5,
+            }).encode("utf-8"),
+            key=b"CVE-2026-1010",
+            offset=0,
+        ),
+        MensajeFalso(
+            "vigilante.cves",
+            json.dumps({
+                "cve_id": "CVE-2026-1011",
+                "estado": "Analyzed",
+                "publicado": "2026-12-01",
+                "modificado": "2026-12-01",
+                "cvss_v31_puntuacion": 7.5,
+                "epss": 0.3,
+            }).encode("utf-8"),
+            key=b"CVE-2026-1011",
+            offset=1,
+        ),
+    ]
+    consumidor = ConsumidorFalso(mensajes)
+    productor_dlq = ProductorFalso()
+
+    resultado = consumir_mensajes(
+        consumidor,
+        productor_dlq,
+        cfg,
+        topics=[cfg.topic_cves],
+        manejador=manejador,
+        max_mensajes=2,
+        tamano_lote=2,
+        max_vueltas_vacias=1,
+        ruta_rechazados=tmp_path / "rechazados.jsonl",
+        hoy=date(2026, 12, 1),
+    )
+
+    assert resultado == {"leidos": 2, "validos": 1, "dlq": 1, "errores_broker": 0}
+    assert filas_persistidas == [(cfg.topic_cves, "CVE-2026-1011")]
+    assert len(productor_dlq.mensajes) == 1
+    sobre_dlq = json.loads(productor_dlq.mensajes[0]["value"])
+    assert sobre_dlq["key"] == "CVE-2026-1010"
+    assert sobre_dlq["motivo"] == "epss_fuera_de_rango"
+
+
 def test_reprocesar_dlq_reenvia_valido(monkeypatch, tmp_path):
     cfg = _cfg_prueba(monkeypatch, tmp_path)
     sobre_valido = {
@@ -394,6 +457,54 @@ def test_consumidor_no_hace_commit_si_falla_entrega_dlq(monkeypatch, tmp_path):
         )
     assert cons.commits == 0
     assert cons.cerrado is True
+
+
+def test_consumidor_no_confirma_offset_si_falla_persistencia(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    mensaje = MensajeFalso(
+        "vigilante.cves",
+        b'{"cve_id":"CVE-2026-1234","estado":"Analyzed",'
+        b'"publicado":"2026-12-01","modificado":"2026-12-02",'
+        b'"cvss_v31_puntuacion":7.5}',
+        key=b"CVE-2026-1234",
+    )
+    cons = ConsumidorFalso([mensaje])
+    productor_dlq = ProductorFalso()
+
+    def persistencia_fallida(_topic, _df):
+        raise RuntimeError("fallo PostgreSQL simulado")
+
+    with pytest.raises(RuntimeError, match="fallo PostgreSQL simulado"):
+        consumir_mensajes(
+            cons,
+            productor_dlq,
+            cfg,
+            manejador=persistencia_fallida,
+            max_mensajes=1,
+            ruta_rechazados=tmp_path / "rechazados.jsonl",
+        )
+
+    assert cons.commits == 0
+    assert cons.cerrado is True
+
+
+def test_manejador_postgres_persiste_solo_el_topic_cve(monkeypatch, tmp_path):
+    cfg = _cfg_prueba(monkeypatch, tmp_path)
+    llamadas = []
+
+    def persistir(conn, topic, df):
+        llamadas.append((conn, topic, df))
+        return df.height
+
+    monkeypatch.setattr("postgres.db.persistir_cves_validados", persistir)
+    conexion = object()
+    manejar = crear_manejador_postgres(conexion, cfg)
+    cves = pl.DataFrame({"cve_id": ["CVE-2026-1234"]})
+    avisos = pl.DataFrame({"id": ["INCIBE-2026-1"]})
+
+    assert manejar(cfg.topic_cves, cves) == 1
+    assert manejar(cfg.topic_incibe_avisos, avisos) == 0
+    assert llamadas == [(conexion, cfg.topic_cves, cves)]
 
 
 def test_publicar_cves_solo_modificados_filtra_y_registra(monkeypatch, tmp_path):

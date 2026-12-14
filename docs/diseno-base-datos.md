@@ -53,6 +53,16 @@ erDiagram
         text hash_contenido
         timestamptz publicado_at
     }
+    cves_validados {
+        text cve_id PK
+        text topic
+        jsonb contenido
+        text hash_contenido
+        numeric gravedad_num
+        numeric epss
+        timestamptz modificado
+        timestamptz validado_at
+    }
     coincidencias {
         bigserial id PK
         inet ip
@@ -153,17 +163,39 @@ Registro persistente de alertas por vulnerabilidades KEV activas en el inventari
 | `ip` | `INET` | `PRIMARY KEY (cve_id, ip)` | IP afectada |
 | `detectada_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | Momento de la primera detección |
 
+### 3.6 `cves_validados` (tabla nueva; carga opcional)
+Almacena filas CVE que el consumidor Kafka ya validó con Polars. Solo se escribe al activar `--postgres` en
+`mensajeria.consumidor`; el modo por defecto no conecta con PostgreSQL. El DDL está en el bloque de ingesta de
+`infra/postgres/sql/estructura.sql`, que aplican tanto `bash infra/postgres/install_postgres.sh` como
+`python -m postgres.db --crear-tablas-base`.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `cve_id` | `TEXT` | `PRIMARY KEY`, formato CVE validado | Identificador único para el upsert idempotente |
+| `topic` | `TEXT` | `NOT NULL` | Topic Kafka de origen |
+| `contenido` | `JSONB` | `NOT NULL` | Fila completa validada por Polars |
+| `hash_contenido` | `TEXT` | `NOT NULL`, 64 caracteres hexadecimales | SHA-256 del JSON canónico, ordenado por clave |
+| `gravedad_num` | `NUMERIC(4,1)` | `CHECK` entre 0 y 5 | Gravedad numérica para consultas |
+| `epss` | `NUMERIC(6,5)` | `CHECK` entre 0 y 1 | Probabilidad EPSS para consultas |
+| `modificado` | `TIMESTAMPTZ` | — | Fecha de modificación publicada |
+| `validado_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | Última validación de un contenido nuevo |
+
+Índices: `idx_cves_validados_epss (epss DESC)` e `idx_cves_validados_modificado (modificado)`. El `ON CONFLICT`
+por `cve_id` actualiza solo si cambia el hash; la transacción PostgreSQL se confirma antes que el offset Kafka.
+
 ---
 
 ## 4. Índices definidos e idempotencia
 
-Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` define 7 índices secundarios:
+Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` define 9 índices secundarios:
 
 | Tabla | Índice | Tipo / Definición | Propósito |
 |---|---|---|---|
 | `inventario` | `idx_inventario_ip` | `BTREE (ip)` | Cruces rápidos por máquina con `activos` y `coincidencias` |
 | `inventario` | `idx_inventario_escaneo` | `BTREE (escaneo_id)` | Filtrado por ejecución concreta de `nmap` |
 | `inventario` | `idx_inventario_cpe23_gin` | `GIN (cpe23)` | Búsqueda de contención (`@>`) sobre el array de CPEs |
+| `cves_validados` | `idx_cves_validados_epss` | `BTREE (epss DESC)` | Ordenar CVE validados por probabilidad EPSS |
+| `cves_validados` | `idx_cves_validados_modificado` | `BTREE (modificado)` | Filtrar u ordenar CVE validados por modificación |
 | `coincidencias` | `idx_coincidencias_ip` | `BTREE (ip)` | Resumen de exposición por activo |
 | `coincidencias` | `idx_coincidencias_cve_id` | `BTREE (cve_id)` | Búsqueda de activos afectados por un CVE |
 | `coincidencias` | `idx_coincidencias_en_kev` | `BTREE (en_kev) WHERE en_kev` | **Índice parcial**: indexa solo las filas KEV (~1% o menos), acelerando la generación de alertas |
@@ -173,6 +205,7 @@ Todas las cargas son **idempotentes** mediante `ON CONFLICT`:
 - `activos`: `ON CONFLICT (ip) DO UPDATE` actualiza metadatos y `actualizado_at`.
 - `inventario`: `ON CONFLICT (escaneo_id, ip, puerto, protocolo) DO NOTHING`.
 - `cves_publicados`: `ON CONFLICT (cve_id) DO UPDATE ... WHERE cves_publicados.hash_contenido IS DISTINCT FROM EXCLUDED.hash_contenido`.
+- `cves_validados`: `ON CONFLICT (cve_id) DO UPDATE ... WHERE cves_validados.hash_contenido <> EXCLUDED.hash_contenido`; el consumidor confirma esta transacción antes del offset Kafka.
 - `alertas_kev`: `ON CONFLICT (cve_id, ip) DO NOTHING RETURNING cve_id, host(ip), detectada_at`.
 
 ---

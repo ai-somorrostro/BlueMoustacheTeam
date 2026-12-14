@@ -31,7 +31,7 @@ flowchart LR
     end
 
     subgraph Almacen["Almacenamiento"]
-        PG["PostgreSQL vigilante (5 tablas)"]
+        PG["PostgreSQL vigilante (6 tablas)"]
         ES["Elasticsearch (3 nodos)"]
     end
 
@@ -41,9 +41,10 @@ flowchart LR
     F4 --> P1
     P1 --> P2
     P2 -->|"Parquet + hash_contenido"| P3
-    P3 -->|"--solo-modificados"| PG
     P3 --> K1
-    K1 -->|"Consumidor / DLQ"| K2
+    K1 -->|"Consumidor Python"| C1["Validación con Polars"]
+    C1 -->|"Inválidos"| K2
+    C1 -->|"CVE válidos (--postgres)"| PG
     K1 --> K3
     K3 --> ES
     F5 -->|"ingesta.inventario.cargar"| PG
@@ -53,10 +54,18 @@ flowchart LR
     PG --> P4
 ```
 
+El productor actualiza `cves_publicados` en PostgreSQL después de recibir la confirmación de Kafka; esa tabla solo
+controla la publicación incremental y no almacena el catálogo CVE. El consumidor valida los mensajes con Polars y,
+por defecto, no escribe en PostgreSQL. Si se ejecuta con `--postgres`, guarda los mensajes validados del topic
+`vigilante.cves` en `cves_validados`. La inserción confirma la transacción PostgreSQL antes de confirmar el offset
+Kafka. Si el proceso cae entre ambas confirmaciones, Kafka puede entregar el mensaje otra vez y el `ON CONFLICT`
+por `cve_id` evita duplicarlo. Los avisos y vulnerabilidades de INCIBE siguen el flujo de validación/DLQ y Logstash,
+sin persistirse en `cves_validados`.
+
 El diseño separa dos planos complementarios:
 
 - **Plano documental y vectorial (Elasticsearch)**: texto completo en español e inglés, referencias, rangos CPE históricos, fragmentos para recuperación semántica e historial de consultas.
-- **Plano operativo y transaccional (PostgreSQL)**: inventario de activos y servicios, control de publicación incremental en Kafka, coincidencias deterministas de vulnerabilidad y alertas KEV.
+- **Plano operativo y transaccional (PostgreSQL)**: inventario de activos y servicios, control de publicación incremental en Kafka, CVE validados cuando se activa `--postgres`, coincidencias deterministas de vulnerabilidad y alertas KEV.
 
 ---
 
@@ -111,7 +120,20 @@ El clúster Kafka 4.3.2 (KRaft) opera sobre `SASL_SSL` (`SCRAM-SHA-512` + certif
 - **Topics de entrada**: `vigilante.cves`, `vigilante.incibe.avisos`, `vigilante.incibe.vulnerabilidades`, `vigilante.scraping.log`.
 - **Cola de errores**: `vigilante.dlq`.
 - **Publicación incremental (`--solo-modificados`)**: `publicar_cves` compara el `hash_contenido` de cada CVE con `cves_publicados` en PostgreSQL y solo envía a Kafka los nuevos o modificados. La actualización de `cves_publicados` se dispara en lotes tras recibir la confirmación `err is None` del callback `on_delivery`.
-- **Resiliencia del consumidor (`mensajeria/consumidor.py`)**: utiliza `enable.auto.commit=False` y micro-lotes. Si un mensaje viene vacío, con UTF-8 corrupto, JSON malformado, tipo numérico inválido o rompe el esquema de Polars, cae a validación uno a uno, aísla únicamente los mensajes defectuosos, los envía a `vigilante.dlq` (y los audita en `data/rechazados/kafka_consumidor.jsonl`) y confirma `flush(15)` antes del `commit` manual. Permite reencolar mensajes corregidos con `--reprocesar-dlq`.
+- **Resiliencia del consumidor (`mensajeria/consumidor.py`)**: utiliza `enable.auto.commit=False` y micro-lotes. Si un mensaje viene vacío, con UTF-8 corrupto, JSON malformado, tipo numérico inválido, EPSS no finito/fuera de `[0, 1]` o rompe el esquema de Polars, cae a validación uno a uno, aísla únicamente los mensajes defectuosos, los envía a `vigilante.dlq` (y los audita en `data/rechazados/kafka_consumidor.jsonl`) y confirma `flush(15)` antes del `commit` manual. Un EPSS ausente o nulo se permite. Permite reencolar mensajes corregidos con `--reprocesar-dlq`.
+- **Persistencia opcional (`--postgres`)**: después de la validación Polars, solo los CVE de `vigilante.cves` se guardan en `cves_validados`; los otros topics no se insertan en esa tabla. PostgreSQL confirma cada lote antes de que el consumidor confirme los offsets Kafka. El hash SHA-256 del JSON canónico permite omitir el `UPDATE` si el contenido no cambió. El modo está apagado por defecto y acepta `--group-id` para probar con un grupo Kafka aislado.
+
+Esta ruta cubre el tramo consumidor → procesamiento → PostgreSQL para los CVE cuando se activa explícitamente. No modifica la ruta de Logstash a Elasticsearch ni cambia el comportamiento de ejecución por defecto.
+
+Para habilitarla en un entorno local con PostgreSQL preparado:
+
+```bash
+.venv/bin/python -m postgres.db --crear-tablas-base
+.venv/bin/python -m mensajeria.consumidor --postgres --group-id bmt-consumidor-pg
+```
+
+La primera orden aplica el DDL idempotente, incluida la tabla nueva. La segunda usa un grupo Kafka separado; no
+debe apuntarse a un grupo existente durante la prueba de recuperación.
 
 ---
 

@@ -25,6 +25,7 @@ def test_validar_cves_acepta_validos_y_limites():
         "modificado": ["2026-12-01T12:00:00Z", "2026-12-02"],
         "cvss_v31_puntuacion": [0.0, 10.0],
         "gravedad_num": [0, 5],
+        "epss": [0.0, 1.0],
     })
     validos, rechazados = validar_cves(df, hoy=HOY)
     assert validos.height == 2
@@ -47,6 +48,11 @@ def test_validar_cves_acepta_validos_y_limites():
     ({"cvss_v31_puntuacion": float("inf")}, "cvss_fuera_de_rango"),
     ({"gravedad_num": 6}, "gravedad_fuera_de_rango"),
     ({"gravedad_num": -1}, "gravedad_fuera_de_rango"),
+    ({"epss": 1.5}, "epss_fuera_de_rango"),
+    ({"epss": -0.1}, "epss_fuera_de_rango"),
+    ({"epss": float("nan")}, "epss_fuera_de_rango"),
+    ({"epss": float("inf")}, "epss_fuera_de_rango"),
+    ({"epss": float("-inf")}, "epss_fuera_de_rango"),
     ({"estado": "Rejected"}, "estado_rejected"),
     ({"estado": "REJECTED"}, "estado_rejected"),
     ({"estado": "reject"}, "estado_rejected"),
@@ -60,6 +66,7 @@ def test_validar_cves_rechaza_invalidos_con_motivo(fila, motivo):
         "modificado": "2026-12-01",
         "cvss_v31_puntuacion": 7.5,
         "gravedad_num": 4,
+        "epss": 0.3,
     }
     base.update(fila)
     df = pl.DataFrame(
@@ -71,12 +78,25 @@ def test_validar_cves_rechaza_invalidos_con_motivo(fila, motivo):
             "modificado": pl.String,
             "cvss_v31_puntuacion": pl.Float64,
             "gravedad_num": pl.Int64,
+            "epss": pl.Float64,
         },
     )
     validos, rechazados = validar_cves(df, hoy=HOY)
     assert validos.is_empty()
     assert rechazados.height == 1
     assert rechazados["motivo"][0] == motivo
+
+
+def test_validar_cves_acepta_epss_nulo_opcional():
+    df = pl.DataFrame(
+        {"cve_id": ["CVE-2026-1000"], "epss": [None]},
+        schema={"cve_id": pl.String, "epss": pl.Float64},
+    )
+
+    validos, rechazados = validar_cves(df, hoy=HOY)
+
+    assert validos["cve_id"].to_list() == ["CVE-2026-1000"]
+    assert rechazados.is_empty()
 
 
 def test_validar_avisos_reglas():
