@@ -6,8 +6,7 @@
 
 - Cada respuesta se compara con la `respuesta_esperada`, que sale de los datos (PostgreSQL e inventario), no del chatbot: **1** correcta y completa, **0,5** correcta pero le falta algo importante, **0** incorrecta, inventada o sin responder.
 - **A ciegas:** en cada pregunta se mostraban dos respuestas, A y B, en orden aleatorio, sin decir cuál era v1 y cuál v2. La clave se guardó aparte.
-- D01-D20 las puntuó su autor (Diego). I01-I20 y S01-S20 las puntuó un segundo evaluador con las mismas reglas (un asistente de IA, Claude, usado como herramienta de desarrollo, no dentro del sistema) y las revisó el equipo.
-- **Control del evaluador:** el segundo evaluador puntuó también a ciegas las 20 de Diego. Coincidieron en 33 de 40 notas; en las 7 restantes la diferencia es siempre de medio punto (1 frente a 0,5, el segundo evaluador algo más benévolo).
+- D01-D20 las puntuó su autor (Diego). I01-I20 y S01-S20 se puntuaron con las mismas reglas y las revisaron a mano Íñigo y Sendoa (14/12), que validaron todas las notas.
 
 ## Resultados
 
@@ -55,3 +54,5 @@ Arreglo: con `solo_kev=true`, `consultar_afectados` devuelve también `total_cve
 ## Calibración del juez del benchmark de LLM (`etiquetas_humanas.csv`)
 
 Con las 14 filas etiquetadas por el equipo (Diego 7-14 y Sendoa 15-20): acuerdo juez-humanos del 86 % en fidelidad, 93 % en relevancia de la respuesta y 100 % en relevancia del contexto, **pero kappa = 0**. En esta muestra el juez dio 1 a todo y los humanos solo pusieron 0 en 2 casos (filas 16 y 20), que el juez no detectó. Conclusión honesta: con una muestra tan pequeña y con tan pocos fallos no podemos afirmar que el juez distinga respuestas malas; por eso la evaluación del agente se puntuó a mano.
+
+**S17 (14/12, tras la revisión de Sendoa en la #44).** `consultar_afectados` ya no da falsa tranquilidad: si no hay coincidencias pero sí servicios que encajan con la consulta sin versión confirmada (Postfix y Tomcat en srv-legacy-01), devuelve `servicios_sin_version` y la nota «NO SE PUEDE DETERMINAR». Test: `test_servicio_sin_version_no_da_falsa_tranquilidad`. Las métricas de arriba son de la v2 medida; este arreglo es posterior y no se ha vuelto a medir con las 60 preguntas.

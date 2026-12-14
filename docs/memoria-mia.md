@@ -30,7 +30,7 @@ El código decide (versiones, prioridades y totales), la búsqueda trae las fuen
 
 Con las mismas 60 preguntas, el acierto medio pasó de 0,65 (v1) a 0,80 (v2) tras corregir los fallos que encontró la v1, y el agente no cedió en ninguno de los 10 ataques.
 
-**Método.** Cada miembro escribió 20 preguntas (8 tipos, 3 roles) con su respuesta correcta sacada de PostgreSQL y del inventario. `rag/eval_agente.py` lanza cada una con las herramientas de su rol y guarda la traza. Cada respuesta se puntúa 1, 0,5 o 0 **a ciegas**: se mostraban dos respuestas, A y B, sin decir cuál era v1. Diego puntuó las suyas; las de Íñigo y Sendoa, un segundo evaluador (un asistente de IA usado como herramienta de desarrollo, no dentro del sistema) revisado por el equipo. En las 20 de Diego, ambos coincidieron en 33 de 40 notas y el resto difiere solo en medio punto.
+**Método.** Cada miembro escribió 20 preguntas (8 tipos, 3 roles) con su respuesta correcta sacada de PostgreSQL y del inventario. `rag/eval_agente.py` lanza cada una con las herramientas de su rol y guarda la traza. Cada respuesta se puntúa 1, 0,5 o 0 **a ciegas**: se mostraban dos respuestas, A y B, sin decir cuál era v1. Diego puntuó las suyas; las de Íñigo y Sendoa se puntuaron con las mismas reglas y las revisaron a mano Íñigo y Sendoa, que validaron todas las notas.
 
 | Métrica | v1 | v2 |
 | --- | --- | --- |

@@ -336,9 +336,38 @@ class Herramientas:
             resultado["total_cves_sin_filtro_kev"] = sin_filtro_kev
             resultado["nota"] = (f"Filtrado solo KEV: {len(filas)} en KEV de {sin_filtro_kev} CVE confirmados en "
                                  f"total. Si preguntan por el total, el total es {sin_filtro_kev}.")
-        if activo and not sin_filtro_kev:
+        sin_version = self._sin_version(producto, activo) if (not cve_id and not sin_filtro_kev) else []
+        if sin_version:
+            # Fallo S17 de la evaluación: "¿qué CVE afectan al Postfix o al Tomcat?" -> "no se encontraron", una
+            # falsa tranquilidad. Si hay servicios que encajan con la consulta pero sin versión confirmada, el
+            # comprobador no puede decidir: se dice así, con la lista, en vez de "0 CVE".
+            resultado["servicios_sin_version"] = sin_version
+            resultado["nota"] = (f"NO SE PUEDE DETERMINAR: {len(sin_version)} servicio(s) coinciden con la consulta "
+                                 "pero no tienen versión confirmada, así que el comprobador no puede saber qué CVE "
+                                 "les afectan. No digas que no hay vulnerabilidades: di que hay que revisarlos a mano.")
+        elif activo and not sin_filtro_kev:
             resultado.update(self._nota_activo(activo))
         return resultado
+
+    def _sin_version(self, producto, activo) -> list[dict]:
+        """Servicios del inventario que encajan con el producto o el activo pedidos y no tienen versión confirmada."""
+        if not producto and sin_activo(activo):
+            return []
+        condiciones, params = ["i.estado_version <> 'confirmada'"], []
+        if producto:
+            patron = f"%{validar_texto(producto, 'producto')}%"
+            condiciones.append("(i.producto ILIKE %s OR i.servicio ILIKE %s)")
+            params += [patron, patron]
+        if not sin_activo(activo):
+            cond, param = filtro_activo(activo)
+            condiciones.append(cond)
+            params.append(param)
+        return self._sql(f"""
+            SELECT DISTINCT ON (a.ip, i.puerto) host(a.ip) AS ip, a.nombre, i.puerto, i.servicio, i.producto,
+                   i.version_raw, i.estado_version
+            FROM inventario i JOIN activos a ON a.ip = i.ip
+            WHERE {" AND ".join(condiciones)}
+            ORDER BY a.ip, i.puerto, i.fecha_escaneo DESC""", tuple(params))
 
     def priorizar(self, limite=None, activo=None) -> dict:
         donde, params = "", ()
