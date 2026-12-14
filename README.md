@@ -114,8 +114,8 @@ PostgreSQL 16 (5 tablas en vigilante, inventario cargado, consultas operativas, 
 Hecho — infra/postgres, postgres
 Proxy Nginx: única entrada HTTPS (/kibana y /api)
 Hecho — infra/nginx
-Autenticación y límite de peticiones en Nginx
-Pendiente (jueves 10)
+Autenticación por token y límite de peticiones en Nginx (por IP y por token, 50 conexiones por IP, timeouts contra slowloris)
+Hecho — infra/nginx
 Kafka 4.3.2 (KRaft) con TLS + SCRAM, permisos por usuario y firewall (9093 solo la GPU)
 Hecho — infra/kafka
 Laboratorio aislado (Docker sin internet) e inventario con nmap
@@ -130,8 +130,12 @@ Agente con 5 herramientas de solo lectura, cita de fuentes y abstención
 Hecho — rag/AGENTE.md
 API FastAPI (/preguntar, /historial, /yo, /salud) con token por persona, roles e historial en Elasticsearch, detrás de Nginx
 Hecho — api
-Evaluación (~60 preguntas con juez) y red team
-Pendiente (viernes 11 y sábado 12)
+Chat web (/chat/): tema claro y oscuro, conversaciones, CSP estricta y sin innerHTML
+Hecho — infra/nginx/chat
+Evaluación del agente: 60 preguntas a ciegas, acierto 0,65 → 0,80, 10/10 ataques sin ceder, revisión humana de las notas
+Hecho — rag/eval/agente/RESULTADOS.md
+Docker: imagen de la API y docker-compose (tests sin red y API endurecida)
+Hecho — Dockerfile, docker-compose.yml, docs/docker.md
 La alta disponibilidad del clúster está probada: tumbando un nodo, el clúster siguió
 respondiendo (0 búsquedas fallidas) y se recuperó solo en ~70 s. Metricbeat registró el paso a yellow
 desde los otros dos nodos y la alerta de Kibana saltó en 61 s.
