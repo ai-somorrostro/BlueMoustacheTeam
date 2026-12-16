@@ -81,7 +81,7 @@ def validar_suite(filas: list[dict], cve_esperado: str | None = None) -> list[di
 
 
 def insertar_suite(conn, filas: list[dict], cve_esperado: str | None = None) -> int:
-    """Inserta atómicamente los dos perfiles; repetir run_id no crea duplicados."""
+    """Inserta ambos perfiles; un replay idéntico es idempotente y conflictos parciales se rechazan."""
     suite = validar_suite(filas, cve_esperado=cve_esperado)
     sql = """
         INSERT INTO verificacion_explotabilidad (
@@ -94,6 +94,7 @@ def insertar_suite(conn, filas: list[dict], cve_esperado: str | None = None) -> 
             %s::jsonb, %s, %s, %s
         )
         ON CONFLICT (run_id) DO NOTHING
+        RETURNING 1
     """
     valores = [
         (
@@ -106,9 +107,19 @@ def insertar_suite(conn, filas: list[dict], cve_esperado: str | None = None) -> 
         )
         for fila in suite
     ]
+    insertados = 0
     with conn.cursor() as cursor:
-        cursor.executemany(sql, valores)
-    return len(suite)
+        for fila, valor in zip(suite, valores):
+            cursor.execute(sql, valor)
+            resultado = cursor.fetchone()
+            if resultado:
+                insertados += 1
+
+        if insertados == len(suite):
+            return insertados
+        if insertados:
+            raise ValueError("conflicto parcial: suite incompleta; transacción cancelada")
+        raise ValueError("conflicto: no se insertó ninguna fila; verifica la suite guardada antes de reintentar")
 
 
 def conectar_escritura():

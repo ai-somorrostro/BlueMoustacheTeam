@@ -516,14 +516,17 @@ class Herramientas:
             return {"error": f"respuesta de suite inválida: {error}"}
         try:
             guardar = self.persistir_suite_fn or persistir_suite
-            guardar(filas, cve_esperado=cve)
+            insertadas = guardar(filas, cve_esperado=cve)
+            if insertadas != 2:
+                raise ValueError("PostgreSQL no confirmó las dos filas de la suite")
         except Exception:
             suite_id = filas[0]["suite_id"]
             return {"error": "la suite terminó, pero no se pudo guardar en PostgreSQL; "
                              "no la vuelvas a ejecutar todavía", "suite_id": suite_id}
 
         return {"ok": True, "cve_id": cve, "suite_id": filas[0]["suite_id"],
-                "verificaciones": filas, "persistido": True}
+                "verificaciones": filas, "persistido": True,
+                "filas_insertadas": insertadas}
 
     def consultar_explotabilidad(self, cve_id) -> dict:
         """Consulta la suite más reciente en la conexión PostgreSQL de solo lectura."""

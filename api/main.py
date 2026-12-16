@@ -230,7 +230,8 @@ def crear_app(servicios: Servicios | Callable[[], Servicios] = servicios_reales)
                 registrar("postgresql_no_disponible", logging.ERROR)
                 raise HTTPException(503, "Base de datos no disponible")
             try:
-                r = responder(p.pregunta, s.llm, herramientas, permitidas=set(u.herramientas), rol=u.rol)
+                r = responder(p.pregunta, s.llm, herramientas, permitidas=set(u.herramientas),
+                              rol=u.rol, solicitante=u.usuario_id)
             except requests.RequestException:
                 registrar("vllm_no_disponible", logging.ERROR)
                 raise HTTPException(503, "El modelo no responde")

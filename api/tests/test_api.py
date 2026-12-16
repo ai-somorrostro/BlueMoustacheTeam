@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from api.crear_token import main as crear_token
 from api.historial import documento, estado_de, evento_conversacion
 from api.main import Servicios, crear_app
-from api.seguridad import Usuario, autenticar, cargar_usuarios, huella
+from api.seguridad import ROLES, Usuario, autenticar, cargar_usuarios, huella
 from rag.agente import Herramientas
 from rag.tests.test_agente import DOCS, _ES, _PG, _llamada
 
@@ -83,6 +83,14 @@ def test_yo_dice_rol_y_herramientas():
                  "herramientas": ["buscar_documentacion", "detalle_cve"]}
 
 
+def test_permisos_de_herramientas_de_explotabilidad_por_rol():
+    for rol in ("invitado", "analista", "admin"):
+        assert "consultar_explotabilidad" in ROLES[rol]["herramientas"]
+    assert "ejecutar_explotabilidad" not in ROLES["invitado"]["herramientas"]
+    assert "ejecutar_explotabilidad" not in ROLES["analista"]["herramientas"]
+    assert "ejecutar_explotabilidad" in ROLES["admin"]["herramientas"]
+
+
 def test_validacion_de_la_pregunta():
     c = cliente()
     assert c.post("/preguntar", headers=cab("analista"), json={"pregunta": "x" * 1001}).status_code == 422
@@ -116,7 +124,9 @@ def test_invitado_no_recibe_herramientas_de_inventario():
     llm = _LLMGuion([{"content": "Tu rol no tiene acceso al inventario."}])
     c = cliente(llm=llm)
     c.post("/preguntar", headers=cab("invitado"), json={"pregunta": "¿qué máquinas tenemos?"})
-    assert {x["function"]["name"] for x in llm.vistas[0]} == {"detalle_cve", "buscar_documentacion"}
+    assert {x["function"]["name"] for x in llm.vistas[0]} == {
+        "detalle_cve", "buscar_documentacion", "consultar_explotabilidad"
+    }
 
 
 def test_si_el_historial_falla_la_respuesta_llega_igual():

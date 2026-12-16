@@ -40,6 +40,7 @@ class _Cursor:
     def __init__(self, conn):
         self.conn = conn
         self.description = None
+        self.resultado = None
 
     def __enter__(self):
         return self
@@ -51,18 +52,33 @@ class _Cursor:
         self.conn.operacion = (sql, list(rows))
 
     def execute(self, sql, params):
-        self.conn.operacion = (sql, params)
-        self.description = [type("Columna", (), {"name": nombre}) for nombre in self.conn.columnas]
+        self.conn.operaciones.append((sql, params))
+        if sql.lstrip().startswith("INSERT"):
+            self.resultado = (1,) if params[0] in self.conn.insertar_ids else None
+        else:
+            self.resultado = None
+            self.description = [
+                type("Columna", (), {"name": nombre}) for nombre in self.conn.columnas
+            ]
 
     def fetchall(self):
-        return self.conn.filas
+        return self.conn.existentes or self.conn.filas
+
+    def fetchone(self):
+        return self.resultado
 
 
 class _Conn:
-    def __init__(self, columnas=(), filas=()):
+    def __init__(self, columnas=(), filas=(), insertar_ids=None, existentes=()):
         self.columnas = list(columnas)
         self.filas = list(filas)
-        self.operacion = None
+        self.insertar_ids = set(insertar_ids) if insertar_ids is not None else set()
+        self.existentes = list(existentes)
+        self.operaciones = []
+
+    @property
+    def operacion(self):
+        return self.operaciones[-1] if self.operaciones else None
 
     def cursor(self):
         return _Cursor(self)
@@ -98,16 +114,29 @@ def test_validar_suite_rechaza_roles_no_admin_y_veredictos_invalidos():
         validar_suite(filas)
 
 
-def test_insertar_suite_usa_conflicto_idempotente_y_jsonb():
-    conn = _Conn()
+def test_insertar_suite_devuelve_el_numero_real_de_filas_insertadas():
     filas = _suite()
+    conn = _Conn(insertar_ids=[fila["run_id"] for fila in filas])
     assert insertar_suite(conn, filas, cve_esperado="CVE-2021-44228") == 2
-    sql, valores = conn.operacion
-    assert "ON CONFLICT (run_id) DO NOTHING" in sql
+    sql, parametros = conn.operaciones[0]
+    assert "ON CONFLICT (run_id) DO NOTHING" in sql and "RETURNING 1" in sql
     assert "%s::jsonb" in sql
-    assert len(valores) == 2
-    assert valores[0][0] == filas[0]["run_id"]
-    assert '"app"' in valores[0][13]
+    assert len(conn.operaciones) == 2
+    assert parametros[0] == filas[0]["run_id"]
+    assert '"app"' in parametros[13]
+
+
+def test_insertar_suite_rechaza_conflicto_completo_sin_fingir_persistencia():
+    filas = _suite()
+    with pytest.raises(ValueError, match="no se insertó ninguna fila"):
+        insertar_suite(_Conn(insertar_ids=[]), filas)
+
+
+def test_insertar_suite_rechaza_conflicto_parcial():
+    filas = _suite()
+    conn = _Conn(insertar_ids=[filas[0]["run_id"]])
+    with pytest.raises(ValueError, match="conflicto parcial"):
+        insertar_suite(conn, filas)
 
 
 def test_consultar_ultima_suite_parametriza_cve_y_serializa_fechas():

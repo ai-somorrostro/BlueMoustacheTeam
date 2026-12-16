@@ -106,6 +106,18 @@ def test_no_persiste_si_el_ejecutor_no_confirma_la_suite(monkeypatch):
     assert persistencias == []
 
 
+def test_no_afirma_persistencia_si_postgres_no_confirma_dos_inserts(monkeypatch):
+    monkeypatch.setenv("EJECUTOR_TOKEN_ADMIN", "token-de-prueba")
+    herramientas = Herramientas(
+        _PG(), _ES(),
+        ejecutar_http=lambda *args, **kwargs: _Response({"ok": True, "suite": _suite()}),
+        persistir_suite_fn=lambda *args, **kwargs: 1,
+    )
+    resultado = herramientas.ejecutar_explotabilidad("CVE-2021-44228")
+    assert "no se pudo guardar" in resultado["error"]
+    assert "persistido" not in resultado
+
+
 def test_timeout_no_reintenta_ni_persiste(monkeypatch):
     monkeypatch.setenv("EJECUTOR_TOKEN_ADMIN", "token-de-prueba")
     persistencias = []

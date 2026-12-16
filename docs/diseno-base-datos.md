@@ -219,7 +219,9 @@ sus credenciales `bmt_api` de solo lectura y usa una conexión de escritura sepa
 Índices: `idx_verif_cve_fecha (cve, ts_fin DESC)` para recuperar la suite más reciente e
 `idx_verif_suite (suite_id)` para consultar sus dos perfiles. La inserción de ambos resultados ocurre en una
 transacción y usa `ON CONFLICT (run_id) DO NOTHING`; si falla una fila, no se confirma una suite parcial.
-La cuenta escritora `bmt_explotabilidad` y su secreto deben provisionarse en el servidor antes del despliegue;
+El instalador `infra/postgres/install_postgres.sh` provisiona la cuenta escritora `bmt_explotabilidad`,
+genera `postgres-explotabilidad.env` con permisos 600 y aplica esta migración como `bmt_ingesta`.
+La cuenta de explotabilidad solo recibe `INSERT` en esta tabla;
 la migración concede `INSERT` a esa cuenta si ya existe y concede `SELECT` a `bmt_api`. El fichero de escritura
 se configura con `POSTGRES_EXPLOTABILIDAD_ENV_FILE` y variables `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` y
 `PGPASSWORD`, que se leen de forma aislada para no reemplazar las credenciales de solo lectura del proceso.
