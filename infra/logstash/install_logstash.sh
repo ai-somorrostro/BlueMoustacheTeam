@@ -120,6 +120,7 @@ expected_outputs = {
     "vigilante-incibe-avisos": "es_vigilante_incibe_avisos",
     "vigilante-incibe-vulnerabilidades": "es_vigilante_incibe_vulnerabilidades",
     "vigilante-scraping-log": "es_scraping_log",
+    "vigilante-explotabilidad-traza": "es_vigilante_explotabilidad_traza",
 }
 nginx_log = __import__("os").environ.get("NGINX_ACCESS_LOG_FOR_VERIFY", "")
 if nginx_log and __import__("os").path.isfile(nginx_log) and __import__("os").path.getsize(nginx_log):
