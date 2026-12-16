@@ -8,7 +8,9 @@
    (solo el evento final de cada perfil lo lleva), desglosado por
    `perfil_objetivo`.
 2. **Suites por día** — histograma de fecha con cardinalidad de `suite_id`.
-3. **Por perfil** — tarta `perfil_objetivo` (vulnerable / mitigado).
+3. **Por perfil** — tarta `perfil_objetivo` (vulnerable / mitigado),
+   filtrando `veredicto` existe para contar ejecuciones, no eventos
+   de traza.
 4. **Línea temporal por ejecución** — tabla filtrada por `run_id`:
    `secuencia`, `@timestamp`, `paso`, `resultado`, `ref_evidencia`,
    ordenada por `secuencia` ascendente.
