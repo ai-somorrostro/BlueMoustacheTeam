@@ -109,6 +109,7 @@ required = {
     "vigilante-incibe-vulnerabilidades",
     "vigilante-scraping-log",
     "vigilante-proxy-access",
+    "vigilante-explotabilidad-traza",
 }
 missing = required - pipelines.keys()
 if missing:
