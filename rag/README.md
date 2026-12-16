@@ -4,6 +4,11 @@
 trocea, calcula el embedding de cada trozo con `bmt-embed` (BAAI/bge-m3 en vLLM, 1024 dimensiones) y los guarda en
 `vigilante-fragmentos` (`dense_vector`, similitud coseno).
 
+El agente también puede consultar verificaciones guardadas de Log4Shell. La ejecución está restringida a una suite
+fija de dos perfiles y a `CVE-2021-44228`; requiere autorización `admin`, usa el servicio ejecutor autenticado y
+persiste los resultados en PostgreSQL. La herramienta de consulta es de solo lectura y devuelve ambos perfiles de
+la suite más reciente. El agente no recibe shell, opciones Docker ni argumentos de red.
+
 ## Decisiones (en corto)
 
 - **Qué se vectoriza:** todo INCIBE (avisos y vulnerabilidades) y una **selección de CVE**: los de CISA KEV, los

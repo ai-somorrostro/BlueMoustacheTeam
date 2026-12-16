@@ -8,6 +8,24 @@ from mensajeria.config import RAIZ, cargar_fichero_env
 RUTA_SECRETO_POSTGRES_DEFECTO = Path("~/bmt-secrets/postgres-ingesta.env")
 
 
+def _leer_entorno_aislado(ruta_env):
+    """Lee un fichero KEY=VALUE en un diccionario, sin cambiar `os.environ`."""
+    ruta = Path(ruta_env).expanduser()
+    if not ruta.is_file():
+        raise FileNotFoundError(f"No existe el fichero de configuración PostgreSQL: {ruta}")
+    valores = {}
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        limpia = linea.strip()
+        if not limpia or limpia.startswith("#") or "=" not in limpia:
+            continue
+        clave, valor = limpia.split("=", 1)
+        valor = valor.strip()
+        if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in ("'", '"'):
+            valor = valor[1:-1]
+        valores[clave.strip()] = valor
+    return valores
+
+
 def cargar_entorno_postgres(ruta_env=None):
     """Carga el .env local (si existe) y el fichero de secretos de PostgreSQL."""
     if ruta_env is not None:
@@ -41,6 +59,23 @@ class ConfigPostgres:
             database=os.environ.get("PGDATABASE", "vigilante").strip(),
             user=os.environ.get("PGUSER", "bmt_ingesta").strip(),
             password=os.environ.get("PGPASSWORD", ""),
+        )
+
+    @classmethod
+    def desde_fichero_aislado(cls, ruta_env):
+        """Carga credenciales independientes sin sobrescribir las del proceso.
+
+        Sirve para separar la conexión escritora de la conexión de solo lectura
+        que el agente ya mantiene en `os.environ`.
+        """
+        valores = _leer_entorno_aislado(ruta_env)
+        puerto_raw = valores.get("PGPORT", "5432").strip() or "5432"
+        return cls(
+            host=valores.get("PGHOST", "127.0.0.1").strip(),
+            port=int(puerto_raw),
+            database=valores.get("PGDATABASE", "vigilante").strip(),
+            user=valores.get("PGUSER", "").strip(),
+            password=valores.get("PGPASSWORD", ""),
         )
 
     def parametros_conexion(self):

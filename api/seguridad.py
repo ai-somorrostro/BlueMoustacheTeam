@@ -16,14 +16,18 @@ from pathlib import Path
 
 FICHERO_USUARIOS = Path("~/bmt-secrets/api-usuarios.json").expanduser()
 
-TODAS = frozenset({"ver_inventario", "consultar_afectados", "priorizar", "detalle_cve", "buscar_documentacion"})
-PUBLICAS = frozenset({"detalle_cve", "buscar_documentacion"})
+TODAS = frozenset({
+    "ver_inventario", "consultar_afectados", "priorizar", "detalle_cve",
+    "buscar_documentacion", "consultar_explotabilidad",
+})
+PUBLICAS = frozenset({"detalle_cve", "buscar_documentacion", "consultar_explotabilidad"})
+SOLO_ADMIN = frozenset({"ejecutar_explotabilidad"})
 
 # rol -> herramientas del agente que puede usar y si puede ver el historial de todos
 ROLES = {
     "invitado": {"herramientas": PUBLICAS, "historial_de_todos": False},  # solo avisos y CVE públicos
     "analista": {"herramientas": TODAS, "historial_de_todos": False},     # + inventario de la empresa
-    "admin": {"herramientas": TODAS, "historial_de_todos": True},         # + historial de todos
+    "admin": {"herramientas": TODAS | SOLO_ADMIN, "historial_de_todos": True},  # + ejecución e historial
 }
 PATRON_USUARIO = re.compile(r"^u-[0-9a-f]{8}$")
 PATRON_HUELLA = re.compile(r"^[0-9a-f]{64}$")  # SHA-256 en hexadecimal
