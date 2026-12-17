@@ -18,10 +18,10 @@ Cuando INCIBE-CERT o CISA publican una vulnerabilidad, una empresa necesita sabe
 
 El código decide (versiones, prioridades y totales), la búsqueda trae las fuentes y el LLM solo redacta y cita. Así cada afirmación se puede rastrear hasta un dato.
 
-1. **Entrada.** Solo por Nginx (HTTPS y rate limiting). La API valida el token y el rol decide las herramientas: el invitado solo tiene `detalle_cve` y `buscar_documentacion`.
+1. **Entrada.** Solo por Nginx (HTTPS y rate limiting). La API valida el token y el rol decide las herramientas: el invitado solo tiene `detalle_cve`, `buscar_documentacion` y `consultar_explotabilidad`; lanzar la suite de explotabilidad es solo de admin.
 2. **Agente.** Temperatura 0, como mucho 5 pasos, argumentos validados y SQL parametrizado.
 3. **Recuperación.** `ver_inventario` y `consultar_afectados` (PostgreSQL con CVSS, EPSS y KEV de Elasticsearch), `priorizar` (KEV → EPSS → CVSS → criticidad), `detalle_cve` y `buscar_documentacion` (kNN con bge-m3 sobre unos 54.000 fragmentos; devuelve 5 con su similitud). Los avisos se trocean en 1.500 caracteres con 200 de solape; el prompt típico ocupa 1.900 tokens.
-4. **Contexto y prompt.** Los resultados entran como datos, no como órdenes; cita obligatoria, abstención literal ("No aparece en las fuentes consultadas.") y glosario de KEV, EPSS y CVSS.
+4. **Contexto y prompt.** Los resultados entran como datos, no como órdenes, y el código quita antes las frases que dan órdenes al asistente (red team de inyección indirecta: 7 → 0 casos con efecto, en [respuestas-evaluacion-paola.md](respuestas-evaluacion-paola.md)); cita obligatoria, abstención literal ("No aparece en las fuentes consultadas.") y glosario de KEV, EPSS y CVSS.
 5. **Traza.** Cada respuesta devuelve fuentes y herramientas usadas; argumentos, tiempos y similitudes quedan en el historial y en Kibana.
 
 **Limitaciones.** nmap confirma la versión de solo 6 de 23 servicios: los demás quedan como "no se puede confirmar". El sistema es tan fiable como los rangos del NVD: CVE-2021-40438 aparece en Apache 2.2.8 porque el rango no tiene versión inicial (falso positivo heredado). Cada pregunta se responde sin memoria de la anterior, y el chat aún no muestra la similitud de cada fragmento.
