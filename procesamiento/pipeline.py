@@ -52,27 +52,95 @@ def escribir_parquet_atomico(df, destino):
     tmp.replace(destino)
 
 
-def _leer_jsonl_seguro(ruta):
-    """Lee un JSONL ignorando líneas corruptas; devuelve lista de dicts."""
+def _leer_jsonl_seguro(ruta, corruptas=None):
+    """Lee un JSONL línea a línea y devuelve una lista de dicts.
+
+    Una línea corrupta no tumba la carga del fichero entero (un lector NDJSON
+    falla con la primera línea mala), pero tampoco se descarta en silencio:
+    si se pasa la lista `corruptas`, se añade a ella cada línea rechazada con
+    su número, el motivo y el contenido (recortado a 500 caracteres) para
+    guardarla después en `data/rechazados/`.
+    """
     registros = []
+    ruta = Path(ruta)
     if not ruta.exists():
         return registros
-    with open(ruta, encoding="utf-8") as f:
-        for linea in f:
+    with open(ruta, encoding="utf-8", errors="replace") as f:
+        for num, linea in enumerate(f, start=1):
             if not linea.strip():
                 continue
             try:
                 obj = json.loads(linea)
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as e:
+                if corruptas is not None:
+                    corruptas.append(_linea_rechazada(ruta, num, f"json_invalido: {e.msg}", linea))
                 continue
             if isinstance(obj, dict):
                 registros.append(obj)
+            elif corruptas is not None:
+                corruptas.append(
+                    _linea_rechazada(ruta, num, f"no_es_objeto: {type(obj).__name__}", linea)
+                )
     return registros
 
 
-def cargar_incibe_avisos(ruta):
+def _linea_rechazada(ruta, num, motivo, linea):
+    return {
+        "fichero": Path(ruta).name,
+        "linea": num,
+        "motivo": motivo,
+        "contenido": linea.rstrip("\n")[:500],
+    }
+
+
+def escribir_lineas_corruptas(corruptas, ruta):
+    """Guarda las líneas JSON rechazadas en NDJSON (vacío si no hay ninguna)."""
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(ruta.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        for item in corruptas:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+    tmp.replace(ruta)
+    return len(corruptas)
+
+
+def resumir_calidad_lazy(lf, nombre):
+    """Igual que `resumir_calidad`, pero sobre un LazyFrame.
+
+    Solo se materializa una fila con los agregados (filas, nulos por columna y
+    únicos de las claves), nunca el conjunto completo.
+    """
+    columnas = lf.collect_schema().names()
+    exprs = [pl.len().alias("__filas")]
+    exprs += [pl.col(c).null_count().alias(f"__nulos__{c}") for c in columnas]
+    claves = [c for c in ("cve_id", "id", "url") if c in columnas]
+    exprs += [pl.col(c).n_unique().alias(f"__unicos__{c}") for c in claves]
+    fila = lf.select(exprs).collect(engine="streaming").row(0, named=True)
+    resumen = {
+        "conjunto": nombre,
+        "filas": int(fila["__filas"]),
+        "columnas": len(columnas),
+        "nulos": {c: int(fila[f"__nulos__{c}"]) for c in columnas},
+    }
+    for c in claves:
+        resumen[f"unicos_{c}"] = int(fila[f"__unicos__{c}"])
+    return resumen
+
+
+def _registrar_corruptas(log, informe, fuente, corruptas, dir_rechazados):
+    destino = dir_rechazados / f"lectura_{fuente}.jsonl"
+    escribir_lineas_corruptas(corruptas, destino)
+    informe["fuentes"].setdefault(fuente, {})["lineas_corruptas"] = len(corruptas)
+    if corruptas:
+        log.warning(
+            "%s: %d líneas JSON corruptas apartadas en %s", fuente, len(corruptas), destino
+        )
+
+
+def cargar_incibe_avisos(ruta, corruptas=None):
     """Carga `incibe_avisos.jsonl` con esquema explícito y deduplicado por URL."""
-    filas = _leer_jsonl_seguro(ruta)
+    filas = _leer_jsonl_seguro(ruta, corruptas)
     if not filas:
         return None
     norm = []
@@ -123,9 +191,9 @@ def cargar_incibe_avisos(ruta):
     return deduplicar_por_clave(df, "url", "scraped_at")
 
 
-def cargar_incibe_vulnerabilidades(ruta):
+def cargar_incibe_vulnerabilidades(ruta, corruptas=None):
     """Carga y aplana `incibe_vulnerabilidades.jsonl` al esquema común de CVE."""
-    filas = _leer_jsonl_seguro(ruta)
+    filas = _leer_jsonl_seguro(ruta, corruptas)
     if not filas:
         return None
     norm = []
@@ -311,7 +379,9 @@ def ejecutar_pipeline(
     }
 
     # 1) Avisos INCIBE
-    df_avisos = cargar_incibe_avisos(dir_clean / "incibe_avisos.jsonl")
+    corruptas = []
+    df_avisos = cargar_incibe_avisos(dir_clean / "incibe_avisos.jsonl", corruptas)
+    _registrar_corruptas(log, informe, "incibe_avisos", corruptas, dir_rechazados)
     if df_avisos is not None:
         validos, rechazados = validar_avisos(df_avisos, hoy=hoy)
         escribir_rechazados(
@@ -319,7 +389,7 @@ def ejecutar_pipeline(
         )
         destino = dir_processed / "avisos.parquet"
         escribir_parquet_atomico(validos, destino)
-        informe["fuentes"]["incibe_avisos"] = {
+        informe["fuentes"]["incibe_avisos"] |= {
             "exploracion": resumir_calidad(df_avisos, "incibe_avisos"),
             "validos": validos.height,
             "rechazados": rechazados.height,
@@ -328,9 +398,11 @@ def ejecutar_pipeline(
         informe["salidas"].append(str(destino))
 
     # 2) Vulnerabilidades INCIBE
+    corruptas = []
     df_incibe_vulns = cargar_incibe_vulnerabilidades(
-        dir_clean / "incibe_vulnerabilidades.jsonl"
+        dir_clean / "incibe_vulnerabilidades.jsonl", corruptas
     )
+    _registrar_corruptas(log, informe, "incibe_vulnerabilidades", corruptas, dir_rechazados)
     incibe_validas = None
     if df_incibe_vulns is not None:
         incibe_validas, rechazados = validar_cves(df_incibe_vulns, hoy=hoy)
@@ -341,7 +413,7 @@ def ejecutar_pipeline(
         )
         destino = dir_processed / "incibe_vulnerabilidades.parquet"
         escribir_parquet_atomico(incibe_validas, destino)
-        informe["fuentes"]["incibe_vulnerabilidades"] = {
+        informe["fuentes"]["incibe_vulnerabilidades"] |= {
             "exploracion": resumir_calidad(df_incibe_vulns, "incibe_vulnerabilidades"),
             "validos": incibe_validas.height,
             "rechazados": rechazados.height,
@@ -350,10 +422,18 @@ def ejecutar_pipeline(
         informe["salidas"].append(str(destino))
 
     # 3) NVD (si existe en data/clean/cve/cve.parquet)
+    # Lazy: scan_parquet + deduplicado dentro del plan y un solo collect en
+    # streaming. Se materializa una vez porque la validación tiene que escribir
+    # los rechazados fila a fila con su motivo.
     nvd_validos = None
     ruta_nvd = dir_cve / "cve.parquet"
     if ruta_nvd.exists():
-        df_nvd = deduplicar_por_clave(pl.read_parquet(ruta_nvd), "cve_id", "modificado")
+        lf_nvd = pl.scan_parquet(ruta_nvd)
+        if "modificado" in lf_nvd.collect_schema().names():
+            lf_nvd = lf_nvd.sort("modificado", nulls_last=False, maintain_order=True)
+        df_nvd = lf_nvd.unique(
+            subset=["cve_id"], keep="last", maintain_order=True
+        ).collect(engine="streaming")
         nvd_validos, rechazados = validar_cves(df_nvd, hoy=hoy)
         escribir_rechazados(
             rechazados, dir_rechazados / "procesamiento_nvd.jsonl", "nvd"
@@ -367,17 +447,40 @@ def ejecutar_pipeline(
 
     # 4) Rangos CPE (si existe cve_cpe.parquet)
     ruta_cpe = dir_cve / "cve_cpe.parquet"
+    # Es el conjunto más grande (millones de rangos): todo en lazy. El filtro
+    # semi-join y la escritura van en streaming con sink_parquet, sin cargar
+    # el fichero entero en memoria; la exploración solo materializa agregados.
     if ruta_cpe.exists():
-        df_cpe = pl.read_parquet(ruta_cpe)
+        lf_cpe = pl.scan_parquet(ruta_cpe)
+        # Misma calidad que el resto: formato de CVE y de CPE 2.3. Solo se
+        # materializan las filas rechazadas (pocas), con su motivo.
+        motivo_cpe = (
+            pl.when(~pl.col("cve_id").cast(pl.String).str.contains(r"^CVE-\d{4}-\d{4,}$"))
+            .then(pl.lit("id_invalido"))
+            .when(~pl.col("criteria").cast(pl.String).str.starts_with("cpe:2.3:").fill_null(False))
+            .then(pl.lit("cpe_invalido"))
+            .otherwise(pl.lit(None, dtype=pl.String))
+        )
+        lf_cpe = lf_cpe.with_columns(motivo_cpe.fill_null(pl.lit(None, dtype=pl.String)).alias("motivo"))
+        rechazados_cpe = lf_cpe.filter(pl.col("motivo").is_not_null()).collect(engine="streaming")
+        escribir_rechazados(
+            rechazados_cpe, dir_rechazados / "procesamiento_cve_cpe.jsonl", "cve_cpe"
+        )
+        lf_cpe = lf_cpe.filter(pl.col("motivo").is_null()).drop("motivo")
         if nvd_validos is not None:
-            ids_validos = nvd_validos.select("cve_id").unique()
-            df_cpe = df_cpe.join(ids_validos, on="cve_id", how="semi")
+            ids_validos = nvd_validos.select("cve_id").unique().lazy()
+            lf_cpe = lf_cpe.join(ids_validos, on="cve_id", how="semi")
         destino_cpe = dir_processed / "cve_cpe.parquet"
-        escribir_parquet_atomico(df_cpe, destino_cpe)
+        destino_cpe.parent.mkdir(parents=True, exist_ok=True)
+        tmp_cpe = destino_cpe.with_suffix(".parquet.tmp")
+        lf_cpe.sink_parquet(tmp_cpe, compression="zstd")
+        tmp_cpe.replace(destino_cpe)
+        exploracion_cpe = resumir_calidad_lazy(pl.scan_parquet(destino_cpe), "cve_cpe")
         informe["fuentes"]["cve_cpe"] = {
-            "exploracion": resumir_calidad(df_cpe, "cve_cpe"),
-            "validos": df_cpe.height,
-            "rechazados": 0,
+            "exploracion": exploracion_cpe,
+            "validos": exploracion_cpe["filas"],
+            "rechazados": rechazados_cpe.height,
+            "motivos_rechazo": _contar_motivos(rechazados_cpe),
         }
         informe["salidas"].append(str(destino_cpe))
 

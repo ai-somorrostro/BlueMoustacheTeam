@@ -1,0 +1,16 @@
+# Solo en los 3 nodos ES: recogida para Stack Monitoring (Kibana > Stack Monitoring).
+# Va JUNTO al elasticsearch.yml clásico, no lo sustituye:
+#   - elasticsearch.yml (xpack.enabled: false) -> metricbeat-*  (dashboard de las VMs y alertas)
+#   - este fichero    (xpack.enabled: true)  -> .monitoring-es-8-mb (la app Stack Monitoring)
+# Con xpack.enabled: true Metricbeat elige él mismo los metricsets que necesita Stack Monitoring.
+# scope: node + localhost: cada nodo informa de sí mismo y las métricas de clúster (cluster_stats,
+# índices, shards) solo las manda el nodo que es master en ese momento, así que no hay duplicados.
+# Misma API key de la máquina (bmt_metricbeat_writer): monitor para leer y create_doc en .monitoring-es-*.
+- module: elasticsearch
+  period: 10s
+  hosts: ["https://localhost:9200"]
+  scope: node
+  xpack.enabled: true
+  api_key: "${ES_API_KEY}"
+  ssl.certificate_authorities: ["/etc/metricbeat/certs/ca.crt"]
+  ssl.verification_mode: full

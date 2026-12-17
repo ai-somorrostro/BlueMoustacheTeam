@@ -286,7 +286,7 @@ stage_host() { # nombre rol clave -> carpeta con todo lo que necesita la máquin
   sed -e "s|__ES_HOSTS__|$hosts_yaml|" -e "s|__ROLE__|$role|g" "$DIR/config/metricbeat.yml" > "$st/metricbeat.yml"
   cp "$DIR/config/modules/system.yml" "$st/modules/"
   case "$role" in
-    es)     cp "$DIR/config/modules/elasticsearch.yml" "$DIR/config/modules/cluster_health.yml" "$st/modules/" ;;
+    es)     cp "$DIR/config/modules/elasticsearch.yml" "$DIR/config/modules/elasticsearch-xpack.yml" "$DIR/config/modules/cluster_health.yml" "$st/modules/" ;;
     kibana) cp "$DIR/config/modules/kibana.yml" "$st/modules/" ;;
   esac
   cp "$DIR/node_metricbeat.sh" "$st/"

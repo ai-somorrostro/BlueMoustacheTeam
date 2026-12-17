@@ -17,7 +17,7 @@
         "turn_id": {"type": "keyword"},
         "usuario_id": {"type": "keyword"},
         "rol": {"type": "keyword"},
-        "pregunta": {"type": "text", "analyzer": "spanish"},
+        "pregunta": {"type": "text", "analyzer": "spanish", "fields": {"keyword": {"type": "keyword", "ignore_above": 512}}},
         "respuesta": {"type": "text", "analyzer": "spanish"},
         "cve_ids": {"type": "keyword"},
         "fuentes": {

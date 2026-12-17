@@ -1,10 +1,37 @@
 {
-  "description": "Metricbeat (una API key por máquina): añade métricas a los data streams metricbeat-* (solo append) y lee las estadísticas del nodo local de Elasticsearch. No lee documentos, no borra y no gestiona plantillas, ILM ni dashboards (eso lo hace deploy_metricbeat.sh una vez con elastic).",
-  "cluster": ["monitor", "read_ilm", "read_pipeline"],
+  "description": "Metricbeat (una API key por máquina): añade métricas a los data streams metricbeat-* y, en los nodos de Elasticsearch, a .monitoring-es-* para Stack Monitoring (solo append). Lee estadísticas del clúster y de los índices (monitor), nunca documentos. No borra ni gestiona plantillas, ILM ni dashboards (eso lo hace deploy_metricbeat.sh una vez con elastic).",
+  "cluster": [
+    "monitor",
+    "read_ilm",
+    "read_pipeline"
+  ],
   "indices": [
     {
-      "names": ["metricbeat-*"],
-      "privileges": ["create_doc", "auto_configure", "view_index_metadata"]
+      "names": [
+        "metricbeat-*"
+      ],
+      "privileges": [
+        "create_doc",
+        "auto_configure",
+        "view_index_metadata"
+      ]
+    },
+    {
+      "names": [
+        ".monitoring-es-*"
+      ],
+      "privileges": [
+        "create_doc",
+        "auto_configure"
+      ]
+    },
+    {
+      "names": [
+        "*"
+      ],
+      "privileges": [
+        "monitor"
+      ]
     }
   ],
   "metadata": {

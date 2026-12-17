@@ -23,7 +23,7 @@ Sendoa, Diego e Íñigo · Grupo 4.
   <img src="assets/demo-vigilante.svg" width="100%" alt="Terminal: el asistente comprueba si estamos afectados por la CVE-2011-2523 y rechaza un intento de prompt injection">
 </p>
 
-> Ilustración del uso. Las capturas reales del chat, con sus fuentes, están en [docs/evidencias](docs/evidencias).
+> Ilustración del flujo, simplificada: los nombres de las herramientas y el activo `srv-files-02` son de ejemplo. Las herramientas reales están en [rag/AGENTE.md](rag/AGENTE.md) y las capturas reales del chat, con sus fuentes, en [docs/evidencias](docs/evidencias).
 
 <details>
 <summary>Ver la demo completa en texto</summary>
@@ -119,7 +119,7 @@ Para priorizar usamos cuatro señales:
 | Monitorización de las 5 máquinas con Metricbeat, salud del clúster y alertas | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | Firewall de los nodos (9300 solo entre nodos, 9200 solo servicios) | Hecho — [infra/firewall](infra/firewall/README.md) |
 | LLM (Qwen3-8B) y embeddings (bge-m3) en local con vLLM, solo localhost y con API key | Hecho — [infra/vllm](infra/vllm/README.md) |
-| PostgreSQL 16 (6 tablas en `vigilante`: 5 base + `cves_validados`; inventario cargado, consultas operativas, alertas KEV y `EXPLAIN ANALYZE`) y Prefect server 3.9.6 | Hecho — [infra/postgres](infra/postgres/README.md), [postgres](postgres/consultas.py) |
+| PostgreSQL 16 (7 tablas en `vigilante`: 5 base + `cves_validados` + `verificacion_explotabilidad`; inventario cargado, consultas operativas, alertas KEV y `EXPLAIN ANALYZE`) y Prefect server 3.9.6 | Hecho — [infra/postgres](infra/postgres/README.md), [postgres](postgres/consultas.py) |
 | Proxy Nginx: única entrada HTTPS (`/chat`, `/api` y `/kibana`) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Autenticación por token y límite de peticiones en Nginx (por IP y por token, 50 conexiones por IP, timeouts contra slowloris) | Hecho — [infra/nginx](infra/nginx/README.md) |
 | Chat web (`/chat/`): tema claro y oscuro, conversaciones, CSP estricta y sin `innerHTML` | Hecho — [infra/nginx/chat](infra/nginx/chat) |
@@ -128,7 +128,10 @@ Para priorizar usamos cuatro señales:
 | Inventario del laboratorio en PostgreSQL (3 activos, 23 servicios, 481 coincidencias, 4 KEV) | Hecho — [ingesta/inventario](ingesta/inventario/cargar.py) |
 | Comprobador de versiones: inventario × rangos CPE del NVD (481 coincidencias, 4 en KEV; descarta configuraciones solo de otra plataforma) | Hecho — [comprobador](comprobador/README.md) |
 | RAG: fragmentos con embeddings bge-m3, búsqueda kNN y benchmarks de embeddings y de 9 versiones de LLM (Qwen3-8B FP8 elegido) | Hecho — [rag](rag/README.md) |
-| Agente con 5 herramientas de solo lectura, cita de fuentes y abstención | Hecho — [rag/AGENTE.md](rag/AGENTE.md) |
+| Agente con 7 herramientas (5 de solo lectura, consulta de explotabilidad y ejecución de la suite Log4Shell solo para admin), cita de fuentes y abstención | Hecho — [rag/AGENTE.md](rag/AGENTE.md) |
+| Defensas en código contra inyección indirecta en documentos: prueba de red team de 24 casos, 7 → 0 obedecen y 0 → 24 avisan; sin sesgo de idioma (español e inglés) | Hecho — [respuestas a la evaluación](docs/respuestas-evaluacion-paola.md) |
+| Verificación de explotabilidad: suite Log4Shell (CVE-2021-44228) en red Docker sin internet con payload benigno, perfil vulnerable frente a mitigado como control negativo, resultados en PostgreSQL y traza en Elasticsearch vía Kafka y Logstash | Hecho — [lab-exploit](lab-exploit/README.md) |
+| Stack Monitoring de Elasticsearch con Metricbeat y rol de permisos mínimos | Hecho — [infra/metricbeat](infra/metricbeat/README.md) |
 | API FastAPI (`/preguntar`, `/historial`, `/yo`, `/salud`) con token por persona, roles e historial en Elasticsearch, detrás de Nginx | Hecho — [api](api/README.md) |
 | Evaluación del agente: 60 preguntas a ciegas, acierto 0,65 → 0,80, 10/10 ataques sin ceder, revisión humana de las notas | Hecho — [RESULTADOS.md](rag/eval/agente/RESULTADOS.md) |
 | Docker: imagen de la API y `docker-compose` (tests sin red y API endurecida) | Hecho — [docs/docker.md](docs/docker.md) |
@@ -160,6 +163,7 @@ infra/
   firewall/         nftables en los nodos de Elasticsearch
   vllm/             LLM y embeddings en la GPU (venv + systemd)
   api/              servicio systemd endurecido de la API (usuario bmt-api)
+  logstash/         pipelines de Logstash (Kafka -> Elasticsearch) y plantillas
   tunel/            túnel SSH inverso GPU -> g4-lk para /api
   worker/           worker de Prefect como servicio systemd (bmt-worker)
 ingesta/
@@ -173,6 +177,7 @@ mensajeria/         productor incremental (--solo-modificados), consumidor y DLQ
 orquestacion/       flows y tasks de Prefect con reintentos y backoff exponencial
 postgres/           configuración, esquema base, consultas operativas, alertas KEV y benchmark
 lab/                laboratorio aislado, escaneo nmap, parser e inventario ficticio
+lab-exploit/        suite Log4Shell: explotabilidad real en Docker sin internet (vulnerable vs mitigado)
 comprobador/        cruce del inventario con los rangos CPE del NVD -> tabla coincidencias
 rag/                fragmentos y embeddings, búsqueda, benchmarks y agente
 api/                API FastAPI del asistente (roles, historial, logs JSON)
@@ -182,6 +187,7 @@ docs/
   consultas-elasticsearch.md  consultas Q1-Q11 de Elasticsearch, incluida la Q6b corregida
   memoria-mia.pdf             documento de MIA (5 páginas)
   docker.md                   Docker y docker-compose
+  respuestas-evaluacion-paola.md  respuestas a la evaluación: red team de inyección, sesgo de idioma y marco legal
   evidencias/                 capturas, logs y salidas reales de pruebas
 ```
 
@@ -321,13 +327,21 @@ Todas las pruebas unitarias usan mocks y ficheros temporales (no requieren Postg
 ```bash
 .venv/bin/python -m pytest ingesta/tests/ procesamiento/tests/ mensajeria/tests/ orquestacion/tests/ postgres/tests/ \
   rag/tests/ lab/tests/ comprobador/tests/ api/tests/ -q
+
+# Además (fuera del CI): tests de la suite de explotabilidad y de las plantillas de Logstash
+.venv/bin/python -m pip install -r lab-exploit/requirements.txt
+.venv/bin/python -m pytest lab-exploit/tests/ infra/logstash/tests/ -q
 ```
 
 ## Seguridad
 
 - **Local:** no usamos servicios de IA en la nube.
 - **Mínimo privilegio:** cada servicio tiene su API key. La del asistente solo lee, así que
-  aunque alguien le cuele instrucciones en una pregunta, no puede modificar ni borrar nada.
+  aunque alguien le cuele instrucciones en una pregunta, no puede modificar ni borrar nada. La única
+  escritura es la de la suite de explotabilidad, solo para admin y con credenciales limitadas a su tabla.
+- **Defensas en código contra inyección:** antes de que el modelo lea un documento se quitan las frases
+  que le dan órdenes, y antes de enseñar la respuesta se filtran enlaces no oficiales y veredictos sin
+  inventario ([prueba de red team](docs/respuestas-evaluacion-paola.md)).
 - **Sin secretos en el repo** (es público).
 - **Solo escaneamos máquinas nuestras**, en un laboratorio aislado sin internet
   (art. 197 bis del Código Penal). El inventario va en un único sentido: del laboratorio al sistema.

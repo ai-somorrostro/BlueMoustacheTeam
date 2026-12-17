@@ -33,9 +33,9 @@ MANAGED_BY="infra/security/setup_security.sh"
 
 # usuario | nombre visible | roles separados por comas
 PERSONAL_USERS=(
-  "inigo|Íñigo|bmt_admin,kibana_admin"
-  "diego|Diego|bmt_developer"
-  "sendoa|Sendoa|bmt_developer"
+  "inigo|Íñigo|bmt_admin,kibana_admin,monitoring_user"
+  "diego|Diego|bmt_developer,monitoring_user"
+  "sendoa|Sendoa|bmt_developer,monitoring_user"
 )
 
 # nombre de la API key | rol (roles/<rol>.json) | servicio que la usa
@@ -81,6 +81,7 @@ for _mb_host in "${METRICBEAT_HOSTS[@]}"; do
   PRIVILEGE_CHECKS+=(
     "bmt-metricbeat-$_mb_host|metricbeat-9.5.5|create_doc,auto_configure|read,index,delete,delete_index,manage"
     "bmt-metricbeat-$_mb_host|vigilante-cves||read,create_doc,index"
+    "bmt-metricbeat-$_mb_host|.monitoring-es-8-mb|create_doc,auto_configure|read,index,delete,delete_index,manage"
   )
 done
 unset _mb_host

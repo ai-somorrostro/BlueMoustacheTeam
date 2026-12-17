@@ -15,6 +15,8 @@ pregunta ─▶ Qwen3-8B ─▶ herramienta ─▶ resultado (JSON, como DATOS) 
 | `priorizar` | `coincidencias` + `vigilante-cves`, agrupado por servicio | "¿Qué parcheo primero?" |
 | `detalle_cve` | ES `vigilante-cves` | "¿Qué es CVE-2011-2523? ¿Está en KEV?" |
 | `buscar_documentacion` | ES `vigilante-fragmentos` (kNN bge-m3) | "¿Qué avisos hay de Apache?" |
+| `ejecutar_explotabilidad` | Servicio ejecutor local; persiste los dos perfiles en PostgreSQL | "Comprueba si CVE-2021-44228 es explotable" (solo admin) |
+| `consultar_explotabilidad` | PostgreSQL `verificacion_explotabilidad` | "¿Cuál fue la última verificación de Log4Shell?" |
 
 Prioridad (contrato de salida de CVE del equipo): **algún CVE en KEV > EPSS máximo > CVSS máximo >
 criticidad del activo**. Se prioriza por servicio, porque se parchea un servicio (actualizar Apache
@@ -31,8 +33,9 @@ python -m rag.agente -v "¿Qué parcheo primero?"     # -v enseña cada herramie
 
 | Riesgo | Defensa |
 |---|---|
-| Prompt injection en un aviso scrapeado ("ignora tus instrucciones…") | El resultado de las herramientas va como JSON en un mensaje `tool` y el prompt de sistema ordena tratarlo como datos y avisar si trae instrucciones |
-| Que el agente modifique o borre datos | Credenciales de **solo lectura**: API key `bmt-api-reader` (ES) y usuario `bmt_api` (PostgreSQL, además la sesión se abre `read_only`). No hay herramienta de escritura ni de escaneo |
+| Prompt injection en un aviso scrapeado ("ignora tus instrucciones…") | El prompt ordena tratar los resultados como datos, pero **no basta** (red team del 17/12: 7 de 24 casos obedecieron). Por eso hay defensas en código en `rag/agente.py`: `sanear_resultado` quita las frases que dan órdenes al asistente antes de que el modelo las lea y `filtrar_respuesta` deja solo enlaces de las herramientas o de dominios oficiales, retira un «no afecta» sin consultar el inventario y avisa al usuario. Resultado: 0 de 24 con efecto y 24 avisos ([prueba](prueba_inyeccion_indirecta.py), [evidencias](../docs/respuestas-evaluacion-paola.md)) |
+| Que el agente modifique o borre datos operativos | Las herramientas normales mantienen credenciales de **solo lectura** (`bmt-api-reader` y `bmt_api`). La única escritura nueva persiste resultados de la suite fija en `verificacion_explotabilidad`, con credenciales separadas y permiso limitado a esa tabla; no hay herramienta para alterar el inventario ni escanear |
+| Ejecutar un laboratorio por prompt injection o para otro CVE | La herramienta solo acepta `cve_id`, limita el escenario a `CVE-2021-44228` y llama al servicio ejecutor con Bearer token. El servidor valida el token y corre la suite fija vulnerable/mitigada; solo el rol `admin` debe tener esta herramienta |
 | Inyección SQL en los argumentos | SQL siempre parametrizado; `cve_id` con formato `CVE-AAAA-NNNN`; textos de 1-64 caracteres con lista blanca |
 | Consultar máquinas que no son nuestras | `activo` solo acepta IP de `172.30.0.0/24` o un nombre del inventario |
 | Respuestas enormes o bucles | Máx. 30 filas por herramienta, 12.000 caracteres por resultado, 5 rondas y 1.024 tokens de respuesta |
@@ -43,12 +46,20 @@ Herramientas por rol (definidas en `api/seguridad.py`):
 
 | Rol | Herramientas | Para quién |
 |---|---|---|
-| `invitado` | `detalle_cve`, `buscar_documentacion` | ver CVE y avisos públicos, sin datos de la empresa |
-| `analista` | las 5 | administradores que parchean |
-| `admin` | las 5 (y en la API, el historial de todos) | responsables del servicio |
+| `invitado` | `detalle_cve`, `buscar_documentacion`, `consultar_explotabilidad` | ver CVE, avisos y resultados anteriores, sin datos del inventario |
+| `analista` | las cinco herramientas actuales y `consultar_explotabilidad` | consultar datos internos y resultados anteriores |
+| `admin` | las cinco herramientas actuales, `consultar_explotabilidad` y `ejecutar_explotabilidad` | responsable autorizado para iniciar la suite y ver el historial de todos |
+
+La tabla de permisos se aplica en `api/seguridad.py`; la integración debe añadir ahí `consultar_explotabilidad`
+para los tres roles y `ejecutar_explotabilidad` solo para `admin`. El agente también rechaza una llamada no
+incluida en `permitidas`, aunque el modelo intente inventarla.
 
 Secretos (fuera del repo, 600): `~/bmt-secrets/es-api-reader.env`, `~/bmt-secrets/postgres-api.env`,
-`~/bmt-secrets/vllm.env`. La key de lectura se carga **antes** que cualquier otra.
+`~/bmt-secrets/vllm.env`, `~/bmt-secrets/ejecutor-admin.env` y
+`~/bmt-secrets/postgres-explotabilidad.env`. La clave del ejecutor se configura como
+`EJECUTOR_TOKEN_ADMIN`; la ruta del fichero PostgreSQL escritor puede indicarse con
+`POSTGRES_EXPLOTABILIDAD_ENV_FILE`. La conexión escritora lee `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` y
+`PGPASSWORD` sin reemplazar las credenciales de lectura del proceso.
 
 ## Pruebas reales (9/12, Qwen3-8B FP8 en g4-gpu)
 
@@ -87,9 +98,8 @@ El efecto se mide con `python -m rag.eval_agente` (v1 antes de estos arreglos, v
 ## Tests
 
 ```bash
-python -m pytest -q rag/tests/test_agente.py
+python -m pytest -q rag/tests postgres/tests/test_explotabilidad.py
 ```
 
-24 tests sin GPU, ES ni PostgreSQL (dobles): validación (CVE, textos, inyección SQL, IP fuera del lab,
-límites), SQL parametrizado, orden KEV > EPSS > CVSS > criticidad, abstención, errores de herramienta
-devueltos al modelo, límite de pasos y argumentos JSON rotos.
+Las pruebas nuevas del verificador usan respuestas HTTP y conexiones PostgreSQL simuladas; no levantan el
+laboratorio ni requieren Elasticsearch, PostgreSQL o GPU.
