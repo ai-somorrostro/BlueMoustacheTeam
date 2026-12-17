@@ -124,12 +124,13 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
     }).write_parquet(dir_cve / "cve.parquet")
 
     pl.DataFrame({
-        "cve_id": ["CVE-2026-0001", "CVE-BAD-1", "CVE-2026-0003"],
-        "anio": [2026, 2026, 2026],
+        "cve_id": ["CVE-2026-0001", "CVE-BAD-1", "CVE-2026-0003", "CVE-2026-0001"],
+        "anio": [2026, 2026, 2026, 2026],
         "criteria": [
             "cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*",
             "cpe:2.3:a:bad:bad:*:*:*:*:*:*:*:*",
             "cpe:2.3:a:rej:rej:*:*:*:*:*:*:*:*",
+            "cpe:/a:formato_viejo",
         ],
     }).write_parquet(dir_cve / "cve_cpe.parquet")
 
@@ -205,6 +206,29 @@ def test_pipeline_completo_a_parquet_y_rechazados(tmp_path):
     assert motivos_por_id == {
         "CVE-BAD-1": "id_invalido",
         "CVE-2026-0003": "estado_rejected",
+    }
+
+    # La línea JSON corrupta no se descarta en silencio: queda apartada con
+    # su número de línea, el motivo y el contenido, y contada en el informe.
+    ruta_corruptas = dir_rech / "lectura_incibe_avisos.jsonl"
+    corruptas = [
+        json.loads(linea)
+        for linea in ruta_corruptas.read_text(encoding="utf-8").splitlines()
+        if linea.strip()
+    ]
+    assert len(corruptas) == 1
+    assert corruptas[0]["linea"] == 1
+    assert corruptas[0]["motivo"].startswith("json_invalido")
+    assert corruptas[0]["contenido"] == "{linea_corrupta"
+    assert informe["fuentes"]["incibe_avisos"]["lineas_corruptas"] == 1
+    assert informe["fuentes"]["incibe_vulnerabilidades"]["lineas_corruptas"] == 0
+
+    # La exploración del CPE se calcula en lazy, sin materializar el conjunto
+    assert informe["fuentes"]["cve_cpe"]["exploracion"]["filas"] == 1
+    assert informe["fuentes"]["cve_cpe"]["validos"] == 1
+    assert informe["fuentes"]["cve_cpe"]["motivos_rechazo"] == {
+        "id_invalido": 1,
+        "cpe_invalido": 1,
     }
 
 

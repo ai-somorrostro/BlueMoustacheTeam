@@ -108,8 +108,25 @@ Implementado íntegramente sobre **Polars** (`procesamiento/pipeline.py` y `proc
    - Exclusión de CVEs en estado `rejected` / `reject` (`19.412` filtrados en NVD → `416.625` CVEs válidos).
    - Validación de fechas ISO no futuras y coherencia `modificado >= publicado`.
    - Rangos finitos: CVSS `[0.0, 10.0]`, gravedad `[0.0, 5.0]`, importancia `[1.0, 5.0]`, EPSS y percentil `[0.0, 1.0]`.
-4. **Trazabilidad de rechazados**: ningún registro inválido se descarta en silencio; `_separar_por_reglas` etiqueta la columna `motivo` y los persiste en `data/rechazados/procesamiento_*.jsonl`.
-5. **Deduplicación e integración**: `deduplicar_por_clave` conserva la versión más reciente por fecha; `integrar_cves` cruza NVD + INCIBE + KEV + EPSS + CWE hasta `data/processed/cves.parquet` (`416.625` filas, `42` columnas) mediante escritura atómica (`.tmp` + `replace`).
+4. **Trazabilidad de rechazados**: ningún registro inválido se descarta en silencio; `_separar_por_reglas` etiqueta la columna `motivo` y los persiste en `data/rechazados/procesamiento_*.jsonl`. Las **líneas JSON corruptas** de los JSONL de INCIBE tampoco: `_leer_jsonl_seguro` las aparta en `data/rechazados/lectura_<fuente>.jsonl` con el número de línea, el motivo (`json_invalido: …` o `no_es_objeto: …`) y el contenido recortado, avisa en el log y las cuenta en `_informe.json` (`lineas_corruptas`).
+5. **Eager o lazy según el tamaño (decisión justificada)**:
+   - **Rangos CPE (millones de filas): lazy de principio a fin.** `pl.scan_parquet` → reglas de calidad → semi-join con los CVE válidos → `sink_parquet` en streaming. El fichero nunca se carga entero en memoria; Polars optimiza el plan (lee solo las columnas que hacen falta y filtra al leer) y la exploración solo materializa una fila de agregados (`resumir_calidad_lazy`). Solo se materializan las filas rechazadas, que son pocas.
+   - **NVD (~436.000 CVE): lazy hasta un único `collect(engine="streaming")`.** El deduplicado va dentro del plan; se materializa una vez porque la validación tiene que escribir cada rechazado con su motivo.
+   - **INCIBE (~1.600 avisos y ~1.200 vulnerabilidades en JSONL): eager.** Son ficheros pequeños y vienen del scraping, donde una línea puede llegar rota; se leen línea a línea para que una línea mala no tumbe el fichero entero (un lector NDJSON falla con la primera), y la línea rota queda registrada (punto 4). Con este volumen el coste de pasar por objetos de Python es despreciable; si creciera, el paso sería separar primero válidas y rotas y después usar `pl.scan_ndjson` sobre las válidas.
+6. **Matriz de calidad: el mismo tratamiento para todos los conjuntos**
+
+   | Conjunto | Identificador | Fechas | Rangos numéricos | Otras reglas | Rechazados en |
+   |---|---|---|---|---|---|
+   | Avisos INCIBE | `id` no vacío | ISO, no futura | importancia 1-5 | URL duplicada: gana el último `scraped_at`; líneas JSON rotas apartadas | `procesamiento_incibe_avisos.jsonl`, `lectura_incibe_avisos.jsonl` |
+   | Vulnerabilidades INCIBE | formato CVE | ISO, no futuras, `modificado >= publicado` | CVSS 0-10, gravedad 0-5 | líneas JSON rotas apartadas | `procesamiento_incibe_vulnerabilidades.jsonl`, `lectura_incibe_vulnerabilidades.jsonl` |
+   | NVD | formato CVE | ISO, no futuras, `modificado >= publicado` | CVSS 0-10 | estado `Rejected` fuera; deduplicado por `modificado` | `procesamiento_nvd.jsonl` |
+   | Rangos CPE | formato CVE | — | — | CPE con formato 2.3; solo CVE válidos del NVD (semi-join) | `procesamiento_cve_cpe.jsonl` |
+   | KEV | formato CVE | `fecha_alta` no futura | — | deduplicado por `fecha_alta` | `procesamiento_kev.jsonl` |
+   | EPSS | formato CVE | no futura | EPSS y percentil 0-1 (obligatorio) | deduplicado por `fecha` | `procesamiento_epss.jsonl` |
+   | CWE | formato `CWE-NNN` | — | — | deduplicado por `cwe_id` | `procesamiento_cwe.jsonl` |
+
+   Todos los conjuntos pasan por las mismas tres comprobaciones (identificador, fechas y rangos cuando el campo existe), dejan sus rechazados con motivo y aparecen en `_informe.json` con su exploración (filas, nulos por columna y únicos). Lo que cambia entre conjuntos es solo qué campos tiene cada uno.
+7. **Deduplicación e integración**: `deduplicar_por_clave` conserva la versión más reciente por fecha; `integrar_cves` cruza NVD + INCIBE + KEV + EPSS + CWE hasta `data/processed/cves.parquet` (`416.625` filas, `42` columnas) mediante escritura atómica (`.tmp` + `replace`).
 
 ---
 
