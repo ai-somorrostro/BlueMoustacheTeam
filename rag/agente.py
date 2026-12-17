@@ -44,7 +44,7 @@ ENV_EJECUTOR = Path(os.environ.get(
 )).expanduser()
 MODELO = "bmt-llm"
 MAX_PASOS = 5
-MAX_TOKENS = 1024
+MAX_TOKENS = 2048
 LIMITE_DEFECTO, LIMITE_MAXIMO = 10, 30
 RED_LAB = ipaddress.ip_network("172.30.0.0/24")
 PATRON_CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
@@ -92,6 +92,10 @@ Reglas:
 12. Ejecuta la verificación de explotabilidad solo cuando el usuario pida explícitamente comprobar un CVE.
     La herramienta solo admite CVE-2021-44228 y la API solo debe ofrecérsela al rol admin.
     Consultar resultados anteriores es de solo lectura y puede ofrecerse a cualquier rol.
+13. Cuando ejecutar_explotabilidad devuelva resultados, resume siempre: veredicto de ambos perfiles, entorno
+    montado (red aislada y servicios/imágenes), vector y cómo se produce la explotación según `writeups`,
+    pasos ejecutados en `trazas`, evidencia (`ref_evidencia`) y cómo reproducirlo. No mandes al usuario a
+    revisar archivos locales si ya tienes `writeups` y `trazas` en el resultado.
 
 Glosario (no inventes otras siglas):
 - KEV: catálogo Known Exploited Vulnerabilities de CISA, vulnerabilidades que se están explotando de verdad.
@@ -526,7 +530,9 @@ class Herramientas:
 
         return {"ok": True, "cve_id": cve, "suite_id": filas[0]["suite_id"],
                 "verificaciones": filas, "persistido": True,
-                "filas_insertadas": insertadas}
+                "filas_insertadas": insertadas,
+                "trazas": cuerpo.get("trazas") or {},
+                "writeups": cuerpo.get("writeups") or {}}
 
     def consultar_explotabilidad(self, cve_id) -> dict:
         """Consulta la suite más reciente en la conexión PostgreSQL de solo lectura."""

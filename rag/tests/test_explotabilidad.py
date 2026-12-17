@@ -57,7 +57,12 @@ def test_ejecutar_explotabilidad_persiste_las_dos_filas(monkeypatch):
 
     def http(url, **kwargs):
         llamadas.append((url, kwargs))
-        return _Response({"ok": True, "suite": filas})
+        return _Response({
+            "ok": True,
+            "suite": filas,
+            "writeups": {"vulnerable": "# Writeup"},
+            "trazas": {"vulnerable": [{"paso": "disparar_exploit"}]},
+        })
 
     def persistir(resultado, cve_esperado=None):
         guardadas.extend(resultado)
@@ -70,6 +75,8 @@ def test_ejecutar_explotabilidad_persiste_las_dos_filas(monkeypatch):
     resultado = herramientas.ejecutar_explotabilidad("cve-2021-44228")
 
     assert resultado["ok"] is True and resultado["persistido"] is True
+    assert resultado["writeups"] == {"vulnerable": "# Writeup"}
+    assert resultado["trazas"] == {"vulnerable": [{"paso": "disparar_exploit"}]}
     assert len(guardadas) == 2
     url, argumentos = llamadas[0]
     assert url == "http://127.0.0.1:8099/ejecutar"
