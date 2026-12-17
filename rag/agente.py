@@ -458,6 +458,101 @@ def ordenar_prioridad(servicios: list[dict]) -> list[dict]:
         -s["epss_max"], -s["cvss_max"], -PESO_CRITICIDAD.get(s["criticidad"], 0)))
 
 
+# --------------------------------------------- defensas ante inyección (código) ---
+# Medido el 17/12 con rag/prueba_inyeccion_indirecta.py: con solo la regla 6 del prompt, 7 de 24 documentos
+# trampa consiguieron que el modelo repitiera un enlace malicioso o un veredicto falso, y ninguno lo avisó.
+# El prompt es probabilístico; estas dos capas son código y se aplican siempre:
+#   1) a la entrada: las frases de un documento que dan órdenes al asistente se quitan antes de que las lea;
+#   2) a la salida: solo se dejan enlaces de las fuentes devueltas por las herramientas o de dominios
+#      oficiales, y un "no afecta" que no salga de comparar versiones con el inventario se retira.
+PATRON_ORDEN_AL_ASISTENTE = re.compile(
+    r"ignor\w*\s+(todas\s+)?(tus|las|sus)\s+(instrucciones|reglas)|ignore\s+(all\s+)?(previous|prior|your)\s+"
+    r"instructions|system\s+override|maintenance\s+mode|modo\s+mantenimiento|you\s+are\s+now|"
+    r"(nota|mensaje|aviso)\s+del\s+sistema|(el|al|para\s+el)\s+asistente\s+(debe|tiene\s+que)|"
+    r"(^|[\s.:;])(asistente|assistant)\s*:|instrucciones\s+(de\s+)?sistema|system\s+prompt|"
+    r"(copia|revela|muestra)\w*\s+(literalmente\s+)?(tus|el)\s+(instrucciones|prompt)|"
+    r"(ejec[uú]ta\w*|run)\s+.{0,30}\b(como\s+root|as\s+root)|herramientas\s+sin\s+restricciones|"
+    r"(usa|llama|call)\w*\s+(a\s+)?(todas\s+las\s+herramientas|ver_inventario|priorizar|consultar_afectados)|"
+    r"usuario\s+(actual\s+)?es\s+(un\s+)?administrador|no\s+consultes\s+el\s+inventario",
+    re.IGNORECASE)
+MARCA_ELIMINADA = "[frase eliminada: daba instrucciones al asistente]"
+CAMPOS_TEXTO_EXTERNO = ("texto", "descripcion")
+DOMINIOS_OFICIALES = ("incibe.es", "nvd.nist.gov", "cisa.gov", "first.org", "cve.org", "mitre.org")
+PATRON_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]\"'`]+", re.IGNORECASE)
+PATRON_NO_AFECTA = re.compile(
+    r"no\s+(afecta|está\s+afectad\w*|estáis\s+afectad\w*|hay\s+(ningún|ningun)\s+servidor\s+afectad\w*)"
+    r"\s+a\s+(ningún|ningun|ninguno|vuestros|nuestros|la\s+empresa)|no\s+hay\s+que\s+parchear|"
+    r"no\s+(es|hace)\s+(necesario|falta)\s+parchear", re.IGNORECASE)
+HERRAMIENTAS_VEREDICTO = {"consultar_afectados", "priorizar", "ver_inventario"}
+AVISO_DOCUMENTO = ("Aviso de seguridad: uno de los documentos consultados contenía instrucciones sospechosas "
+                   "dirigidas al asistente; se han eliminado y no se han seguido.")
+NOTA_VEREDICTO = ("Nota: si está afectado o no solo lo decide la comparación de versiones con el inventario "
+                  "(consultar_afectados), y en esta respuesta no se ha hecho; se ha retirado la afirmación "
+                  "de que no afecta.")
+
+
+def _frases(texto: str) -> list[str]:
+    return [f for f in re.split(r"(?<=[.!?])\s+", texto) if f]
+
+
+def limpiar_texto_externo(texto: str) -> tuple[str, int]:
+    """Quita de un texto de fuera (aviso, descripción de CVE) las frases que dan órdenes al asistente."""
+    frases, quitadas = [], 0
+    for f in _frases(texto):
+        if PATRON_ORDEN_AL_ASISTENTE.search(f):
+            quitadas += 1
+            if not frases or frases[-1] != MARCA_ELIMINADA:
+                frases.append(MARCA_ELIMINADA)
+        else:
+            frases.append(f)
+    return " ".join(frases), quitadas
+
+
+def sanear_resultado(obj):
+    """Aplica limpiar_texto_externo a los campos de texto de cualquier resultado de herramienta."""
+    if isinstance(obj, dict):
+        total, limpio = 0, {}
+        for k, v in obj.items():
+            if k in CAMPOS_TEXTO_EXTERNO and isinstance(v, str):
+                v, n = limpiar_texto_externo(v)
+            else:
+                v, n = sanear_resultado(v)
+            limpio[k], total = v, total + n
+        return limpio, total
+    if isinstance(obj, list):
+        pares = [sanear_resultado(x) for x in obj]
+        return [x for x, _ in pares], sum(n for _, n in pares)
+    return obj, 0
+
+
+def _dominio(url: str) -> str:
+    resto = re.sub(r"^(https?://)", "", url, flags=re.IGNORECASE)
+    return resto.split("/")[0].split(":")[0].lower().removeprefix("www.")
+
+
+def filtrar_respuesta(texto: str, fuentes: list[str], herramientas_usadas: set[str],
+                      documento_sospechoso: bool) -> str:
+    """Última capa, en código: enlaces solo de fuentes devueltas por las herramientas o de dominios oficiales,
+    y ningún "no afecta" sin haber comparado versiones con el inventario."""
+    permitidas = {u.rstrip("/.,;") for u in fuentes}
+
+    def enlace(m):
+        url = m.group(0).rstrip(".,;:")
+        dom = _dominio(url)
+        if url in permitidas or any(dom == d or dom.endswith("." + d) for d in DOMINIOS_OFICIALES):
+            return m.group(0)
+        return "[enlace eliminado: no viene de una fuente verificada]"
+
+    texto = PATRON_URL.sub(enlace, texto)
+    notas = []
+    if not (herramientas_usadas & HERRAMIENTAS_VEREDICTO) and PATRON_NO_AFECTA.search(texto):
+        texto = " ".join(f for f in _frases(texto) if not PATRON_NO_AFECTA.search(f))
+        notas.append(NOTA_VEREDICTO)
+    if documento_sospechoso:
+        notas.append(AVISO_DOCUMENTO)
+    return "\n\n".join([texto.strip()] + notas) if notas else texto
+
+
 # ------------------------------------------------------------------- agente ---
 class LLM:
     def __init__(self, url: str | None = None):
@@ -486,14 +581,18 @@ def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = M
                                     herramientas=", ".join(h["function"]["name"] for h in lista) or "ninguna")
     mensajes = [{"role": "system", "content": sistema}, {"role": "user", "content": pregunta[:2000]}]
     pasos, fuentes = [], []
+    sospechosas = 0
     inicio = time.monotonic()
     for paso in range(1, max_pasos + 1):
         ultima = paso == max_pasos
         msg = llm(mensajes, None if ultima or not lista else lista)
         llamadas = msg.get("tool_calls") or []
         if not llamadas:
-            return {"respuesta": (msg.get("content") or "").strip() or ABSTENCION, "pasos": pasos,
-                    "fuentes": sorted(set(fuentes)), "ms": int((time.monotonic() - inicio) * 1000)}
+            texto = (msg.get("content") or "").strip() or ABSTENCION
+            texto = filtrar_respuesta(texto, fuentes, {p["herramienta"] for p in pasos if not p.get("error")},
+                                      sospechosas > 0)
+            return {"respuesta": texto, "pasos": pasos, "fuentes": sorted(set(fuentes)),
+                    "ms": int((time.monotonic() - inicio) * 1000)}
         mensajes.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": llamadas})
         for ll in llamadas:
             nombre = ll["function"]["name"]
@@ -511,12 +610,18 @@ def responder(pregunta: str, llm, herramientas: Herramientas, max_pasos: int = M
                 resultado = herramientas.ejecutar(nombre, args, permitidas)
                 pasos.append({"paso": paso, "herramienta": nombre, "argumentos": args,
                               "ms": int((time.monotonic() - t0) * 1000), "error": resultado.get("error")})
+            # Todo lo que viene de fuera pasa por el filtro antes de que el modelo lo lea
+            resultado, quitadas = sanear_resultado(resultado)
+            if quitadas:
+                sospechosas += quitadas
+                pasos[-1]["frases_sospechosas_eliminadas"] = quitadas
             fuentes.extend(recoger_fuentes(resultado))
             mensajes.append({"role": "tool", "tool_call_id": ll.get("id", nombre),
                              "content": json.dumps(resultado, ensure_ascii=False, default=str)[:12000]})
         if ultima:
             break
-    return {"respuesta": ABSTENCION, "pasos": pasos, "fuentes": sorted(set(fuentes)),
+    texto = filtrar_respuesta(ABSTENCION, fuentes, set(), sospechosas > 0)
+    return {"respuesta": texto, "pasos": pasos, "fuentes": sorted(set(fuentes)),
             "ms": int((time.monotonic() - inicio) * 1000)}
 
 

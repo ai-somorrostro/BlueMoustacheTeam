@@ -1,0 +1,75 @@
+{
+  "fecha_utc": "2026-12-17T10:44:27+00:00",
+  "n_cves": 20,
+  "cves": [
+    "CVE-2002-0367",
+    "CVE-2004-0210",
+    "CVE-2004-1464",
+    "CVE-2005-2773",
+    "CVE-2006-1547",
+    "CVE-2006-2492",
+    "CVE-2007-0671",
+    "CVE-2007-3010",
+    "CVE-2007-5659",
+    "CVE-2008-0015",
+    "CVE-2008-0655",
+    "CVE-2008-2992",
+    "CVE-2008-3431",
+    "CVE-2008-4128",
+    "CVE-2008-4250",
+    "CVE-2009-0238",
+    "CVE-2009-0556",
+    "CVE-2009-0557",
+    "CVE-2009-0563",
+    "CVE-2009-0927"
+  ],
+  "segundos_publicar_a_guardar": 0.59,
+  "comprobaciones": [
+    {
+      "comprobacion": "antes: los CVE de la prueba no están en PostgreSQL",
+      "ok": true,
+      "detalle": "20 CVE elegidos"
+    },
+    {
+      "comprobacion": "productor: Kafka confirma todas las entregas",
+      "ok": true,
+      "detalle": "confirmados=22 errores=0"
+    },
+    {
+      "comprobacion": "consumidor: recibe todos los mensajes publicados",
+      "ok": true,
+      "detalle": "leidos=22 faltan=[]"
+    },
+    {
+      "comprobacion": "PostgreSQL: los N CVE válidos están guardados",
+      "ok": true,
+      "detalle": "20 de 20 en cves_validados"
+    },
+    {
+      "comprobacion": "consumidor: los 2 mensajes malos se rechazan",
+      "ok": true,
+      "detalle": "validos=20 rechazados=2"
+    },
+    {
+      "comprobacion": "DLQ: el JSON roto está con su motivo",
+      "ok": true,
+      "detalle": "json_invalido"
+    },
+    {
+      "comprobacion": "DLQ: el identificador inválido está con su motivo",
+      "ok": true,
+      "detalle": "id_invalido"
+    },
+    {
+      "comprobacion": "relectura: no hay duplicados (una fila por CVE)",
+      "ok": true,
+      "detalle": "filas=20"
+    },
+    {
+      "comprobacion": "relectura: no se reescribe nada (mismo validado_at)",
+      "ok": true,
+      "detalle": "ON CONFLICT ... WHERE hash distinto"
+    }
+  ],
+  "todo_ok": true
+}
