@@ -108,7 +108,8 @@ if [[ "$MODE" == "apply" ]]; then
     scraping-log \
     proxy-access \
     vigilante-historial \
-    vigilante-conversaciones; do
+    vigilante-conversaciones \
+    vigilante-explotabilidad-traza; do
     file="$SCRIPT_DIR/$name.json"
     [[ -s "$file" ]] || die "Falta el fichero de plantilla $file."
     log "Aplicando plantilla $name"
@@ -152,6 +153,7 @@ verify_template scraping-log 'scraping-log-*'
 verify_template proxy-access 'proxy-access-*'
 verify_template vigilante-historial 'vigilante-historial-*'
 verify_template vigilante-conversaciones vigilante-conversaciones
+verify_template vigilante-explotabilidad-traza vigilante-explotabilidad-traza
 verify_policy bmt-scraping-log-delete-30d
 verify_policy bmt-proxy-access-delete-30d
 verify_policy bmt-vigilante-historial-rollover-90d

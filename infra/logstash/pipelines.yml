@@ -33,3 +33,9 @@
   pipeline.workers: 1
   pipeline.batch.size: 125
   pipeline.batch.delay: 50
+
+- pipeline.id: vigilante-explotabilidad-traza
+  path.config: /etc/logstash/pipeline/vigilante-explotabilidad-traza.conf
+  pipeline.workers: 1
+  pipeline.batch.size: 125
+  pipeline.batch.delay: 50

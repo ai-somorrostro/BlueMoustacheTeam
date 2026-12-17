@@ -464,6 +464,32 @@ function pintarUsuario(texto) {
   $("mensajes").appendChild(fila);
 }
 
+function nombreInforme(d) {
+  if (Array.isArray(d.pasos)) {
+    for (const p of d.pasos) {
+      const cve = p && p.argumentos && typeof p.argumentos.cve_id === "string" ? p.argumentos.cve_id.trim().toUpperCase() : "";
+      if (/^CVE-\d{4}-\d{4,}$/.test(cve)) return "writeup-" + cve + ".md";
+    }
+  }
+  return "vigilante-informe.md";
+}
+
+function informeMarkdown(d) {
+  const partes = [String(d.respuesta || "").trim()];
+  if (Array.isArray(d.fuentes) && d.fuentes.length) {
+    partes.push("## Fuentes\n" + d.fuentes.map((f) => "- " + String(f)).join("\n"));
+  }
+  if (Array.isArray(d.pasos) && d.pasos.length) {
+    const traza = d.pasos.map((p) => (
+      "- " + p.paso + ". `" + p.herramienta + "` (" + p.ms + " ms"
+      + (p.error ? ", ERROR: " + p.error : "") + ")\n```json\n"
+      + JSON.stringify(p.argumentos || {}, null, 2) + "\n```"
+    )).join("\n");
+    partes.push("## Trazabilidad de herramientas\n" + traza);
+  }
+  return partes.filter(Boolean).join("\n\n") + "\n";
+}
+
 function pintarRespuesta(d) {
   const fila = el("div", "turno-vigilante");
   const cuerpo = el("div", "cuerpo");
@@ -497,6 +523,24 @@ function pintarRespuesta(d) {
     setTimeout(() => { rotulo.textContent = "Copiar"; }, 1500);
   });
   acciones.appendChild(copiar);
+  const descargar = el("button", "copiar");
+  descargar.type = "button";
+  const rotuloDesc = el("span", "", "Descargar .md");
+  descargar.append(icono(["M12 3v12", "M7 10l5 5 5-5", "M5 20h14"]), rotuloDesc);
+  descargar.addEventListener("click", () => {
+    const blob = new Blob([informeMarkdown(d)], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const enlaceDesc = document.createElement("a");
+    enlaceDesc.href = url;
+    enlaceDesc.download = nombreInforme(d);
+    document.body.appendChild(enlaceDesc);
+    enlaceDesc.click();
+    enlaceDesc.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    rotuloDesc.textContent = "Descargado";
+    setTimeout(() => { rotuloDesc.textContent = "Descargar .md"; }, 1500);
+  });
+  acciones.appendChild(descargar);
   const meta = el("span", "meta", (d.ms / 1000).toFixed(1) + " s · rol " + d.rol);
   if (d.historial_guardado === false) meta.appendChild(el("span", "aviso", " · no guardado en el historial"));
   acciones.appendChild(meta);

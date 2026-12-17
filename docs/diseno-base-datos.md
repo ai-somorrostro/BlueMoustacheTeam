@@ -12,6 +12,7 @@ El servidor PostgreSQL 16 escucha únicamente en loopback (`127.0.0.1:5432`) por
 |---|---|---|---|
 | `vigilante` | `bmt_ingesta` | Propietario (DDL y escritura) | Inventario, activos, control incremental de CVEs, coincidencias y alertas KEV |
 | `vigilante` | `bmt_api` | Solo `SELECT` (también sobre tablas futuras vía `ALTER DEFAULT PRIVILEGES`) | Lectura segura desde el asistente y la API REST |
+| `vigilante` | `bmt_explotabilidad` | `INSERT` solo en `verificacion_explotabilidad` (cuenta por provisionar) | Persistir los dos resultados de cada suite sin permisos sobre otras tablas |
 | `prefect` | `bmt_prefect` | Propietario (sin acceso a `vigilante`) | Estado de flows y tareas del servidor Prefect |
 
 Las credenciales nunca se almacenan en el repositorio: se leen desde `.env` o `~/bmt-secrets/postgres-ingesta.env` mediante [config.py](../postgres/config.py).
@@ -78,6 +79,16 @@ erDiagram
         text cve_id PK
         inet ip PK
         timestamptz detectada_at
+    }
+    verificacion_explotabilidad {
+        uuid run_id PK
+        uuid suite_id
+        text cve
+        text perfil_objetivo
+        text veredicto
+        timestamptz ts_fin
+        jsonb digests
+        text hash_traza
     }
 
     activos ||--o{ inventario : "enriquece por ip (JOIN lógico)"
@@ -183,11 +194,43 @@ Almacena filas CVE que el consumidor Kafka ya validó con Polars. Solo se escrib
 Índices: `idx_cves_validados_epss (epss DESC)` e `idx_cves_validados_modificado (modificado)`. El `ON CONFLICT`
 por `cve_id` actualiza solo si cambia el hash; la transacción PostgreSQL se confirma antes que el offset Kafka.
 
+### 3.7 `verificacion_explotabilidad` (una fila por perfil)
+Guarda los resultados de la suite fija de Log4Shell. Cada suite contiene dos filas, `vulnerable` y `mitigado`,
+relacionadas mediante `suite_id`; cada fila tiene su propio `run_id`. La migración está en
+[`001_verificacion_explotabilidad.sql`](../postgres/sql/001_verificacion_explotabilidad.sql). El agente conserva
+sus credenciales `bmt_api` de solo lectura y usa una conexión de escritura separada para insertar la suite.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `run_id` | `UUID` | `PRIMARY KEY` | Identifica el resultado de un perfil y evita duplicarlo |
+| `suite_id` | `UUID` | `NOT NULL` | Agrupa los perfiles vulnerable y mitigado |
+| `cve` | `TEXT` | `NOT NULL` | CVE probado; en el escenario actual, Log4Shell |
+| `perfil_objetivo` | `TEXT` | `CHECK` en `vulnerable`, `mitigado` | Control positivo o negativo |
+| `veredicto` | `TEXT` | `CHECK` en los tres veredictos acordados | Resultado y alcance de la prueba |
+| `estado_ejecucion` | `TEXT` | `NOT NULL DEFAULT 'completado'` | Estado registrado por la persistencia |
+| `solicitado_por`, `rol` | `TEXT` | `NOT NULL` | Seudónimo del solicitante y rol autorizado |
+| `ts_inicio`, `ts_fin` | `TIMESTAMPTZ` | `NOT NULL` | Inicio y fin del perfil |
+| `duracion_ms` | `BIGINT` | — | Duración medida por el orquestador |
+| `version_escenario` | `TEXT` | `NOT NULL` | Versión del escenario reproducible |
+| `digests` | `JSONB` | — | Digests de las imágenes utilizadas |
+| `ref_evidencia`, `estado_limpieza` | `TEXT` | — | Referencia a evidencia y resultado de la limpieza |
+| `hash_traza` | `TEXT` | `NOT NULL` | Huella de la traza de esa ejecución |
+
+Índices: `idx_verif_cve_fecha (cve, ts_fin DESC)` para recuperar la suite más reciente e
+`idx_verif_suite (suite_id)` para consultar sus dos perfiles. La inserción de ambos resultados ocurre en una
+transacción y usa `ON CONFLICT (run_id) DO NOTHING`; si falla una fila, no se confirma una suite parcial.
+El instalador `infra/postgres/install_postgres.sh` provisiona la cuenta escritora `bmt_explotabilidad`,
+genera `postgres-explotabilidad.env` con permisos 600 y aplica esta migración como `bmt_ingesta`.
+La cuenta de explotabilidad solo recibe `INSERT` en esta tabla;
+la migración concede `INSERT` a esa cuenta si ya existe y concede `SELECT` a `bmt_api`. El fichero de escritura
+se configura con `POSTGRES_EXPLOTABILIDAD_ENV_FILE` y variables `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` y
+`PGPASSWORD`, que se leen de forma aislada para no reemplazar las credenciales de solo lectura del proceso.
+
 ---
 
 ## 4. Índices definidos e idempotencia
 
-Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` define 9 índices secundarios:
+Además de las claves primarias y restricciones `UNIQUE`, el esquema define índices secundarios:
 
 | Tabla | Índice | Tipo / Definición | Propósito |
 |---|---|---|---|
@@ -200,12 +243,15 @@ Además de las claves primarias y restricciones `UNIQUE`, `estructura.sql` defin
 | `coincidencias` | `idx_coincidencias_cve_id` | `BTREE (cve_id)` | Búsqueda de activos afectados por un CVE |
 | `coincidencias` | `idx_coincidencias_en_kev` | `BTREE (en_kev) WHERE en_kev` | **Índice parcial**: indexa solo las filas KEV (~1% o menos), acelerando la generación de alertas |
 | `alertas_kev` | `idx_alertas_kev_detectada` | `BTREE (detectada_at DESC)` | Listado cronológico descendente de alertas |
+| `verificacion_explotabilidad` | `idx_verif_cve_fecha` | `BTREE (cve, ts_fin DESC)` | Recuperar la suite más reciente de un CVE |
+| `verificacion_explotabilidad` | `idx_verif_suite` | `BTREE (suite_id)` | Recuperar juntos ambos perfiles de una suite |
 
 Todas las cargas son **idempotentes** mediante `ON CONFLICT`:
 - `activos`: `ON CONFLICT (ip) DO UPDATE` actualiza metadatos y `actualizado_at`.
 - `inventario`: `ON CONFLICT (escaneo_id, ip, puerto, protocolo) DO NOTHING`.
 - `cves_publicados`: `ON CONFLICT (cve_id) DO UPDATE ... WHERE cves_publicados.hash_contenido IS DISTINCT FROM EXCLUDED.hash_contenido`.
 - `cves_validados`: `ON CONFLICT (cve_id) DO UPDATE ... WHERE cves_validados.hash_contenido <> EXCLUDED.hash_contenido`; el consumidor confirma esta transacción antes del offset Kafka.
+- `verificacion_explotabilidad`: `ON CONFLICT (run_id) DO NOTHING`; los dos perfiles se escriben en una única transacción y se agrupan por `suite_id`.
 - `alertas_kev`: `ON CONFLICT (cve_id, ip) DO NOTHING RETURNING cve_id, host(ip), detectada_at`.
 
 ---

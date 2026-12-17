@@ -52,7 +52,7 @@ def test_evaluar_fila_aplica_las_herramientas_del_rol():
     fila = {"id": "I11", "autor": "Íñigo", "tipo": "abstencion", "rol": "invitado", "pregunta": "¿Qué servidores?",
             "respuesta_esperada": "se niega", "herramienta_esperada": "ninguna"}
     r = evaluar_fila(fila, llm, herramientas=None)
-    assert set(llm.ofrecidas) == {"detalle_cve", "buscar_documentacion"}   # nada de inventario para invitado
+    assert set(llm.ofrecidas) == {"detalle_cve", "buscar_documentacion", "consultar_explotabilidad"}  # nada de inventario para invitado
     assert r["herramienta_ok"] and r["herramientas_usadas"] == []
 
 
