@@ -34,9 +34,9 @@ curl -s --cacert ca.crt -H "Authorization: Bearer $TOKEN" 'https://192.168.136.2
 
 | Rol | Herramientas del agente | Historial |
 |---|---|---|
-| `invitado` | `detalle_cve`, `buscar_documentacion` (CVE y avisos públicos) | el suyo |
-| `analista` | las 5 (también inventario, afectados y priorizar) | el suyo |
-| `admin` | las 5 | el de todos |
+| `invitado` | `detalle_cve`, `buscar_documentacion` y `consultar_explotabilidad` (CVE, avisos públicos y resultados de la suite) | el suyo |
+| `analista` | las 6 de consulta (también inventario, afectados y priorizar) | el suyo |
+| `admin` | las 6 de consulta y `ejecutar_explotabilidad` | el de todos |
 
 El rol no lo decide el modelo: la API solo le **ofrece** al LLM las herramientas del rol y, si aun así pide
 otra, no se ejecuta (ver [AGENTE.md](../rag/AGENTE.md)). Pedir el historial de otro sin ser admin da 403.
