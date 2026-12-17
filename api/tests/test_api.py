@@ -80,7 +80,7 @@ def test_sin_token_o_token_malo_401():
 def test_yo_dice_rol_y_herramientas():
     r = cliente().get("/yo", headers=cab("invitado")).json()
     assert r == {"usuario_id": "u-00000000", "rol": "invitado", "ve_todo_el_historial": False,
-                 "herramientas": ["buscar_documentacion", "detalle_cve"]}
+                 "herramientas": ["buscar_documentacion", "consultar_explotabilidad", "detalle_cve"]}
 
 
 def test_permisos_de_herramientas_de_explotabilidad_por_rol():
