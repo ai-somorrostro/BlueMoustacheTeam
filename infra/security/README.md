@@ -8,13 +8,13 @@ aplicando el **principio de mínimo privilegio**: cada persona y cada servicio s
 | Identidad | Tipo | Rol | Puede | No puede |
 |---|---|---|---|---|
 | `elastic` | superusuario | `superuser` | todo | se usa solo para emergencias y para este script |
-| `inigo` | usuario personal | `bmt_admin` + `kibana_admin` | administrar el clúster, índices del proyecto y Kibana | gestionar seguridad (`manage_security`) |
-| `diego`, `sendoa` | usuarios personales | `bmt_developer` | gestionar `vigilante-*`, plantillas, leer logs (`scraping-log-*`, `proxy-access-*`) y métricas, Kibana (espacio default) | tocar seguridad ni otros índices |
+| `inigo` | usuario personal | `bmt_admin` + `kibana_admin` + `monitoring_user` | administrar el clúster, índices del proyecto y Kibana; ver Stack Monitoring | gestionar seguridad (`manage_security`) |
+| `diego`, `sendoa` | usuarios personales | `bmt_developer`, `monitoring_user` | gestionar `vigilante-*`, plantillas, leer logs (`scraping-log-*`, `proxy-access-*`) y métricas, Kibana (espacio default); ver Stack Monitoring (`monitoring_user`, rol integrado de Elastic: lectura de `.monitoring-*`) | tocar seguridad ni otros índices |
 | `bmt-logstash` | API key | `bmt_logstash_writer` | indexar en `vigilante-cves`, `vigilante-cve-cpe`, `vigilante-incibe-avisos` y `vigilante-incibe-vulnerabilidades`; añadir logs a `scraping-log-*` y `proxy-access-*` | leer, borrar, reescribir logs, tocar `vigilante-fragmentos` o `vigilante-historial`, gestionar plantillas |
 | `bmt-api-reader` | API key | `bmt_api_reader` | leer `vigilante-*` | escribir, borrar, leer logs |
 | `bmt-api-historial` | API key | `bmt_api_historial` | añadir documentos (`create_doc`) a `vigilante-historial` | leer, reescribir o borrar el historial, tocar cualquier otro índice |
 | `bmt-ingest` | API key | `bmt_ingest_writer` | leer, crear índices e indexar en `vigilante-*` | borrar documentos o índices, cambiar mappings |
-| `bmt-metricbeat-<máquina>` | API key (una por máquina, 5) | `bmt_metricbeat_writer` | añadir métricas a `metricbeat-*`, leer stats del nodo (`monitor`) | leer documentos, borrar, gestionar plantillas/ILM/dashboards |
+| `bmt-metricbeat-<máquina>` | API key (una por máquina, 5) | `bmt_metricbeat_writer` | añadir métricas a `metricbeat-*` y, en los nodos ES, a `.monitoring-es-*` para Stack Monitoring; leer estadísticas del clúster y de los índices (`monitor`) | leer documentos, borrar, gestionar plantillas/ILM/dashboards |
 | `kibana_system` | usuario reservado | `kibana_system` | conexión Kibana → ES | (gestionado por `infra/kibana`) |
 
 Decisiones:
