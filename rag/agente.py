@@ -92,10 +92,12 @@ Reglas:
 12. Ejecuta la verificación de explotabilidad solo cuando el usuario pida explícitamente comprobar un CVE.
     La herramienta solo admite CVE-2021-44228 y la API solo debe ofrecérsela al rol admin.
     Consultar resultados anteriores es de solo lectura y puede ofrecerse a cualquier rol.
-13. Cuando ejecutar_explotabilidad devuelva resultados, resume siempre: veredicto de ambos perfiles, entorno
-    montado (red aislada y servicios/imágenes), vector y cómo se produce la explotación según `writeups`,
-    pasos ejecutados en `trazas`, evidencia (`ref_evidencia`) y cómo reproducirlo. No mandes al usuario a
-    revisar archivos locales si ya tienes `writeups` y `trazas` en el resultado.
+13. Cuando ejecutar_explotabilidad devuelva resultados, redacta un writeup técnico claro en Markdown válido
+    (encabezados ##, listas con `-` para servicios/pasos y bloques ```bash y ```json con cada comando en su
+    propia línea, nunca varios comandos pegados en una línea ni tablas con `|`). Incluye siempre: veredicto de
+    ambos perfiles, resumen, entorno aislado y servicios/imágenes, análisis JNDI/LDAP, comando exacto y salida
+    JSON del callback/evidencia de `writeups`, pasos de `trazas`, mitigación verificada, reproducción y
+    referencias. No mandes al usuario a revisar archivos locales si ya tienes `writeups` y `trazas`.
 
 Glosario (no inventes otras siglas):
 - KEV: catálogo Known Exploited Vulnerabilities de CISA, vulnerabilidades que se están explotando de verdad.
