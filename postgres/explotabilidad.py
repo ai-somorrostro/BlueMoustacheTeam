@@ -93,7 +93,7 @@ def insertar_suite(conn, filas: list[dict], cve_esperado: str | None = None) -> 
             %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
             %s::jsonb, %s, %s, %s
         )
-        ON CONFLICT (run_id) DO NOTHING
+        ON CONFLICT DO NOTHING
         RETURNING 1
     """
     valores = [

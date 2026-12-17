@@ -13,7 +13,8 @@
 #
 # Secretos que copia de ~/bmt-secrets del usuario que lo lanza (nunca se imprimen):
 #   es-api-reader.env (lectura de vigilante-*), es-api-historial.env (solo añadir al historial),
-#   postgres-api.env (bmt_api, solo SELECT), vllm.env y es-certs/ca.crt.
+#   postgres-api.env (bmt_api, solo SELECT), postgres-explotabilidad.env (bmt_explotabilidad, solo INSERT),
+#   ejecutor-admin.env (EJECUTOR_TOKEN_ADMIN/EJECUTOR_URL), vllm.env y es-certs/ca.crt.
 # Usuarios de la API: /var/lib/bmt-api/bmt-secrets/api-usuarios.json (python -m api.crear_token).
 # =============================================================================
 set -euo pipefail
@@ -36,7 +37,7 @@ DIR_APP=/opt/bmt-api
 HOME_SVC=/var/lib/bmt-api
 SECRETOS="$HOME_SVC/bmt-secrets"
 PAQUETES=(api rag postgres mensajeria)
-FICHEROS_SECRETOS=(es-api-reader.env es-api-historial.env postgres-api.env vllm.env)
+FICHEROS_SECRETOS=(es-api-reader.env es-api-historial.env postgres-api.env postgres-explotabilidad.env ejecutor-admin.env vllm.env)
 
 FECHA="$(date +%F)"
 DIR_EVID="$HOME_USUARIO/bmt-infra/evidencias"

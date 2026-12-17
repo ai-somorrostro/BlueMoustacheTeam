@@ -119,7 +119,7 @@ def test_insertar_suite_devuelve_el_numero_real_de_filas_insertadas():
     conn = _Conn(insertar_ids=[fila["run_id"] for fila in filas])
     assert insertar_suite(conn, filas, cve_esperado="CVE-2021-44228") == 2
     sql, parametros = conn.operaciones[0]
-    assert "ON CONFLICT (run_id) DO NOTHING" in sql and "RETURNING 1" in sql
+    assert "ON CONFLICT DO NOTHING" in sql and "RETURNING 1" in sql
     assert "%s::jsonb" in sql
     assert len(conn.operaciones) == 2
     assert parametros[0] == filas[0]["run_id"]
