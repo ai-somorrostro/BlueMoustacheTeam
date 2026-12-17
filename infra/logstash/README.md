@@ -296,8 +296,23 @@ python3 infra/logstash/export_processed_jsonl.py
 
 En el host, guardar capturas y logs reales bajo `docs/evidencias/`, con nombres
 `AAAA-MM-DD-logstash-<n>-<descripcion>.png` (y `.log` para salidas de consola).
-No añadir capturas ficticias ni credenciales. Evidencias pendientes del
-despliegue:
+No añadir capturas ficticias ni credenciales.
+
+Evidencias comprobadas el 17/12/2026 en Kibana:
+
+- `scraping-log-*` con 794 documentos en 13 índices diarios; Q10 repetida con
+  datos: 22 avisos `nvd_sha_distinto`, sin errores registrados.
+- ILM del historial con rollover ya ejecutado (000001 → 000002 → 000003) y
+  política de 90 días; scraping-log gestionado con borrado a 30 días.
+- Dashboard `Ingesta` con eventos por día, eventos por nivel y duración y
+  elementos nuevos por ejecución.
+- Alerta de RAM por encima del 85 % y acciones en las alertas del proxy y de
+  KEV; la del proxy hecha saltar con 21 respuestas 401.
+- Stack Monitoring no aparece: no hay índices `.monitoring-*`, porque
+  Metricbeat solo envía métricas del sistema. Arreglo pendiente de acordar:
+  módulo `elasticsearch` de Metricbeat con usuario de monitorización.
+
+Evidencias pendientes del despliegue:
 
 1. `AAAA-MM-DD-logstash-1-plantillas-y-ilm.png`: Dev Tools confirma los siete
    templates, las tres políticas y el alias de historial.
@@ -310,7 +325,7 @@ despliegue:
 5. `AAAA-MM-DD-logstash-5-verificacion.png`: `--verify`, estado systemd, salida
    de pipelines y prueba de TLS verificada.
 
-La carga completa de los ~436.000 CVE y los rangos CPE debe hacerse solo tras
+La carga completa de los CVE y los rangos CPE debe hacerse solo tras
 validar una muestra pequeña de documentos reales, los mappings estrictos y la
 asignación de shards/replicas en el clúster.
 

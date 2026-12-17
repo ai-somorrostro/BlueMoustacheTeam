@@ -91,8 +91,7 @@ if [[ "$MODE" == "apply" ]]; then
   for policy in \
     bmt-scraping-log-delete-30d \
     bmt-proxy-access-delete-30d \
-    bmt-vigilante-historial-rollover-90d \
-    bmt-vigilante-incibe-rollover-sin-borrado; do
+    bmt-vigilante-historial-rollover-90d; do
     file="$SCRIPT_DIR/policies/${policy#bmt-}.json"
     [[ -s "$file" ]] || die "Falta el fichero de política $file."
     log "Aplicando política $policy"
@@ -156,7 +155,6 @@ verify_template vigilante-conversaciones vigilante-conversaciones
 verify_policy bmt-scraping-log-delete-30d
 verify_policy bmt-proxy-access-delete-30d
 verify_policy bmt-vigilante-historial-rollover-90d
-verify_policy bmt-vigilante-incibe-rollover-sin-borrado
 
 es_request GET "/_alias/vigilante-historial"
 [[ "$HTTP_STATUS" == "200" ]] || die "No existe el alias vigilante-historial."
